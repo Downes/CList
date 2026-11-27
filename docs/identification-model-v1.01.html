@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CList Identification Model — Version 1.01 — CList docs</title>
+<link rel="stylesheet" href="../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../docs-index.html">&larr; Documentation index</a><a href="identification-model-v1.01.md">View source (.md)</a></div>
+<h1 id="clist-identification-model-version-101">CList Identification Model — Version 1.01</h1>
+<p>Design proposal, not a verified description of current behavior — several of its concepts (<code>did:key</code>, <code>urn:uuid</code> identifiers) already appear in the codebase; see <code>docs/identity-did.md</code> for the current, maintained account-identity design.</p>
+<p>This proposal extends the accepted CList Collection Model v1.08 without changing its three canonical entities: <strong>Collection, Membership, and Member (Entry)</strong>.</p>
+<p>The central principle is:</p>
+<p><strong>Every resource has a persistent identity independent of its location, representation, contents, ownership, and membership in collections.</strong></p>
+<p>Existing authoritative identifiers are preserved wherever possible. CList generates identifiers only when necessary. Content-addressed identifiers can be added later without replacing persistent identities.</p>
+<h2 id="1-fundamental-identification-rules">1. Fundamental identification rules</h2>
+<p>I propose eight rules.</p>
+<ol><li><strong>Persistent identity.</strong> Collections, memberships and members have stable identifiers that do not change when their properties or contents change.</li><li><strong>Preserve existing identifiers.</strong> CList retains authoritative identifiers supplied by external sources, including UUIDs, URIs and other established identifiers.</li><li><strong>Generate identifiers when necessary.</strong> When creating a resource without an identifier, CList defaults to a UUIDv4 expressed as a URN, according to RFC 9562. Other identifier schemes remain permissible.</li><li><strong>Separate identity from location.</strong> A filename, URL, KV-store address or publishing endpoint is not inherently the resource's identity.</li><li><strong>Identify people with DIDs.</strong> Authors, owners and other actors are identified using decentralized identifiers.</li><li><strong>Prefer <code>did:key</code> for authorship attribution</strong>, falling back to <code>did:web</code> when a key-based DID is unavailable. Both can support cryptographic verification when appropriate keys and verification methods are available.</li><li><strong>Keep revisions separate from identity.</strong> A collection can change without changing its identifier. Future Merkle DAG support may identify immutable revisions by content hash.</li><li><strong>Preserve provenance.</strong> CList distinguishes an original resource, alternate identifiers, independently created copies and resources derived from others.</li></ol>
+<p>These principles align with RFC 9562 and W3C DID Core without requiring CList to implement a particular external publishing format internally.</p>
+<h2 id="2-identity-at-the-three-canonical-levels">2. Identity at the three canonical levels</h2>
+<table><thead><tr><th>Entity</th><th>Identification rule</th><th>Example</th></tr></thead><tbody><tr><td>Collection</td><td>Persistent identifier assigned or preserved when the collection is created or imported</td><td><code>urn:uuid:...</code></td></tr><tr><td>Membership</td><td>Independently identified occurrence linking one collection to one member</td><td><code>urn:uuid:...</code></td></tr><tr><td>Member (Entry)</td><td>Preserves authoritative external ID, or receives a CList-generated identifier</td><td>Article URI, feed GUID, UUID URN</td></tr></tbody></table>
+<p>These identifiers have different lifecycles.</p>
+<p>A collection retains its identity when members are added or removed. A membership retains its identity when its position changes. A member retains its identity when referenced from different collections.</p>
+<p>An important qualification: a feed GUID, for example, may only be unique within the context of its feed. CList should preserve its original value and source context rather than assume it is globally unique.</p>
+<h2 id="3-a-common-identity-description">3. A common identity description</h2>
+<p>I recommend that all three entities support the same basic identification properties.</p>
+<table><thead><tr><th>Property</th><th>Purpose</th></tr></thead><tbody><tr><td><code>id</code></td><td>CList's persistent identifier for the entity</td></tr><tr><td><code>identifiers</code></td><td>Additional identifiers assigned by external authorities</td></tr><tr><td><code>locations</code></td><td>Places where the resource is stored, retrieved or published</td></tr><tr><td><code>attribution</code></td><td>Identifiers of authors, owners and other actors</td></tr><tr><td><code>provenance</code></td><td>Relationships to source, copied or derived resources</td></tr><tr><td><code>revisions</code></td><td>Optional references to immutable content states</td></tr></tbody></table>
+<p>These are proposed property names, not mandatory fields or a closed schema. CList's open-ended property model remains intact.</p>
+<p>I would treat <code>id</code> as the one required identity field. The other properties are available when applicable.</p>
+<h2 id="4-proposed-example-representation">4. Proposed example representation</h2>
+<p>Here is a collection containing one membership that references an externally identified article.</p>
+<pre><code class="language-json">{
+  "id": "urn:uuid:550e8400-e29b-41d4-a716-446655440000",
+
+  "properties": {
+    "title": "My Reading Collection",
+    "type": "reading-list"
+  },
+
+  "attribution": {
+    "author": "did:key:z6Mk...",
+    "owner": "did:web:example.org:users:alice"
+  },
+
+  "locations": [
+    {
+      "uri": "https://example.org/collections/reading.json",
+      "role": "primary"
+    }
+  ],
+
+  "members": [
+    {
+      "id": "urn:uuid:6ba7b810-9dad-41d1-8d80-34d594eec001",
+      "member": "https://publisher.example/articles/123",
+
+      "properties": {
+        "position": 1,
+        "addedAt": "2026-10-25T10:00:00Z"
+      }
+    }
+  ]
+}</code></pre>
+<p>All example identifiers and addresses are illustrative.</p>
+<p>The article's own resource record could separately retain an RSS GUID, a canonical URL, and other authoritative identifiers. It would not be necessary to duplicate those properties within every membership.</p>
+<h2 id="5-authorship-ownership-and-signing">5. Authorship, ownership and signing</h2>
+<p>I recommend treating <strong>authorship, ownership and cryptographic verification as related but distinct concepts</strong>.</p>
+<table><thead><tr><th>Concept</th><th>Representation</th></tr></thead><tbody><tr><td>Author</td><td>Prefer <code>did:key</code>, otherwise <code>did:web</code></td></tr><tr><td>Owner</td><td>DID identifying the responsible actor</td></tr><tr><td>Controller</td><td>DID of the actor authorized to manage the resource</td></tr><tr><td>Signer</td><td>DID and verification method used for a particular signature</td></tr></tbody></table>
+<p>There is one important qualification to your preference for <code>did:key</code>.</p>
+<p>A <code>did:key</code> identifies a cryptographic key-derived DID, making it particularly suitable for signing. However, <strong><code>did:web</code> can also support document signing</strong> through verification methods declared in its DID document. DID Core defines verification relationships including <code>assertionMethod</code>, which is relevant to asserting authorship.</p>
+<p>I would therefore preserve both identifiers when available:</p>
+<pre><code class="language-json">{
+  "attribution": {
+    "author": "did:key:z6Mk...",
+    "owner": "did:web:example.org:users:alice"
+  }
+}</code></pre>
+<p>An authorship declaration alone is not proof of authorship. When a document is signed, CList can additionally record its signature, verification method and the exact version signed.</p>
+<p>This also avoids confusing a stable personal identity with a signing key that may eventually be rotated or replaced.</p>
+<h2 id="6-identity-and-merkle-dags">6. Identity and Merkle DAGs</h2>
+<p>I recommend leaving the core data model independent of Merkle DAGs while reserving an optional content-addressed revision mechanism.</p>
+<pre><code class="language-text">Persistent collection identity
+(UUID URN or authoritative external ID)
+                 |
+                 v
+         Revision references
+(Optional immutable, content-addressed snapshots)
+            /           \
+           v             v
+      Revision A      Revision B
+      Content hash A  Content hash B</code></pre>
+<p>The persistent resource identity remains unchanged as immutable revisions accumulate.</p>
+<p>A future revision description might look like:</p>
+<pre><code class="language-json">{
+  "revisions": {
+    "current": "cid:example-current",
+    "previous": ["cid:example-previous"]
+  }
+}</code></pre>
+<p>The <code>cid:</code> strings above are conceptual placeholders, not valid IPFS CID URI syntax.</p>
+<p>A future implementation would have to define how objects are serialized, hashed and linked, but <strong>nothing in the current identity model requires content hashing or DAG storage</strong>.</p>
+<p>This approach could eventually support immutable snapshots, cryptographic verification, distributed synchronization and version history.</p>
+<h2 id="7-how-imports-exports-and-copies-behave">7. How imports, exports and copies behave</h2>
+<table><thead><tr><th>Operation</th><th>Identity behaviour</th></tr></thead><tbody><tr><td>Import a referenced external collection</td><td>Retain authoritative identity</td></tr><tr><td>Import entries from RSS</td><td>Preserve source IDs and source context</td></tr><tr><td>Export to RSS, OPML or JSON-LD</td><td>Preserve identity wherever the format supports it</td></tr><tr><td>Move between KV stores</td><td>Preserve identity</td></tr><tr><td>Create an independent copy</td><td>Assign a new identity; retain provenance</td></tr><tr><td>Synchronize an external collection</td><td>Preserve the referenced collection's identity</td></tr><tr><td>Modify a collection</td><td>Preserve its identity; optionally create a new revision</td></tr><tr><td>Add the same entry twice</td><td>Create distinct memberships referencing the same member</td></tr></tbody></table>
+<p>One further rule is needed for federated systems: <strong>CList must distinguish receiving an identifier from trusting the authority that asserts it.</strong></p>
+<p>For example, an imported collection may claim an owner DID. That claim should not automatically grant the DID holder authority over locally stored data. Authorization must be established separately.</p>
+<p>Similarly, CList should not merge two resources merely because their titles, URLs or content appear equivalent.</p>
+<h2 id="8-relationship-to-standards">8. Relationship to standards</h2>
+<table><thead><tr><th>Standard</th><th>Application in CList</th></tr></thead><tbody><tr><td><a href="https://www.rfc-editor.org/rfc/rfc9562">RFC 9562</a></td><td>UUID generation and UUID-based URNs</td></tr><tr><td><a href="https://www.w3.org/TR/did-core/">W3C DID Core</a></td><td>Actor identity and verification relationships</td></tr><tr><td><a href="https://www.w3.org/TR/rdf11-concepts/">RDF 1.1</a></td><td>Globally identified resources and properties</td></tr><tr><td><a href="https://www.w3.org/TR/prov-o/">PROV-O</a></td><td>Source, derivation and provenance relationships</td></tr><tr><td><a href="https://www.w3.org/TR/vc-data-model-2.0/">Verifiable Credentials 2.0</a></td><td>Possible future signed claims and attestations</td></tr><tr><td><a href="https://github.com/multiformats/cid">Content Identifiers (CID)</a></td><td>Optional future content-addressed revisions</td></tr></tbody></table>
+<p>These provide compatible conceptual foundations. CList need not implement all of these standards merely to use its proposed identification model.</p>
+<h2 id="9-recommended-status">9. Recommended status</h2>
+<p>I would distinguish the decisions we've made from implementation details that remain open.</p>
+<p><strong>Agreed design principles</strong></p>
+<ul><li>Persistent identifiers independent of location and contents.</li><li>Existing authoritative IDs preserved wherever possible.</li><li>UUIDv4 URNs generated by default when needed.</li><li>DID-based actor identification, with <code>did:key</code> preferred for authorship.</li><li>Independent identities for collections, memberships and members.</li><li>Optional future content-addressed revisions.</li><li>Open-ended identity and provenance properties.</li></ul>
+<p><strong>Still to define</strong></p>
+<ul><li>How CList resolves an identifier to a local or remote resource.</li><li>How it handles conflicting or equivalent external identifiers.</li><li>How canonical identifiers and alternative identifiers are stored in the KV store.</li><li>How ownership, authorization and cryptographic signatures are verified.</li><li>Whether membership references can target specific immutable revisions as well as persistent resource identities.</li></ul>
+<h3 id="my-recommendation">My recommendation</h3>
+<p>I would accept this as <strong>CList Identification Model — Proposal 1.0</strong>, extending Collection Model v1.08.</p>
+<p>The next architectural question should be <strong>identity resolution</strong>: given an identifier—whether a UUID URN, URL or DID—how does CList find the corresponding resource?</p>
+<p>This is particularly important because UUID-based URNs provide location-independent identity, but not automatic retrieval.</p>
+<hr>
+<h1 id="remark-mathematical-and-logical-foundations-of-the-identification-model">Remark: Mathematical and Logical Foundations of the Identification Model</h1>
+<p>Yes. In fact, the CList Identification Model connects to several foundational ideas in mathematics, formal logic, and computer science.</p>
+<p>Just as our collection model draws on set theory, graph theory, and relational algebra, <strong>our identification model draws on identity theory, equivalence relations, graph theory, and the mathematical distinction between identity and state.</strong></p>
+<p>I see six particularly important connections.</p>
+<h2 id="1-identity-and-equality-in-formal-logic">1. Identity and equality in formal logic</h2>
+<p>In first-order logic, identity is represented by equality:</p>
+<p>\[ a=b \]</p>
+<p>This means that \(a\) and \(b\) denote the same object.</p>
+<p>One of the fundamental principles is the <em>substitutivity of identicals</em>, often associated with Leibniz's Law:</p>
+<p>\[ a=b \implies (P(a)\leftrightarrow P(b)) \]</p>
+<p>If two things are identical, they share the same properties, appropriately understood.</p>
+<p>In CList, this leads to an important distinction:</p>
+<ul><li>Two collections with the same title and members are not necessarily the same collection.</li><li>A collection whose contents have changed can remain the same collection.</li><li>Two identifiers may refer to the same resource without being identical strings.</li></ul>
+<p><strong>Identity is therefore not determined by comparing properties.</strong></p>
+<p>A UUID is a name assigned to an entity, not a mathematical proof of its identity.</p>
+<h2 id="2-identity-versus-state-temporal-logic">2. Identity versus state: temporal logic</h2>
+<p>A resource can persist through changes in its properties.</p>
+<p>We can represent a resource as having a stable identity \(r\) and a state that varies with time:</p>
+<p>\[ S(r,t) \]</p>
+<p>Here, \(S(r,t)\) describes the state of resource \(r\) at time \(t\).</p>
+<p>For example:</p>
+<p>\[ S(r,t_1)\ne S(r,t_2) \]</p>
+<p>even though \(r\) remains the same resource.</p>
+<p>This distinction is central to our proposed separation of UUIDs and content hashes.</p>
+<table><thead><tr><th>CList concept</th><th>Mathematical interpretation</th></tr></thead><tbody><tr><td>Persistent resource ID</td><td>Identity of \(r\)</td></tr><tr><td>Resource properties</td><td>State \(S(r,t)\)</td></tr><tr><td>Revision</td><td>Recorded state at a particular point</td></tr><tr><td>Content hash</td><td>Fingerprint of a specified representation of state</td></tr><tr><td>Revision history</td><td>Relations between states</td></tr></tbody></table>
+<p>This is compatible with models of evolving objects in temporal logic and formal state-transition systems.</p>
+<p>It also explains why we should not use content hashes as the primary identifiers of mutable CList collections.</p>
+<h2 id="3-equivalence-relations-and-alternate-identifiers">3. Equivalence relations and alternate identifiers</h2>
+<p>Mathematically, an equivalence relation has three properties:</p>
+<ul><li>Reflexive: \(a\sim a\)</li><li>Symmetric: \(a\sim b\Rightarrow b\sim a\)</li><li>Transitive: \(a\sim b\land b\sim c\Rightarrow a\sim c\)</li></ul>
+<p>In CList, we might have:</p>
+<pre><code class="language-text">https://example.org/article/123
+urn:uuid:550e8400-e29b-41d4-a716-446655440000
+https://example.org/posts/original</code></pre>
+<p>These could be different identifiers for the same resource.</p>
+<p>If CList can establish that they denote the same resource, it can treat them as an equivalence class for identity resolution.</p>
+<p>However, this requires care.</p>
+<p>Two resources having identical content does <strong>not</strong> establish identity. Nor does one being derived from another.</p>
+<p>Thus we need to distinguish genuine identity equivalence from weaker relationships such as similarity, copying, redirection and derivation.</p>
+<p>This is also why RDF's <code>owl:sameAs</code> is a stronger assertion than ordinary similarity or correspondence.</p>
+<h2 id="4-graph-theory-and-identity">4. Graph theory and identity</h2>
+<p>Our identification model naturally forms a directed graph.</p>
+<ul><li>Collections, memberships and members are identified nodes.</li><li>Membership records establish relationships between nodes.</li><li>Provenance establishes relationships between resources and their sources.</li><li>Revisions establish relationships between successive states.</li></ul>
+<p>There is a useful distinction between <strong>graph identity and graph position</strong>.</p>
+<p>A member's identity is independent of its position in the graph. Moving an article between collections doesn't change its identity.</p>
+<p>A membership, however, identifies a particular relationship occurrence. Its identity can persist even when attributes such as position change.</p>
+<p>This corresponds closely to an attributed directed multigraph, in which multiple distinct edges can connect the same nodes.</p>
+<h2 id="5-merkle-dags-and-functional-programming">5. Merkle DAGs and functional programming</h2>
+<p>Merkle DAGs introduce a different mathematical principle: a node's identifier is derived from its contents, including links to other nodes.</p>
+<p>Conceptually:</p>
+<p>\[ h=H(\text{content},h_1,h_2,\ldots,h_n) \]</p>
+<p>where \(H\) is a cryptographic hash function and \(h_i\) are identifiers of referenced child nodes.</p>
+<p>This resembles <strong>immutable data structures in functional programming</strong>.</p>
+<p>Rather than modifying an existing state, an operation produces a new state. Unchanged components may be shared between versions.</p>
+<p>For CList, this suggests two complementary layers:</p>
+<table><thead><tr><th>Layer</th><th>Mathematical character</th></tr></thead><tbody><tr><td>Persistent resource identity</td><td>Stable reference to a logical entity</td></tr><tr><td>Immutable revision</td><td>Content-addressed value within a version graph</td></tr></tbody></table>
+<p>The first identifies <em>what persists</em>. The second identifies <em>what was recorded</em>.</p>
+<p>This also provides a foundation for branching histories, comparison, merging and verification without requiring those capabilities in Version 1.</p>
+<h2 id="6-provenance-and-the-logic-of-attribution">6. Provenance and the logic of attribution</h2>
+<p>Our use of DIDs introduces another distinction: <strong>a claim is not the same as evidence establishing that claim</strong>.</p>
+<p>For example:</p>
+<pre><code class="language-text">Resource R has author DID A.</code></pre>
+<p>This is an attribution statement.</p>
+<p>A digital signature may provide cryptographic evidence that a particular key signed a representation of R.</p>
+<p>But a valid signature does not, by itself, establish that the signer actually created the content. That requires additional evidence or trust assumptions.</p>
+<p>This distinction is familiar in formal reasoning and epistemic logic, which study the relationship between propositions, evidence and knowledge.</p>
+<p>CList can benefit from treating authorship, signatures, ownership and authorization as separate relationships.</p>
+<p>The W3C <a href="https://www.w3.org/TR/prov-o/">PROV-O</a> ontology provides useful established vocabulary for derivation, revisions and provenance.</p>
+<h2 id="7-putting-it-together">7. Putting it together</h2>
+<table><thead><tr><th>CList identification concept</th><th>Mathematical or logical foundation</th></tr></thead><tbody><tr><td>Persistent identity</td><td>Equality and reference in formal logic</td></tr><tr><td>Changing resource properties</td><td>State-transition and temporal models</td></tr><tr><td>Alternate identifiers</td><td>Equivalence relations</td></tr><tr><td>Collection and membership identifiers</td><td>Attributed graph structures</td></tr><tr><td>Content-addressed revisions</td><td>Hash functions, immutable structures, Merkle DAGs</td></tr><tr><td>Copies and derivations</td><td>Provenance relations</td></tr><tr><td>Authorship and signatures</td><td>Claims, evidence and trust</td></tr></tbody></table>
+<h2 id="my-recommendation-1">My recommendation</h2>
+<p>These connections suggest a general principle worth adding as a remark to the Identification Model, just as we did for the Collection Model:</p>
+<blockquote><p>The CList identification model can be understood as a system of persistent reference over changing resource states. It distinguishes logical identity from representation, location, equivalence, provenance and cryptographic evidence. This is grounded in formal notions of identity and equivalence, graph-based relationships, and immutable content-addressed structures.</p></blockquote>
+<p>The most important consequence is that <strong>we should not collapse identity, equality of content, equivalence of identifiers, and provenance into a single relationship</strong>.</p>
+<p>These are mathematically and semantically different concepts. Keeping them distinct now will make future developments—especially Merkle DAG versioning, federation and cryptographic verification—much more reliable.</p>
+</div>
+</body>
+</html>

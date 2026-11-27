@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P2P Chat — How It Works — CList docs</title>
+<link rel="stylesheet" href="../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../docs-index.html">&larr; Documentation index</a><a href="p2p-chat.md">View source (.md)</a></div>
+<h1 id="p2p-chat-how-it-works">P2P Chat — How It Works</h1>
+<h2 id="overview">Overview</h2>
+<p>CList's chat is peer-to-peer WebRTC, brokered by two external pieces:</p>
+<ul><li><strong>PeerJS</strong> — library + cloud signaling server (<code>0.peerjs.com</code>) that hands each browser a random UUID peer ID and brokers the ICE negotiation to punch through NAT.</li><li><strong>discussions.mooc.ca</strong> — a lightweight Flask bulletin board that stores <code>{name, peerId, timestamp}</code> per active discussion so peers can find each other. Auth via kvstore token.</li></ul>
+<p>Once two peers connect, all messages travel directly between browsers. discussions.mooc.ca is only used for discovery and keepalive.</p>
+<p><strong>Relaying.</strong> A CList peer forwards each message it receives to every other connection it holds, and <code>processedMsgIds</code> stops a message looping (<code>dynamicp2p.js</code>). Peers that are not directly connected still receive it. <code>chat.html</code> is a lighter client: it creates a PeerJS peer and connects only to one CList peer (the host), which relays for it. The chat popup (<code>chat-popup.html</code>) is a separate window; the main window keeps the WebRTC connections and passes messages to the popup over <code>BroadcastChannel('clist-chat')</code>.</p>
+<hr>
+<h2 id="globals">Globals</h2>
+<pre><code class="language-javascript">const API_URL = 'https://discussions.mooc.ca/api/discussions'; // module-level constant
+let p2pInitialized = false;   // set true on first playChat(); guards one-time setup
+let heartbeatInterval;        // setInterval ID for the keepalive loop
+let peer, connections, knownPeers, processedPeerLists, usernames;
+let activeDiscussionName = null;
+let myUsername = '';
+
+// DID identity — null if user has no DID
+let myDid          = null;  // did:web URL
+let myDidKey       = null;  // did:key string
+let myPublicKeyJwk = null;  // Ed25519 public key JWK (sent to peers)
+let myIdentityKey  = null;  // Ed25519 CryptoKey (private; used to sign messages)
+let peerDids          = {}; // peerId → did:key
+let peerPublicKeyJwks = {}; // peerId → publicKeyJwk (used to verify signatures)</code></pre>
+<hr>
+<h2 id="lifecycle">Lifecycle</h2>
+<h3 id="1-initialization-playchat">1. Initialization (<code>playChat()</code>)</h3>
+<p>Called when the user clicks the Chat button. Idempotent: the <code>p2pInitialized</code> flag ensures setup runs only once per page load. Subsequent calls only re-show the chat section and refresh the username.</p>
+<ol><li>Makes <code>#chat-section</code> visible (<code>display: 'block'</code>), calls <code>openLeftPane()</code>.</li><li>If <code>!p2pInitialized</code>:<ul><li>Calls <code>initializeP2PSystem()</code>, which creates <code>new Peer()</code> and initializes <code>connections {}</code>, <code>knownPeers Set</code>, <code>processedPeerLists Set</code>, <code>usernames {}</code>, and DOM element references.</li><li>Reveals <code>#chatButton</code> in the left-pane command bar.</li><li>Calls <code>initializeDid()</code> (fire-and-forget with <code>.catch()</code>).</li><li>Attaches Send button + Enter key listener via shared <code>_doSend</code> helper.</li><li>Attaches manual Connect button listener.</li><li>Registers PeerJS handlers:<ul><li><code>peer.on('open')</code> — displays peer ID, adds self to <code>knownPeers</code>, sets username.</li><li><code>peer.on('connection')</code> — handles inbound connections (see §3).</li><li><code>peer.on('error')</code> — dispatches on <code>err.type</code> (see §3).</li></ul></li><li>Sets <code>p2pInitialized = true</code>.</li></ul></li><li>Reads username from kvstore cookie; calls <code>setUsername()</code>.</li></ol>
+<hr>
+<h3 id="2-discovery">2. Discovery</h3>
+<p><strong>Creating a discussion:</strong></p>
+<ol><li>User types a name and clicks Create → <code>advertiseDiscussion()</code>.</li><li>Guards: checks <code>peer.id</code> is available and name is non-empty.</li><li>POSTs <code>{name, peerId}</code> to <code>API_URL</code>.</li><li>On success: logs the name, sets <code>activeDiscussionName</code>, starts heartbeat (§5), toggles UI.</li></ol>
+<p><strong>Joining a discussion:</strong></p>
+<ol><li>User clicks Join → <code>refreshDiscussions()</code>.</li><li>GETs <code>API_URL</code> with Bearer token.</li><li>On 401: shows "Please log in" message in the discussion list.</li><li>On network error: shows "Could not load discussions" message.</li><li>Renders a button per active discussion; clicking → <code>connectToPeer(peerId, discussionName)</code>.</li></ol>
+<hr>
+<h3 id="3-connection-establishment">3. Connection Establishment</h3>
+<p>Two paths — outbound (you join) and inbound (someone joins you).</p>
+<p><strong>Outbound — <code>connectToPeer(peerId, discussionName)</code>:</strong></p>
+<ol><li>Guard: if already connected to that peer, returns immediately.</li><li>If <code>discussionName</code> provided, logs "Joining: \&lt;name\&gt;" and sets <code>activeDiscussionName</code>.</li><li>Calls <code>peer.connect(peerId)</code>. Stores connection in <code>connections[peerId]</code> immediately.</li><li><code>conn.on('open')</code>:<ul><li>Adds peer to <code>knownPeers</code>, sets username to "Anonymous" pending update.</li><li>Sends <code>username-update</code> (with DID fields if available).</li><li>Sends <code>request-username</code> to pull the remote peer's username.</li><li>Toggles UI (hides Create/Join div, shows Leave div).</li><li>Starts heartbeat.</li><li>Calls <code>propagatePeerList()</code>.</li></ul></li><li><code>conn.on('data')</code> — handles incoming messages (see §4).</li><li><code>conn.on('close')</code> — removes peer from all maps, calls <code>propagatePeerList()</code>.</li><li><code>conn.on('error')</code> — logs error, shows user-facing message.</li></ol>
+<p><strong>Inbound — <code>peer.on('connection', conn)</code>:</strong></p>
+<ol><li>Stores connection in <code>connections[conn.peer]</code>, sets username to "Anonymous".</li><li><code>conn.on('open')</code> — waits for data channel to be ready, then sends <code>username-update</code> and calls <code>propagatePeerList(conn.peer)</code>. (Sending before open would silently drop the message.)</li><li><code>conn.on('data')</code>, <code>conn.on('close')</code>, <code>conn.on('error')</code> — same as outbound.</li></ol>
+<p><strong>PeerJS error handling — <code>peer.on('error', err)</code>:</strong></p>
+<table><thead><tr><th><code>err.type</code></th><th>Response</th></tr></thead><tbody><tr><td><code>disconnected</code></td><td>Logs message, calls <code>peer.reconnect()</code></td></tr><tr><td><code>peer-unavailable</code></td><td>Logs "peer no longer available"</td></tr><tr><td><code>browser-incompatible</code></td><td><code>showStatusMessage()</code> with browser upgrade advice</td></tr><tr><td>anything else</td><td>Logs <code>(err.type): err.message</code></td></tr></tbody></table>
+<hr>
+<h3 id="4-message-flow">4. Message Flow</h3>
+<p><strong>Sending:</strong></p>
+<ol><li>User clicks Send or presses Enter (Shift+Enter is a no-op, for future multi-line use).</li><li><code>_doSend</code> helper: trims input, clears field, calls <code>sendMessage(message)</code> with <code>.catch()</code>.</li><li><code>sendMessage(message)</code>:<ul><li>Sanitizes and displays locally (right-aligned).</li><li>Calls <code>signMessage()</code> — returns a base64url Ed25519 signature, or <code>null</code> if no identity key.</li><li>Sends <code>{type: 'message', message, did: myDidKey, signature}</code> to all open connections.</li></ul></li></ol>
+<p><strong>Receiving:</strong></p>
+<ol><li><code>data.type === 'message'</code>:<ul><li>Looks up sender username.</li><li>Sanitizes message; runs through <code>chatOptions()</code> (Etherpad link detection).</li><li>If <code>data.signature</code> is present: calls <code>verifySignature()</code>.<ul><li><code>true</code> → appends <code> ✓</code> to sender label.</li><li><code>false</code> → logs console warning, appends <code> ⚠</code> to sender label.</li><li><code>null</code> → no mark (no public key stored for that peer yet).</li></ul></li><li>Appends <code>sender[mark]: message</code> to <code>#chat-messages</code>.</li></ul></li><li><code>data.type === 'username-update'</code>:<ul><li>Stores username, <code>did:key</code>, and <code>publicKeyJwk</code> for the peer.</li><li>Checks <code>didWeb</code> username segment vs claimed username; logs console warning on mismatch.</li><li>Appends "X has joined" (with "(DID)" label if DID present).</li></ul></li><li><code>data.type === 'request-username'</code>: replies immediately with own <code>username-update</code>.</li><li><code>data.type === 'peer-list'</code>: deduplicates by message ID, connects to unknown peers, re-propagates.</li></ol>
+<p><strong>Peer mesh topology:</strong> Every peer connects to every other peer (full mesh). <code>propagatePeerList()</code> broadcasts the current known-peer set, deduplicated by a <code>Date.now()</code>-based message ID stored in <code>processedPeerLists</code>. The Set is cleared when it exceeds 500 entries. When a new peer joins A, A shares all known peers; the new peer then dials each one directly. Scales to ~8–10 peers comfortably.</p>
+<hr>
+<h3 id="5-keepalive-heartbeat">5. Keepalive (Heartbeat)</h3>
+<p><code>startHeartbeat()</code> runs every 60 seconds, re-POSTing <code>{name, peerId}</code> to discussions.mooc.ca. The server updates the timestamp; discussions expire after 5 minutes without a heartbeat.</p>
+<p>On 401 response: logs a warning, calls <code>showStatusMessage()</code> asking the user to log in again, and stops the heartbeat (to avoid repeated 401 noise).</p>
+<p>Note: the server only stores the <em>first</em> entry per discussion name (finds by name, updates timestamp only). Joiners are only discoverable via peer list propagation, not via discussions.mooc.ca directly.</p>
+<hr>
+<h3 id="6-ending-a-discussion">6. Ending a Discussion</h3>
+<p><code>endDiscussion()</code>:</p>
+<ol><li>DELETEs from discussions.mooc.ca by name (no ownership check — any authenticated user can delete any discussion by name).</li><li>Stops heartbeat.</li><li>Closes all open connections (each triggers <code>conn.on('close')</code>).</li><li>Clears state <strong>in-place</strong>: <code>Object.keys(connections).forEach(k =&gt; delete connections[k])</code> and same for <code>usernames</code>, <code>peerDids</code>. <code>knownPeers.clear()</code>. (Globals are never reassigned, so pending <code>close</code> handlers still reference the correct objects.)</li><li>Clears <code>activeDiscussionName</code>, toggles UI, refreshes discussion list.</li></ol>
+<hr>
+<h3 id="7-did-identity">7. DID Identity</h3>
+<h4 id="layer-1-identity-broadcast-live">Layer 1 — Identity broadcast (live)</h4>
+<p><code>initializeDid()</code> fetches <code>${flaskSiteUrl}/users/${user}/did.json</code>. On success:</p>
+<ul><li><code>myDid</code> — full <code>did:web</code> URL (e.g. <code>did:web:kvstore.mooc.ca:users:alice</code>)</li><li><code>myDidKey</code> — <code>did:key</code> string derived from the Ed25519 public key</li><li><code>myPublicKeyJwk</code> — Ed25519 public key in JWK format</li><li><code>myIdentityKey</code> — Ed25519 <code>CryptoKey</code> (private), decrypted from <code>_did_identity_key</code> in kvstore via <code>loadIdentityKey()</code> → <code>decryptIdentityPrivateKey()</code></li></ul>
+<p>All four are included in every <code>username-update</code> message. Receiving peers store <code>did:key</code> in <code>peerDids</code> and <code>publicKeyJwk</code> in <code>peerPublicKeyJwks</code> for later verification. If the user has no DID, all globals stay null and chat works normally.</p>
+<h4 id="layer-2-message-signing-live">Layer 2 — Message signing (live)</h4>
+<p>Every outgoing message is signed with <code>signMessage(message)</code>:</p>
+<ul><li>Uses <code>crypto.subtle.sign('Ed25519', myIdentityKey, msgBytes)</code>.</li><li>Encodes signature as base64url.</li><li>Returns <code>null</code> if <code>myIdentityKey</code> is null.</li></ul>
+<p>Every incoming signed message is verified with <code>verifySignature(message, signature, peerId)</code>:</p>
+<ul><li>Imports the peer's stored <code>publicKeyJwk</code> via <code>crypto.subtle.importKey</code>.</li><li>Returns <code>true</code> (valid), <code>false</code> (invalid), or <code>null</code> (no key available).</li><li><code>false</code> result is shown to the user with a ⚠ warning — invalid signatures are visible but not rejected, as the infrastructure for trust decisions is not yet built.</li></ul>
+<h4 id="identity-cross-check">Identity cross-check</h4>
+<p>On receiving <code>username-update</code>, the last segment of <code>didWeb</code> is compared to the claimed <code>username</code>. A mismatch logs a console warning. This is a heuristic check only — the cryptographic proof is the signature on messages, not the username match.</p>
+<hr>
+<h2 id="open-design-issues">Open Design Issues</h2>
+<p><strong>1. Discovery server only stores creator's peer ID</strong></p>
+<p>When a new user checks the discussion list, they get the <em>creator's</em> peer ID. If the creator has left (but others kept it alive via heartbeat), the new user can't connect via discovery — only via the peer mesh. Options: store all peer IDs per discussion; have each peer advertise separately; or document the limitation.</p>
+<p><strong>2. PeerJS cloud signaling is a third-party dependency</strong></p>
+<p><code>0.peerjs.com</code> is outside our control. Consider running a self-hosted PeerJS server (small Node app) as a fallback.</p>
+<p><strong>3. No reconnection logic for dropped connections</strong></p>
+<p>If a connection drops (network hiccup), the peer is removed from the mesh. The user must manually rejoin.</p>
+<p><strong>4. Full mesh does not scale past ~10 peers</strong></p>
+<p>Each peer connects directly to every other peer. Past 8–10, this becomes heavy. A hub-and-spoke or SFU model would be needed for larger groups.</p>
+<p><strong>5. User-selectable discussions server (federation)</strong></p>
+<p><code>API_URL</code> is a module-level constant. For federation, users should be able to choose their discussions server (stored in kvstore). The constant is marked with a TODO comment.</p>
+<p><strong>6. No ownership on <code>endDiscussion()</code></strong></p>
+<p>Any authenticated user can DELETE any discussion by name. Server-side ownership tracking would prevent accidental or malicious termination.</p>
+</div>
+</body>
+</html>

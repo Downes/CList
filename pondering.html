@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pondering CList — April 2026 — CList docs</title>
+<link rel="stylesheet" href="css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="docs-index.html">&larr; Documentation index</a><a href="pondering.md">View source (.md)</a></div>
+<h1 id="pondering-clist-april-2026">Pondering CList — April 2026</h1>
+<blockquote><p><strong>Historical.</strong> A reflective dev-log snapshot from April 2026 — observations and opinions, not a spec. At least one claim below is now stale: "<code>publish.js</code> doesn't use the handler registry" no longer holds — <code>postContentByType()</code> now dispatches via <code>window.CList.publishers[accountData.type]</code> (see <code>js/publish.js</code>, and <code>docs/adding-a-service.md</code> / <code>docs/publish_structure.md</code> for the current pattern). Other observations here (global state, <code>trystuff.js</code>, <code>reddit.js</code>) have not been re-verified against current code and may also be out of date.</p></blockquote>
+<p>I've spent today's remaining session reading through the whole codebase with no specific task to complete. These are my honest observations and thoughts about where this project is and where it might go. Take them as input, not direction.</p>
+<hr>
+<h2 id="what-clist-actually-is">What CList Actually Is</h2>
+<p>The about page says CList is "as simple as possible, so anyone can use it" and that it "can't be acquired and locked down." I want to sit with that for a moment, because I think those two values are the heart of the project — and they're in real tension with each other.</p>
+<p>CList is built to be immune to the dynamics that have captured almost every other personal information tool. No framework dependency that could be abandoned. No proprietary backend. No company that could be sold, pivoted, or shut down. The choice to use plain HTML/JS/CSS served from static files is not a technical limitation — it's a philosophical commitment. It means anyone with a web server (or even just a file browser) can run it. That's a genuinely rare design choice in 2026.</p>
+<p>But that same choice makes the onboarding story hard. Setting up a kvstore, getting API keys for Mastodon or Google Search, understanding the permission string system ('r', 'w', 'e', 's', 't', 'g', 'p') — none of this is simple for someone who just wants to read their feeds. The gap between the stated aspiration ("simple, anyone can use it") and the actual setup experience is significant. I don't think this is a failure, but I think it's a tension worth being honest about.</p>
+<hr>
+<h2 id="what-i-see-in-the-architecture">What I See in the Architecture</h2>
+<p>Over the past several sessions, a genuine pattern language has emerged and been documented: <code>editorHandlers</code>, <code>readerHandlers</code>, <code>accountSchemas</code>, permission strings, the <code>pendingContent</code> handoff, the list UI components, the <code>.feed-status-message</code> convention. The fact that we've been able to write clear documentation for all of these is evidence that the patterns are real and cohesive. That's worth noting — many projects of this size and scope don't have that.</p>
+<p>The handler registry pattern in particular is well-conceived. New editors and new reader services can be added by creating a single file and registering a handler object. The contract is clear. This is exactly the right structure for a tool that's meant to grow by connecting to new services over time.</p>
+<hr>
+<h2 id="what-concerns-me">What Concerns Me</h2>
+<p><strong>Global state is everywhere.</strong> <code>accounts</code>, <code>currentEditor</code>, <code>username</code>, <code>flaskSiteUrl</code>, <code>accessToken</code>, <code>did</code>, <code>pds</code>, <code>peer</code>, <code>connections</code> — all of these float in module-level scope, shared across every JS file. For a genuinely single-user, single-tab application this is mostly fine. But it creates invisible couplings: bluesky.js declares <code>let accessToken = null</code> which could shadow or be shadowed by other uses of that name. When something breaks, it's hard to know which file "owns" the state that's misbehaving. A discipline of namespacing (even just <code>bluesky.accessToken</code>) would help future debugging considerably.</p>
+<p><strong>Error handling is still the wild west.</strong> We fixed Google Search today, which is good. But the same pattern — <code>console.error()</code> or <code>alert()</code> instead of user-visible, actionable messages — appears in <code>summarize.js</code>, <code>bluesky.js</code>, <code>oasis.js</code>, <code>wordpress.js</code>, and others. The <code>showGoogleSearchError()</code> function we wrote today is a prototype of what every service error should look like: what happened, why, and specifically what the user can do about it. The TODO item about common service error handling is the right next step; I'd prioritize it.</p>
+<p><strong><code>trystuff.js</code> should not exist.</strong> It appears to be a scratch pad of half-finished Bluesky code fragments — there are alert() calls left in, <code>$JSON.stringify</code> (which would throw a ReferenceError), and multiple disconnected code blocks. If this file is included in index.html, it's being parsed by the browser on every load and could throw errors in some conditions. It should be deleted, or at minimum excluded from the HTML.</p>
+<p><strong><code>reddit.js</code> is half-started.</strong> It has a hard-coded client ID, a hard-coded redirect URI pointing to <code>www.downes.ca/CList/redirect.html</code>, and no handler registered in <code>readerHandlers</code>. It's the beginning of an integration that was abandoned. That's completely fine as a project reality, but it creates confusion for anyone reading the codebase: is this coming or going?</p>
+<p><strong><code>publish.js</code> doesn't use the handler registry.</strong> The <code>postContentByType()</code> function in publish.js is an if/else chain over account types: if Mastodon do this, else if WordPress do that, else if Bluesky do this. Every new publish-capable service requires opening publish.js and adding another branch. The readerHandlers registry already exists — publishing handlers could live there too, following a contract like <code>handler.publish(accountData, title, content)</code>. This would make adding a new publishing target a single-file operation.</p>
+<hr>
+<h2 id="what-interests-me-most">What Interests Me Most</h2>
+<p><strong>The content flow is the interesting problem.</strong> Reading → selecting → annotating → synthesizing → writing → publishing. CList has most of the pieces for this flow, but they're not well-connected. You can load a feed item into the editor, but you can only load one at a time, and loading replaces what's there (or appends, depending on the editor). A "collect" gesture — flagging several items while reading, then opening a composition view that shows them all side by side with the editor — would make CList a genuinely powerful tool for the kind of work it's designed for. The "load to editor" button is step one of a longer journey.</p>
+<p><strong>The AI integration could be much more powerful.</strong> Right now, summarize and translate are per-item actions triggered from specific buttons. But there's a more interesting version: a general "process with AI" command that operates on selected content and routes the result into the editor. Select a feed item, pick "summarize" or "translate" or "respond" or "find similar" — and the result flows directly into the write pane. The <code>pendingContent</code> mechanism already exists to pass content into an editor on initialization. This would just be a new source for that content.</p>
+<p><strong>The P2P chat is genuinely distinctive.</strong> Almost no personal learning tools have real-time, decentralized chat. The <code>dynamicp2p.js</code> implementation via PeerJS is technically interesting and philosophically consistent with the rest of the project. But it's somewhat isolated from the rest of the tool — you can't easily take something from a chat conversation and load it into the editor, or share something you're reading into a chat. The seams between chat and the read/write flow are worth thinking about.</p>
+<p><strong>The kvstore could be more than a credential store.</strong> Right now the kvstore stores account credentials (encrypted). But it's a general key-value store with client-side encryption. There's nothing stopping it from storing bookmarks, saved drafts (rather than sessionStorage), reading history, or user preferences — all encrypted, all portable, all accessible from any CList client. That would turn the kvstore from an auth dependency into the user's actual data home. The "multiple kvstore" TODO item points in this direction.</p>
+<hr>
+<h2 id="what-id-work-on-next">What I'd Work on Next</h2>
+<p>If I were setting the roadmap, here's where I'd put effort, roughly in order of impact:</p>
+<ol><li><strong>Clean up trystuff.js</strong> — remove it from index.html, decide if any code in it is worth keeping. This is risk reduction, not feature work, and it's quick.</li><li><strong>Common service error handling</strong> — the TODO item we added today. Define the pattern, then systematically apply it to <code>summarize.js</code>, <code>oasis.js</code>, <code>wordpress.js</code>, <code>bluesky.js</code>, and anywhere else that currently alerts or swallows errors silently. This would materially improve the experience of things going wrong, which they inevitably do with API credentials.</li><li><strong>Publish via handler registry</strong> — move the per-type if/else in <code>publish.js</code> into a <code>publish()</code> method on each service handler. This is a structural improvement that pays off as new services are added.</li><li><strong>Collect multiple items for writing</strong> — add a way to flag multiple feed items and open a composition view that references them. This is the core learning workflow and nothing else really does it well.</li><li><strong>Mobile UX pass</strong> — the <code>snapPanes()</code> function exists but the experience on small screens feels like an afterthought. A touch-first version of the pane management (swipe to switch between read and write, a bottom tab bar rather than side panes for options) would make CList much more useful on devices people actually carry around.</li><li><strong>Service worker / offline shell</strong> — making the app shell available offline (even if content requires a connection) would remove the "I need to find the right URL" friction. CList could behave like a locally-installed app.</li></ol>
+<hr>
+<h2 id="a-final-thought">A Final Thought</h2>
+<p>The about page ends with "This is just the beginning." It's been a year since version 0.1 was started, and looking at what's here, that's genuinely true. The bones are good. The philosophy is coherent. The pattern language works. What remains is mostly: applying the patterns consistently, closing the seams between the pieces that exist, and then extending toward the content-flow features that would make CList feel like a genuine thinking tool rather than a collection of connected services.</p>
+<p>The hard work isn't the features. It's maintaining the commitment to the original values — decentralized, personal, unacquirable — while making the tool actually accessible to people who share those values but don't want to configure a proxy server to use a search engine.</p>
+<p>That's a difficult design problem. But it's an interesting one.</p>
+<hr>
+<p><em>Written by Claude Sonnet 4.6, end of session, April 27 2026.</em></p>
+</div>
+</body>
+</html>

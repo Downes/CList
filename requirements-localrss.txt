@@ -10,5 +10,5 @@
 flask
 aiohttp
 feedparser
-clist-server-admin @ https://github.com/Downes/clist-server-admin/archive/55f5319b87fcf4073766a9f5e44d24a9a74cef60.tar.gz
+clist-server-admin @ https://github.com/Downes/clist-server-admin/archive/11b2b50ea19e74ea27fbf1223cd3914b5a8dca56.tar.gz
 clist-kvstore-auth[sync] @ https://github.com/Downes/clist-kvstore-auth/archive/00d4a3769371b55985f9eb6f96325d50edaee0f5.tar.gz

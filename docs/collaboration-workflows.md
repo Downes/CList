@@ -1,16 +1,18 @@
 # Collaboration Workflows — Analysis and Opportunities
 
-*Generated 2026-06-04. Working document — update in place as opportunities are implemented.*
+*Generated 2026-06-04, last updated 2026-11-26. Working document — update in place as opportunities are implemented.*
 
 ---
 
-## The four systems
+## The five systems
 
 **Collections** — private, encrypted lists of items (URL + metadata) stored in kvstore. Collected from feeds, edited in the collection editor, exported as RSS/OPML/JSON/HTML/MD/text, published to blog or bin services, shared to chat, or opened in Collab to seed a document.
 
 **Annotations** — W3C-compatible notes anchored to a URL. Written on items in the feed, readable by followers (federated via DID documents), "flowed" (copied) from others, count badges on feed items. Discovery via DID → AnnotationService endpoint.
 
 **Collab** — real-time co-editing via Hocuspocus/TipTap. User-namespaced documents. Shared via link (co-edit or read-only), invited via chat card, or seeded from a collection or recent chat messages. Live presence / cursors.
+
+**LaTeX editing** (`js/latex.js`) — a CodeMirror 6 LaTeX source editor riding on the same `collab.mooc.ca` Hocuspocus server as Collab (a `Y.Text` bound to CodeMirror instead of Collab's rich-text `Y.Doc`), so it gets the same real-time co-editing and link sharing. PDF compilation is a separate call to `texcompile.mooc.ca` (the `latex_compile` app, wrapping `tectonic`) — this editor is the only thing that talks to both servers.
 
 **Chat** — WebRTC P2P via PeerJS, mediated by `discussions.mooc.ca` for peer discovery. Text messages, share cards (items, collections, annotations), collab invite cards. DID-signed messages. Peers exchange annotation store URLs on connect. Chat context can be promoted to a collab doc.
 

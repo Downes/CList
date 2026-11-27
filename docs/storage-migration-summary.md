@@ -121,7 +121,7 @@ non-recordPublication KV calls) were grepped for the four raw endpoint names
   narrower publish-direction question (§6a) was resolved.
 - **Cross-server account migration** (copying a local account's KV records to a remote server, or
   between two remote servers): explicitly out of scope (§3's migration exception) and not touched.
-- **`collection:*`/`membership:*` storage split:** designed (`collection-conceptual-model-v1.08.md`
+- **`collection:*`/`membership:*` storage split:** designed (`collection-conceptual-model-v1.09.md`
   v1.09) but not coded — no `membership:` key construction exists in `collections.js` yet.
 - **Native desktop packaging and whether it reproduces the `file://` CORS gap:** not designed here.
 

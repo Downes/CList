@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adding a Service to CList — CList docs</title>
+<link rel="stylesheet" href="../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../docs-index.html">&larr; Documentation index</a><a href="adding-a-service.md">View source (.md)</a></div>
+<h1 id="adding-a-service-to-clist">Adding a Service to CList</h1>
+<p>This guide explains how to integrate a new service with CList's registry system. It covers account schemas, reader, save, and load handlers, and how to wire a script into the page.</p>
+<p>For publishing services, start with the <a href="publish_structure.html">human guide and service API reference</a>. AI coding tools must read <a href="ai/publishing.html">publishing instructions</a> before changing that code. See <a href="publish_structure.html">publish_structure.md</a> for the detailed publish handler contract.</p>
+<hr>
+<h2 id="architecture-overview">Architecture overview</h2>
+<p>CList uses a set of global registries under <code>window.CList</code> that services populate at load time. Each registry handles one concern:</p>
+<table><thead><tr><th>Registry</th><th>Purpose</th><th>Key type</th></tr></thead><tbody><tr><td><code>window.CList.schemas</code></td><td>Defines the account form fields in the Accounts panel</td><td><code>'TypeName'</code></td></tr><tr><td><code>window.CList.accountFlows</code></td><td>Custom Add Account UI factories, cached per panel</td><td><code>'TypeName'</code></td></tr><tr><td><code>window.CList.accountHooks</code></td><td>Optional schema form validation, controls, and reauthorization</td><td><code>'TypeName'</code></td></tr><tr><td><code>window.CList.publishers</code></td><td>Called by <strong>Post</strong> to send content to the service</td><td><code>'TypeName'</code></td></tr><tr><td><code>window.CList.readers</code></td><td>Called by <strong>Read</strong> to initialize a session and offer feed views</td><td><code>'TypeName'</code></td></tr><tr><td><code>window.CList.savers</code></td><td>Called by <strong>Save</strong> to persist content (local or remote)</td><td>push to array</td></tr><tr><td><code>window.CList.loaders</code></td><td>Called by <strong>Load</strong> to pull content into the editor</td><td>push to array</td></tr></tbody></table>
+<p>The <code>window.CList</code> namespace is declared in an inline <code>&lt;script&gt;</code> in <code>index.html</code> before deferred scripts load. Check initialization for the registry you extend; optional registries such as <code>accountFlows</code> and <code>accountHooks</code> are initialized by their service modules before registration.</p>
+<p>Scripts are loaded via <code>index.html</code> with <code>defer</code>. <code>interface.js</code> must remain last; add your service script before it.</p>
+<hr>
+<h2 id="file-layout">File layout</h2>
+<p>Start with <code>js/myservice.js</code>; subdivide larger services using <code>service_feature.js</code>, such as <code>mastodon_publish.js</code>. Keep registration scoped to the relevant service. Existing modules use both IIFE registrations and direct registry assignments; reuse the surrounding module's pattern.</p>
+<pre><code class="language-javascript">// 1. Account schema
+(function () {
+    window.CList.schemas['MyService'] = { /* see below */ };
+})();
+
+// 2. Publish handler (see publish_structure.md)
+(function () {
+    window.CList.publishers['MyService'] = { /* publish, construct */ };
+})();
+
+// 3. Reader handler (optional)
+(function () {
+    window.CList.readers['MyService'] = { /* initialize, feedFunctions, … */ };
+})();
+
+// 4. Helper functions (not wrapped — called from the handlers above)
+async function myServiceFetch(credential, url) { /* … */ }</code></pre>
+<hr>
+<h2 id="1-account-schema">1. Account schema</h2>
+<p>Defines how the Accounts panel renders the form for this service type.</p>
+<pre><code class="language-javascript">window.CList.schemas['MyService'] = {
+    type: 'MyService',          // must match the registry key
+    instanceFromKey: true,      // derive `accountData.instance` from the kvstore key
+    kvKey: { label: 'Username', placeholder: 'you@myservice.example' },
+    fields: [
+        { key: 'title',       label: 'Display name', editable: true,  inputType: 'text',     placeholder: 'My Account', default: '' },
+        { key: 'permissions', label: 'Permissions',  editable: true,  inputType: 'text',     placeholder: 'rw',         default: 'rw' },
+        { key: 'id',          label: 'API key',      editable: true,  inputType: 'password', placeholder: '',           default: '' },
+    ]
+};</code></pre>
+<h3 id="kvkey"><code>kvKey</code></h3>
+<p>The key stored in kvstore identifies the account and becomes <code>accountData.instance</code> when <code>instanceFromKey: true</code>. Use <code>user@instance.example</code> for federated services (parseable by <code>extractBaseUrl</code>), or a bare ID like a blog ID for non-federated services.</p>
+<h3 id="fields"><code>fields</code></h3>
+<p>Each field is stored inside the encrypted kvstore value alongside <code>type</code>. Common fields:</p>
+<table><thead><tr><th><code>key</code></th><th>Purpose</th></tr></thead><tbody><tr><td><code>title</code></td><td>Friendly label shown in account lists</td></tr><tr><td><code>permissions</code></td><td>Read/write flags — <code>'r'</code>, <code>'w'</code>, or <code>'rw'</code></td></tr><tr><td><code>id</code></td><td>The credential (token, password, API key)</td></tr></tbody></table>
+<p><code>inputType</code> can be <code>'text'</code> or <code>'password'</code>. <code>editable: false</code> means the field is set by an OAuth flow and not editable by hand. Publishing services may add a <code>maxlength</code> field — see <code>publish_structure.md</code>.</p>
+<h3 id="permissions-field">Permissions field</h3>
+<p>The <code>permissions</code> string is checked with <code>includes()</code>, so a single account can carry multiple flags (e.g. <code>'rw'</code> or <code>'rwe'</code>). Each flag opts the account into a specific subsystem:</p>
+<table><thead><tr><th>Flag</th><th>Checked by</th><th>Effect</th></tr></thead><tbody><tr><td><code>r</code></td><td><code>reader.js</code></td><td>Shown in the <strong>Read</strong> account list</td></tr><tr><td><code>w</code></td><td><code>publish.js</code>, <code>kvstore.js</code></td><td>Shown in the <strong>Post</strong> publish list; also accepted as a kvstore write credential</td></tr><tr><td><code>p</code></td><td><code>kvstore.js</code></td><td>Marks a kvstore credential store account</td></tr><tr><td><code>e</code></td><td><code>editors.js</code></td><td>Shown as an available <strong>Editor</strong> (e.g. Etherpad, Collab)</td></tr><tr><td><code>t</code></td><td><code>translate.js</code></td><td>Used as the <strong>Translation</strong> service</td></tr><tr><td><code>g</code></td><td><code>chatgpt.js</code></td><td>Used as the <strong>AI assistant</strong> (GPT-style chat)</td></tr><tr><td><code>z</code></td><td><code>summarize.js</code></td><td>Used as the <strong>Summarize</strong> service</td></tr><tr><td><code>s</code></td><td>Historical reader model</td><td>Legacy relay/subscription flag; current feed collections use reader capabilities</td></tr></tbody></table>
+<p>Most social services use <code>'rw'</code>. Write-only targets (WordPress, Blogger) use <code>'w'</code>. Utility accounts (translators, editors, summarizers) use the single letter for their role.</p>
+<p>Not every subsystem uses permission flags. Two notable exceptions:</p>
+<ul><li><strong>Annotate / Hypothesis</strong> — selected by account <code>type</code> (<code>'Annotate'</code> or <code>'Hypothesis'</code>), not by a flag. The <code>permissions</code> field still controls read/write within those accounts in the normal way.</li><li><strong>Collections</strong> — not account-based at all; collection data is stored as kvstore entries with a <code>collection:</code> key prefix and has no account-level opt-in.</li></ul>
+<hr>
+<h2 id="2-publish-handler">2. Publish handler</h2>
+<p>See <code>publish_structure.md</code> for the full contract. In brief: register <code>window.CList.publishers['MyService']</code> with a <code>publish(accountData, title, content, refs)</code> method and an optional <code>construct(title, content)</code> method.</p>
+<hr>
+<h2 id="3-reader-handler-optional">3. Reader handler (optional)</h2>
+<p>Register a reader handler to add the service to the <strong>Read</strong> account list. When the user selects the account, <code>reader.js</code> dispatches to the handler without any service-specific branching:</p>
+<pre><code class="language-js">const handler = window.CList.readers[accountData.type];
+await handler.initialize(accountData, context);</code></pre>
+<p><code>initialize(accountData)</code> receives the full parsed account object and is responsible for extracting whatever it needs — credentials, instance URL, etc. The handler then owns all feed loading logic; <code>reader.js</code> has no knowledge of individual service types.</p>
+<h3 id="handler-shape">Handler shape</h3>
+<pre><code class="language-javascript">(function () {
+    window.CList.readers['MyService'] = {
+
+        // Called once when the user selects this account for reading.
+        initialize: async (accountData) =&gt; {
+            const baseURL = extractBaseUrl(accountData.instance);
+            const token   = accountData.id;
+            await myServiceConnect(baseURL, token);
+        },
+
+        // Feed names map to functions called when the user picks that feed view.
+        // These are rendered in #feed-menu by reader-view.js via reader.js.
+        feedFunctions: {
+            'Timeline': loadMyServiceFeed.bind(null, 'home'),
+            'Bookmarks': loadMyServiceFeed.bind(null, 'bookmarks'),
+            'Search':   () =&gt; openLeftInterface(myServiceSearchForm()),
+        },
+
+        // Called when the user clicks the feed name in the item summary bar.
+        // Receives the normalized item object. null = feed name is not clickable.
+        onFeedClick: (item) =&gt; loadMyServiceFeed('user', item.myservice?.userId),
+
+        // Called when the user clicks the author name in the item summary bar.
+        // Receives the normalized item object. null = author name is not clickable.
+        onAuthorClick: null,
+
+        // Returns an HTML string of service-specific action buttons per item.
+        // makeListing() appends the collect and share buttons itself — do not include them here.
+        statusActions: (item, itemID, itemUrl) =&gt; { /* see below */ },
+    };
+})();</code></pre>
+<h3 id="collection-account-operations">Collection account operations</h3>
+<p>A reader that represents a feed collection can additionally register:</p>
+<ul><li><code>editCollection(accountKey, accountData)</code>: open that user's collection in the shared Collections editor. The Read &gt; Collections view discovers these accounts through this capability.</li><li><code>saveCollection(request, session)</code>: persist that editor's captured feed collection. The request contains <code>identity: { key, id }</code>, <code>name</code>, <code>items</code>, <code>publishedUrls</code>, <code>formatId</code>, and the <code>feedAccount</code> binding. The transient session supplies <code>token</code> and <code>encKey</code>; do not store these credentials in collection metadata.</li></ul>
+<p><code>saveCollection</code> must not read controls, change editor state, or display feedback. Resolve on success and throw on failure. PublicFeed and LOCALRSS share the existing <code>savePublicFeedCollection</code> adapter. The collection-save controller owns operation status and state reconciliation; the invoking view presents errors and success. Readers without these optional operations retain their existing behaviour.</p>
+<h3 id="captured-row-controls">Captured row controls</h3>
+<p>Prefer <code>supportsRequestContext: true</code>, <code>initialize(account, context)</code> and feed functions receiving that context. Fetch with the captured account/signal and return the load promise. Render through <code>context.render</code>; guard non-render effects with <code>context.commit</code>. Mark forms/navigation-only menu entries in <code>uiActions</code> so initial account selection chooses a reading feed. See <code>docs/reader-workflow.md</code>.</p>
+<p>Register <code>statusActions: () =&gt; ''</code> and <code>bindRow(item, row, context)</code> for new row controls. <code>makeListing</code> passes context separately from item data and invokes the binder before appending common Collect/Share/Write-about buttons. Use the outer <code>.service-status-actions</code> container, standard titled icon buttons, and closure-owned captured targets/action state. Never read credentials or action selection from DOM attributes. Public references must not contain the context or credentials.</p>
+<p>Check <code>row.isConnected</code> and <code>context.isAccountCurrent()</code> before actions and again after asynchronous preparation. <code>context.navigate(load, feedName)</code> starts a new captured feed from earlier-page rows; <code>context.next(load)</code> owns pagination. Use <code>isCurrent()</code> for read commits, not for earlier-page action lifetime. Busy/uncertain write state belongs to the controller. Never automatically replay toggles.</p>
+<p><code>statusActions(item, itemID, itemUrl)</code> remains an HTML-returning compatibility hook for existing callers. Do not add new authenticated inline <code>onclick</code> handlers. The <code>action-active</code> class reflects state on the outer button, never the icon span.</p>
+<h3 id="normalization-function">Normalization function</h3>
+<p>Write an async <code>normalizeMyServicePost(rawItem)</code> function that maps the API response to the shape <code>makeListing()</code> expects. This keeps all API-to-UI translation in one place and makes the feed loop trivial.</p>
+<pre><code class="language-javascript">async function normalizeMyServicePost(raw) {
+    let desc;
+    try   { desc = await processTranslationWithTimeout(raw.text); }
+    catch { desc = raw.text; }
+
+    return {
+        service:      'MyService',
+        url:          raw.url,                    // required — used as element ID
+        titleHtml:    `&lt;a href="#" onclick="loadMyServiceUserFeed('${_heJs(raw.author.handle)}');return false;"
+                          title="View user feed"&gt;${_he(raw.author.displayName)}&lt;/a&gt; wrote:`,
+                                                  // optional: overrides default title link
+        title:        desc.slice(0, 80),          // plain text fallback if titleHtml is omitted
+        desc,                                     // plain text shown in summary bar
+        full_content: new SafeHtml(raw.html),     // sanitized HTML; omit if no rich content
+        feed:         raw.author.displayName,     // shown in summary bar (clickable if onFeedClick set)
+        author:       null,                       // shown in summary bar if onAuthorClick set
+        author_id:    raw.author.handle,          // used in reference object for reply targeting
+        date:         raw.createdAt,
+        images:       (raw.images || []).map(img =&gt; ({
+                          url:         img.fullsize,
+                          preview_url: img.thumb,
+                          description: img.alt || '',
+                      })),
+        guid:         raw.uri || raw.url,
+        replyToken:   { type: 'MyService', id: raw.id },  // passed through to publisher
+        myservice: {                              // service-specific state for statusActions
+            postId:   raw.id,
+            isLiked:  !!raw.viewer?.like,
+        },
+    };
+}</code></pre>
+<p><strong><code>full_content</code></strong> must be a <code>SafeHtml</code> instance — construct with <code>new SafeHtml(sanitizedHtml)</code> after sanitizing the markup. Passing a plain string throws. Omit the field entirely if there is no rich HTML content beyond the plain text <code>desc</code>.</p>
+<p><strong><code>titleHtml</code></strong> is optional. When provided it overrides the default <code>&lt;a onclick="MyServiceSearch(...)"&gt;title&lt;/a&gt;</code> rendering, which is useful when the natural "title" of an item is the author name rather than a document title.</p>
+<p><strong><code>author</code></strong> and <strong><code>feed</code></strong> control what appears in the summary bar below the title:</p>
+<ul><li><code>feed</code> — always shown; rendered as a clickable link if <code>onFeedClick</code> is set, otherwise a plain span</li><li><code>author</code> — shown as a clickable link only when both <code>author</code> is non-null and <code>onAuthorClick</code> is set</li></ul>
+<p><strong><code>onFeedClick</code> / <code>onAuthorClick</code></strong> receive the full normalized item, so use the service-specific sub-object (e.g. <code>item.myservice?.userId</code>) rather than <code>item.author</code> when you need a handle or ID for an API call.</p>
+<h3 id="feed-loading-with-renderfeed">Feed loading with <code>renderFeed</code></h3>
+<p>Call <code>CList.ui.renderFeed(rawItems, container, options)</code> instead of building the container DOM by hand. It handles clearing, the feed header, the <code>#feed-summary</code> div, the per-item normalize+makeListing loop, and the load-more button.</p>
+<pre><code class="language-javascript">async function loadMyServiceFeed(type, cursor = null) {
+    const fc = window.CList.ui.view.feedContainer;
+    let data;
+    try {
+        data = await myServiceFetch(type, cursor);
+    } catch (err) {
+        console.error('MyService fetch failed:', err);
+        showServiceError(fc, 'MyService error', err.message,
+            'Check your credentials under &lt;strong&gt;Accounts&lt;/strong&gt;.');
+        return;
+    }
+    if (!data.posts.length) {
+        fc.innerHTML = '&lt;p class="feed-status-message"&gt;No posts found.&lt;/p&gt;';
+        return;
+    }
+    await window.CList.ui.renderFeed(data.posts, fc, {
+        normalize:    normalizeMyServicePost,
+        title:        cursor == null ? type : null,   // null = paginating, skip clear+header
+        append:       cursor != null,
+        onLoadMore:   data.cursor ? () =&gt; loadMyServiceFeed(type, data.cursor) : null,
+        loadMoreBtnId: 'myservice-load-more',
+    });
+}</code></pre>
+<p><code>renderFeed</code> options:</p>
+<table><thead><tr><th>Option</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>normalize</code></td><td><code>async (rawItem) =&gt; item</code></td><td>Required. Maps a raw API object to the <code>makeListing()</code> item shape.</td></tr><tr><td><code>title</code></td><td><code>string \| null</code></td><td>Feed type string passed to <code>createFeedHeader</code>. <code>null</code> = skip clear, header, and summary div.</td></tr><tr><td><code>typevalue</code></td><td><code>string \| null</code></td><td>Second arg to <code>createFeedHeader</code> (e.g. hashtag name, username).</td></tr><tr><td><code>append</code></td><td><code>boolean</code></td><td><code>true</code> = paginating; skip clear, header, and <code>#feed-summary</code>. Default <code>false</code>.</td></tr><tr><td><code>onLoadMore</code></td><td><code>function \| null</code></td><td>Zero-argument callback wired to the load-more button. <code>null</code> = no button.</td></tr><tr><td><code>loadMoreBtnId</code></td><td><code>string</code></td><td>ID for the load-more button. Default <code>'loadMoreButton'</code>.</td></tr></tbody></table>
+<p>Catch fetch errors <strong>before</strong> calling <code>renderFeed</code> and display them with <code>showServiceError</code>. Only call <code>renderFeed</code> once you have data to render.</p>
+<hr>
+<h2 id="4-save-handler-optional">4. Save handler (optional)</h2>
+<p>Adds an entry to the <strong>Save</strong> right pane. Use for local or remote persistence that isn't a social post.</p>
+<pre><code class="language-javascript">(function () {
+    window.CList.savers.push({
+        label: 'Save to MyService',
+        icon:  'cloud_upload',          // Material Icons name
+        // logoSrc: 'assets/myservice.svg', // alternative: masked SVG icon
+        requiresLogin:   true,          // see "Capability flags" below
+        requiresAccount: true,
+        save: async () =&gt; {
+            try {
+                const token = getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.ACCESS_TOKEN) || '';
+                const handler = editorHandlers[currentEditor];
+                const content = handler ? await handler.getContent() : '';
+                await myServiceSave(token, content);
+                showStatusMessage('Saved to MyService.');
+            } catch (e) {
+                console.error('MyService save failed:', e);
+                showErrorModal('MyService save failed: ' + e.message, { title: 'Save failed' });
+            }
+        },
+    });
+})();</code></pre>
+<hr>
+<h2 id="5-load-handler-optional">5. Load handler (optional)</h2>
+<p>Adds an entry to the <strong>Load</strong> right pane. Use to pull content from a remote source into the editor.</p>
+<pre><code class="language-javascript">(function () {
+    window.CList.loaders.push({
+        label: 'Load from MyService',
+        icon:  'download',
+        requiresLogin:   true,          // see "Capability flags" below
+        requiresAccount: true,
+        load: async () =&gt; {
+            try {
+                const html = await myServiceFetch();
+                return { type: 'text/html', value: html };
+                // or: return { type: 'text/plain', value: plainText };
+                // return null to cancel (e.g. user dismissed a picker)
+            } catch (e) {
+                console.error('MyService load failed:', e);
+                showStatusMessage('Could not load from MyService: ' + e.message);
+                return null;
+            }
+        },
+    });
+})();</code></pre>
+<p><code>load()</code> must return <code>{ type, value }</code> or <code>null</code>. The type is a MIME string; use <code>'text/html'</code> if the content has markup, <code>'text/plain'</code> otherwise. The editor's <code>loadContent()</code> method handles conversion.</p>
+<hr>
+<h2 id="capability-flags-requireslogin-requiresaccount">Capability flags: <code>requiresLogin</code> / <code>requiresAccount</code></h2>
+<p>The <strong>Load</strong> and <strong>Save</strong> right panes are both populated straight from the <code>window.CList.loaders</code> and <code>window.CList.savers</code> arrays — every registered entry, filtered by one shared gate: <code>window.CList.ui.isHandlerVisible(handler)</code> (defined in <code>js/ui.js</code>). Every loader and saver should declare its requirements with these two booleans:</p>
+<pre><code class="language-javascript">requiresLogin:   true,   // needs a logged-in kvstore session (checked via isRegistered())
+requiresAccount: true,   // needs at least one registered account of any kind</code></pre>
+<table><thead><tr><th>Flag</th><th><code>true</code> means</th><th><code>false</code> means</th></tr></thead><tbody><tr><td><code>requiresLogin</code></td><td>Hidden unless <code>isRegistered()</code> (kvstore.js) is true</td><td>Shown regardless of login state</td></tr><tr><td><code>requiresAccount</code></td><td>Hidden unless <code>window.CList.accounts</code> has at least one entry</td><td>Shown regardless of accounts</td></tr></tbody></table>
+<p><strong>The default, when a flag is omitted, is <code>true</code> — fail closed.</strong> A handler that forgets to declare its requirements stays hidden for a logged-out visitor instead of silently appearing for one. This is the opposite of the old convention (an undeclared <code>visible()</code> meant always-shown), which is what let several load/save options leak through for logged-out users before this contract existed. Declare both flags explicitly on every new handler, even when both are <code>false</code> — e.g. "Load from file" and "Load blank" need neither login nor an account, so they state <code>requiresLogin: false, requiresAccount: false</code> rather than relying on the default.</p>
+<p><strong><code>visible()</code> is still supported, and takes priority over both flags</strong>, for the one case the two booleans can't express: needing an account of a <em>specific type</em>, not just any account. Dropbox's saver/loader and the AI (ChatGPT) loader both need this — <code>requiresAccount: true</code> alone would show them for someone with, say, only a Mastodon account. These keep a custom <code>visible()</code> (typically built on a <code>hasXAccount()</code>-style helper from <code>kvstore.js</code>, e.g. <code>hasAIAccount()</code>) and declare the two flags anyway, purely as documentation of what that <code>visible()</code> enforces:</p>
+<pre><code class="language-javascript">window.CList.savers.push({
+    label:   'Save to Dropbox',
+    logoSrc: 'assets/icons/dropbox.svg',
+    requiresLogin:   true,   // documentation only — visible() below is the actual gate,
+    requiresAccount: true,   // since it must match account TYPE (Dropbox), not just any account
+    visible: () =&gt; typeof isRegistered === 'function' &amp;&amp; isRegistered()
+        &amp;&amp; (window.CList.accounts || []).some(a =&gt; {
+            const v = parseAccountValue(a);
+            return v &amp;&amp; v.type === 'Dropbox' &amp;&amp; (v.permissions || '').includes('b');
+        }),
+    save: async () =&gt; { /* ... */ },
+});</code></pre>
+<p><code>isHandlerVisible()</code>'s precedence rule: if <code>visible</code> is a function, call it and return that result — the flags are ignored entirely in that case. Only when there's no <code>visible()</code> does it fall back to evaluating <code>requiresLogin</code>/<code>requiresAccount</code>.</p>
+<p><strong>The editor switcher and "Load blank" picker are a separate registry (<code>editorHandlers</code>, not <code>loaders</code>/<code>savers</code>)</strong> with their own, older <code>requiresAccount</code> convention (combined with <code>handler.isActive()</code> to let an account-backed editor with a live guest session — e.g. an Etherpad session — resume without a saved account). Don't conflate the two: <code>isHandlerVisible()</code> applies only to <code>window.CList.loaders</code>/<code>window.CList.savers</code> entries.</p>
+<p><strong>Platform publishing does not use loader/saver capability flags.</strong> <code>populatePostOptions()</code> builds its account list from <code>w</code> permissions; dispatch uses <code>CList.publishers[accountData.type]</code>. Collection publishing additionally supports <code>b</code> accounts through <code>CList.binPublishers</code>. A loader's <code>requiresLogin</code> or <code>requiresAccount</code> flags do not authorize publication, expose an anonymous platform publisher, or replace destination permission checks. See <a href="publish_structure.html">publish_structure.md</a> for the actual publication contract.</p>
+<hr>
+<h2 id="6-wiring-it-up">6. Wiring it up</h2>
+<h3 id="add-the-script-tag-to-indexhtml">Add the script tag to <code>index.html</code></h3>
+<p>Add your <code>&lt;script&gt;</code> tag in the appropriate group — social services go in the "Social Media" block, publishing targets after "Posts":</p>
+<pre><code class="language-html">&lt;script src="js/myservice.js" defer&gt;&lt;/script&gt;</code></pre>
+<p><code>interface.js</code> (the last script) must remain last.</p>
+<h3 id="version-busting">Version-busting</h3>
+<p>Add <code>?v=N</code> when you want to force a cache refresh for already-deployed users:</p>
+<pre><code class="language-html">&lt;script src="js/myservice.js?v=2" defer&gt;&lt;/script&gt;</code></pre>
+<hr>
+<h2 id="7-error-handling">7. Error handling</h2>
+<p>Follow the rules in <code>docs/error-handling.md</code>. Key points for service files:</p>
+<ul><li><strong>Never use <code>alert()</code>, <code>prompt()</code>, or <code>confirm()</code></strong> — anywhere, for any reason.</li><li><strong>Every <code>async</code> call must be covered</strong> — either <code>try/catch</code> or <code>.catch()</code> on fire-and-forget calls.</li><li><strong>Every <code>catch</code> block must produce visible feedback</strong> — <code>showStatusMessage</code> for transient errors; <code>showServiceError</code> for hard failures (feed loads, authentication).</li><li>For credential setup functions that may throw: let them throw, and catch in the caller where the error display lives.</li><li>Keep <code>console.error()</code> alongside any UI message — don't remove it.</li></ul>
+<hr>
+<h2 id="8-css-and-styling">8. CSS and styling</h2>
+<p><strong>Do not create service-specific CSS classes or add style attributes inline.</strong> All visual styling must use the global classes defined in <code>reader.css</code> and <code>interface.css</code>. This applies to new services and to modifications of existing ones.</p>
+<h3 id="buttons">Buttons</h3>
+<table><thead><tr><th>Use case</th><th>Class(es)</th></tr></thead><tbody><tr><td>Icon-only action button</td><td><code>clist-action-btn</code> + inner <code>&lt;span class="material-icons md-18 md-light"&gt;</code></td></tr><tr><td>Primary labelled button</td><td><code>btn</code></td></tr><tr><td>Compact labelled button</td><td><code>btn-small</code></td></tr><tr><td>Secondary / cancel button</td><td><code>btn-secondary</code> (combine with <code>btn</code> or <code>btn-small</code>)</td></tr></tbody></table>
+<p><code>btn</code> and <code>btn-small</code> both render with <code>--highlight-color</code> background and white text. <code>btn-secondary</code> overrides to grey. <code>btn-small</code> is for contextual buttons inside panels (collection picker, import controls, etc.).</p>
+<p>Toggled state (liked, bookmarked, etc.) is shown by adding <code>action-active</code> to the <strong>outer button</strong>:</p>
+<pre><code class="language-html">&lt;button class="clist-action-btn action-active" title="Unlike"&gt;
+    &lt;span class="material-icons md-18 md-light"&gt;favorite&lt;/span&gt;
+&lt;/button&gt;</code></pre>
+<p>The CSS rule targets <code>.material-icons</code> inside an <code>action-active</code> button to show the orange tint. Do not add the class to the span directly.</p>
+<h3 id="typography">Typography</h3>
+<p>All text inherits from <code>:root</code> via <code>font: inherit</code> on <code>input / textarea / select / button</code>. Do not set <code>font-size</code>, <code>font-family</code>, or <code>line-height</code> on service-specific elements — the cascade handles it. Use the utility classes for size variants:</p>
+<table><thead><tr><th>Class</th><th>Size</th><th>Use for</th></tr></thead><tbody><tr><td><em>(default)</em></td><td><code>1rem / 1.5</code></td><td>Body text, labels, buttons</td></tr><tr><td><code>.caption</code>, <code>.meta</code>, <code>.help-text</code></td><td><code>0.875rem / 1.4</code></td><td>Secondary annotations, timestamps</td></tr></tbody></table>
+<h3 id="form-inputs">Form inputs</h3>
+<p>Use the <code>input-field</code> class on <code>&lt;input&gt;</code> and <code>&lt;textarea&gt;</code> elements inside panels. It picks up the same border, padding, and <code>font: inherit</code> as all other inputs. Do not set <code>font-size: 14px</code> or any width/height directly on service inputs.</p>
+<h3 id="colours">Colours</h3>
+<p>Always use <code>--highlight-color</code> (green) for primary interactive elements and <code>--highlight-text-color</code> (white) for text on coloured backgrounds. Do not hard-code hex values for these colours.</p>
+<h2 id="publication-and-collection-contract-references">Publication and collection contract references</h2>
+<p>For platform publishers, use <a href="publish_structure.html">publish_structure.md</a>: the current contract includes optional references/progress inputs, a captured publication request, state-owned target selection, and controller-presented errors. For page/bin adapters, account-backed feed collections, collection save requests, and the current refactoring boundaries, use <a href="collection-publishing.html">collection-publishing.md</a>. These contracts are distinct: platform publication returns a URL string or null; bin publication returns an object; collection subscription saving resolves or throws without public posting. Do not copy UI-side error handling from an unmigrated publisher into a new adapter.</p>
+<h2 id="custom-account-setup">Custom account setup</h2>
+<p>Use the generic schema-based account form unless the service needs a custom connection flow. Keep service functions in <code>service.js</code>; subdivide larger services as <code>service_feature.js</code>, for example <code>mastodon_account.js</code>. Aim for files below 500 lines, split by responsibility.</p>
+<p>Custom forms register a factory at <code>window.CList.accountFlows[serviceType]</code>. The Accounts panel creates and caches one instance per panel; the factory returns <code>{ open() }</code>. <code>open()</code> renders into the provided <code>context.container</code>. Factories themselves perform no I/O. See <code>CListAccountFlowContext</code> and <code>CListAccountFlow</code> in <code>js/clist-types.js</code> for the callback contract.</p>
+<p>Use <code>context.back()</code> for the type picker, <code>context.finish()</code> to close the add flow, <code>context.getAccounts()</code> for current panel accounts, and await <code>context.reloadAccounts()</code> after a mutation. <code>context.refreshList(storeUrl)</code> refreshes the managed account list. These callbacks preserve panel-local state; do not search the whole document for another panel's form controls.</p>
+<p>Reuse existing service OAuth helpers. Collab and Annotate expose registration adapters taking plain account values and a transient credential session; their UI handlers own progress and error presentation. Discord exposes <code>manageChannels(ctx)</code> on its flow so Add and Edit use the same channel UI. Schema forms use optional hooks registered in <code>window.CList.accountHooks[type]</code>:</p>
+<ul><li><code>prepareSave(data)</code> returns validated/normalized account data or throws. It can be async and must not read controls, display messages, or write the account. <code>saveAccount(request, session)</code> calls it on a detached snapshot before encryption.</li><li><code>decorateForm(context)</code> adds service-owned controls to this panel's fields. It runs for create/edit forms; check <code>context.mode</code> for applicability. Use <code>context.root</code> for lookups rather than the whole document.</li><li><code>reauthorize(request)</code> receives captured <code>{key, data}</code> and calls the existing OAuth helper. It may return a promise; the generic form presents failures.</li></ul>
+<p>The hook types and scoped callbacks are documented in <code>js/clist-types.js</code>. PublicFeed uses <code>context.updateAccount(data)</code> after creating a personal copy; Discord delegates to <code>context.getAccountFlow('Discord').manageChannels(...)</code>. LocalRSS passes <code>context.root</code> to its existing OPML control. Generic code should not add service-name branches for these operations.</p>
+<p>Load the service account script with <code>defer</code> after its main service script in <code>index.html</code>. Registration must complete before account panels are opened. Blogger and WordPress keep their factories in their existing small modules. The new account modules do not replace service schemas, publishers, or readers.</p>
+<p>Run <code>node --test tests/account-flows.test.cjs tests/account-state.test.cjs tests/account-panel.test.cjs</code> after changing these interfaces.</p>
+<p>The deferred core loading order is <code>account-state.js</code>, <code>account-form.js</code>, <code>account-panel.js</code>, then <code>kvstore.js</code>. The panel's existing global entry point <code>kvstoreAccountsPanel()</code> is retained. The single Back navigation listener in <code>kvstore.js</code> uses the current panel context; panel creation does not install additional global listeners.</p>
+<h2 id="ordinary-publishing-workflow-boundary">Ordinary publishing workflow boundary</h2>
+<p><code>publishing-workflow.js</code> consumes the existing publisher registry and returns structured destination outcomes. Keep new publisher operations free of UI writes: return the post URL (or null) and throw errors; report optional progress through <code>options.onProgress</code>, and report service notices through <code>options.onWarning</code>. <code>publishing-view.js</code> uses the standard success/error/progress renderers. Do not change the ordinary publisher return contract to the workflow's aggregate <code>{primaryUrl, destinations}</code> shape. See <code>publish_structure.md</code>.</p>
+<p>Mastodon and Bluesky use <code>mastodon_publish.js</code> and <code>bluesky_publish.js</code> for data operations. Load these after their main service script. Standalone post forms retain UI wrappers in the main service files. Follow this boundary when splitting other service files: adapters return links/throw errors, controllers render notices.</p>
+<p>Standalone page publishing keeps the existing bin adapter <code>publish</code> / <code>update</code> contract. <code>web-page-workflow.js</code> calls it with captured output and account data; <code>web-page-publishing.js</code> handles editor access, authentication, and reconciliation, and <code>web-page-view.js</code> handles version choices and feedback. Identity and indexing helpers are in <code>web-page-records.js</code>; do not add UI to those data operations. Collection publishing remains separate. See <code>publish_structure.md</code>.</p>
+<h3 id="reader-request-ownership">Reader request ownership</h3>
+<p>See <a href="reader-workflow.html">Reader workflow</a> before changing reader loading. <code>initialize(accountData, context)</code> preserves the selected account as a detached snapshot. The optional context exposes <code>account</code>, <code>feedName</code>, <code>signal</code>, <code>isCurrent()</code>, synchronous <code>commit(callback)</code>, and <code>render(items, options)</code>. Use captured inputs for requests and guard result/error/state commits. The shared renderer guards both container setup and post-normalization item appends.</p>
+<p>Set <code>supportsRequestContext: true</code> only when all feed functions accept context as their first argument and return/await their load promises. Otherwise existing zero-argument calls are retained; this is essential for partially bound functions. Legacy direct-DOM service code is not automatically protected by the central request generation. Migrate service fetching and rendering deliberately, rather than promising isolation from a controller-only change.</p>
+<p>For pagination, use <code>context.next(load)</code> to start a new guarded generation for the same captured selection. Old callbacks do not run after a different account/feed is selected. UI-only feed-menu actions may declare their labels in <code>uiActions</code>; these receive the current context without invalidating the displayed feed or its pagination. LocalRSS uses this for Options. Service option controls can use <code>reloadReader(type, load, feedName)</code> to request an explicitly named view.</p>
+<h2 id="find-providers">Find providers</h2>
+<p>Register a <code>search</code> method on the existing <code>CList.readers</code> entry with the usual label/icon/logo and visibility flags. Legacy methods receive no arguments and can call <code>finderString()</code> for the current state-owned term. New providers should set <code>supportsFindContext: true</code> and implement <code>async search(query, context)</code>. Use the explicit query; pass <code>context.signal</code> to fetch, route results through <code>context.render(items, {normalize, title, ...})</code>, empty feedback through <code>context.empty(title)</code> and caught failures through <code>context.fail(title, error)</code>. <code>context.next(nextContext =&gt; fetchPage(capturedQuery, cursor, nextContext))</code> provides guarded pagination. Preserve captures rather than re-reading the input.</p>
+<p>The context checks request/session/provider/reader/feed-target ownership and the shared renderer checks between asynchronous normalization steps. It does not cancel arbitrary direct DOM writes. Keep credentials out of <code>CList.state.find</code>. This search capability is separate from account readers' <code>supportsRequestContext</code>.</p>
+<p>Dropbox's initial form is split into <code>dropbox_setup.js</code> and <code>dropbox_setup_view.js</code>; its <code>accountFlows.Dropbox</code> factory retains the existing context contract. Its guarded helper passes optional <code>isCurrent</code> into the shared OAuth start workflow, which must reject expired work before state/navigation. Do not put credentials or PKCE/state payloads in presentation state. Callback persistence remains a separate boundary; guarded start does not establish callback session isolation or cancel already-started provider authorization.</p>
+<h3 id="standard-oauth-return-handlers">Standard OAuth return handlers</h3>
+<p><code>OAuthClient.onCallback(type, async (data, context) =&gt; { ... })</code> registers with shared pickup. For providers started by <code>OAuthClient.login</code>, preserve <code>context.isCurrent</code> through every asynchronous preparation and pass it into <code>OAuthClient.saveAccount(label, key, accountData, { isCurrent: context.isCurrent })</code>. The shared pickup checks the starting cookie session and a single-use tab receipt. Do not bypass it by reading the callback-result storage directly. Failed/uncertain token exchange requires a new authorization. WordPress uses <code>wordpress_auth*</code> for its separate application-password transport, with the same bound receipt/pickup and original-session save guard; all callbacks now require original-flow binding.</p>
+<p>Mastodon setup uses <code>mastodon_setup.js</code> / <code>mastodon_setup_view.js</code> from its registry factory. It reuses the shared account-save controller for manual tokens and the bound OAuth helper for redirects. Retain one controller across remounts to preserve pending/uncertain locks; keep tokens and draft snapshots out of presentation state.</p>
+<p>Manual service setup can reuse <code>account-setup.js</code> for captured form lifetime and the existing shared account-save controller, plus <code>account-setup-view.js</code> for inline feedback/recovery. Mastodon and Blogger supply their own request validation and field views. Blogger setup saves configuration only; keep Google authorization in the publication path. Do not put field values or credentials in setup state.</p>
+<p>WordPress's registry factory now mounts <code>wordpress_setup.js</code> / <code>wordpress_setup_view.js</code>. Its form guard and optional owned <code>onError</code> callback go through the existing authorization controller; do not duplicate redirect/session binding logic or reintroduce markup into the factory.</p>
+<p>Collab setup delegates to <code>collab_setup_workflow.js</code>, <code>collab_setup.js</code> and <code>collab_setup_view.js</code>. Registration and account persistence are separate phases; retain accepted service receipts when storage or refresh fails. Reuse shared account setup/save recovery, and never automatically repeat an uncertain service registration. The legacy data API does not itself retain controller receipts.</p>
+<p>Collab and Annotate now share <code>account-registration-setup.js</code> for captured registration/account-save lifecycle and receipts. Keep health/protocol/payload details in each service's <code>*_setup_workflow.js</code>; Annotate's startup probe must not overwrite newer form errors or registration/recovery UI. Compatibility registration helpers remain data-only and do not own durable/controller receipt recovery.</p>
+<p>Discord's registry keeps its <code>manageChannels(controls)</code> compatibility entry point for account setup and edit decoration. Requests, subscription controller/view and admin controller/view are now separate <code>discord_setup*</code> / <code>discord_admin*</code> modules. Keep captured bot/session contexts private and preserve pending/uncertain receipts; do not use button attributes or selected classes as subscription/action state.</p>
+<p>Existing-account <code>reauthorize(request, options)</code> hooks must forward the optional <code>options.isCurrent</code> and caller-owned feedback mode to guarded authorization helpers. The schema form/controller now captures the original session and raw draft lifetime. Preserve the pending lock across form rebuilds; do not recapture values after awaits or display a stale helper failure over a newer form. Mastodon/Dropbox implement this contract; hooks ignoring the guard retain responsibility for their own effects.</p>
+</div>
+</body>
+</html>

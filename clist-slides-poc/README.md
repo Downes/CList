@@ -1,3 +1,10 @@
+> **This is an early, disconnected prototype — not the slide editor integrated into CList.**
+> It is a standalone npm project with its own demo server and is not loaded, imported, or
+> referenced by any live CList code. The real, integrated slide editor lives at
+> `slides/clist-slides-poc/` (confusingly, the same project name) — see
+> [`slides/clist-slides-poc/README.md`](../slides/clist-slides-poc/README.md) for that one.
+> This directory is kept for historical reference only.
+
 # CList Slides — collaborative proof of concept
 
 A standalone single-slide, freeform WYSIWYG prototype using **Tiptap**, **Yjs**, and **Hocuspocus**. Two text boxes can be edited concurrently, moved and resized. Source is MIT licensed (see LICENSE).

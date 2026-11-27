@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CList Annotation System — CList docs</title>
+<link rel="stylesheet" href="../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../docs-index.html">&larr; Documentation index</a><a href="annotations.md">View source (.md)</a></div>
+<h1 id="clist-annotation-system">CList Annotation System</h1>
+<h2 id="overview">Overview</h2>
+<p>CList lets users attach annotations to any web page or feed item and read annotations left by the people they follow. Annotations are stored on a server you control, identified by your decentralized identity (DID), and federated across multiple servers through the DID document system — no central host, no shared database.</p>
+<p>The annotation server (<code>annotations.mooc.ca</code>) is a W3C Web Annotation store: it receives, stores, and returns annotations in the standard JSON-LD format. The CList client (<code>annotate.js</code>) handles everything else: authentication, rendering, federation, and social actions such as following people and "flowing" (re-annotating) annotations you find interesting.</p>
+<hr>
+<h2 id="architecture">Architecture</h2>
+<pre><code>┌─────────────────────────────────────────────┐
+│  CList browser client (annotate.js)         │
+│                                             │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  │
+│  │ inline   │  │  thread  │  │  batch   │  │
+│  │  panel   │  │   view   │  │  check   │  │
+│  └────┬─────┘  └────┬─────┘  └────┬─────┘  │
+│       │              │             │         │
+│       └──────────────┴─────────────┘         │
+│                      │                       │
+└──────────────────────┼───────────────────────┘
+                       │ HTTPS (W3C Web Annotation API)
+         ┌─────────────▼──────────────┐
+         │  Annotation server         │
+         │  FastAPI / SQLite          │
+         │  annotations.mooc.ca       │
+         └─────────────┬──────────────┘
+                       │ Bearer token verification
+         ┌─────────────▼──────────────┐
+         │  kvstore (per user)        │
+         │  kvstore.mooc.ca           │
+         └────────────────────────────┘</code></pre>
+<p><strong>Server</strong> (the annotations service repository) — FastAPI application, SQLite database, Docker container.</p>
+<p><strong>Client</strong> (<code>js/annotate.js</code>) — pure browser JavaScript; no build step. Registers an <code>Annotate</code> account type in CList's account schema system.</p>
+<hr>
+<h2 id="data-model">Data model</h2>
+<p>Annotations are stored in, and returned as, <a href="https://www.w3.org/TR/annotation-model/">W3C Web Annotations</a>. Each annotation has:</p>
+<table><thead><tr><th>Field</th><th>Description</th></tr></thead><tbody><tr><td><code>id</code></td><td>Full URL of the annotation (<code>BASE_URL/annotations/{uuid}</code>)</td></tr><tr><td><code>creator</code></td><td>DID of the author (<code>did:web:kvstore.mooc.ca:users:alice</code>)</td></tr><tr><td><code>target.source</code></td><td>URL of the annotated page</td></tr><tr><td><code>target.selector</code></td><td>Optional structured metadata (title, author, feed, GUID, or text position)</td></tr><tr><td><code>body.value</code></td><td>Annotation text (Markdown or HTML; sanitized on display)</td></tr><tr><td><code>body.format</code></td><td>Always <code>text/markdown</code></td></tr><tr><td><code>motivation</code></td><td>W3C motivation term (e.g. <code>commenting</code>, <code>flowing</code>, <code>highlighting</code>)</td></tr><tr><td><code>tag</code></td><td>Optional string array</td></tr><tr><td><code>created</code></td><td>ISO 8601 UTC timestamp</td></tr><tr><td><code>modified</code></td><td>ISO 8601 UTC timestamp (only if edited)</td></tr><tr><td><code>visibility</code></td><td><code>public</code> or <code>private</code></td></tr></tbody></table>
+<p>The <code>target.selector</code> field carries whatever context the client wants to store. For inline panel annotations it holds the selected text position; for publish-handler annotations it holds the item's title, author, feed URL, GUID, and creation date.</p>
+<p>Internally the database adds one extra field — <code>proof</code> — reserved for future cryptographic signing. It is not currently populated.</p>
+<hr>
+<h2 id="authentication-and-authorisation">Authentication and authorisation</h2>
+<p><strong>Reading</strong> is unauthenticated by default. The environment variable <code>REQUIRE_READ_TOKEN=1</code> locks reads behind the same bearer-token check as writes.</p>
+<p><strong>Writing</strong> (POST, PUT, DELETE) requires a valid Bearer token. The server verifies every write token by proxying it to <code>GET /auth/verify</code> on the configured kvstore instance (<code>KVSTORE_URL</code>, default <code>https://kvstore.mooc.ca</code>). The kvstore returns <code>{"username": "...", "did": "..."}</code> on success; the annotation server constructs the creator DID as <code>did:web:{kvstore_domain}:users:{username}</code>.</p>
+<p>A user must also be <strong>registered</strong> on the annotation server (<code>POST /api/register</code>) before they can write. Registration records the username + DID in the local <code>users</code> table. Without this step, write endpoints return <code>403 Not registered</code>.</p>
+<p>Ownership checks — PUT and DELETE — compare <code>row["creator"]</code> against the verified DID. Only the creator can edit or delete their own annotations.</p>
+<hr>
+<h2 id="visibility">Visibility</h2>
+<p>Two levels only:</p>
+<table><thead><tr><th>Level</th><th>Meaning</th></tr></thead><tbody><tr><td><code>public</code></td><td>Returned by server read endpoints; CList only shows these to the creator and their followers</td></tr><tr><td><code>private</code></td><td>Never returned by any public endpoint; effectively only the creator can ever retrieve it</td></tr></tbody></table>
+<p>There is no <code>followers</code> tier. Implementing it correctly would require the server to query the follower's private social graph, which violates the data ownership principle: the follow list belongs to the follower, not to the annotation server. See <code>docs/identity-did.md</code> for the full policy.</p>
+<hr>
+<h2 id="writing-annotations">Writing annotations</h2>
+<p>The feed arrow (<strong>Write about this</strong>, <code>clistAnnotate</code>) inserts the selected text or source summary into the <strong>active editor</strong> and collects its reference. It does not switch to Annotations. Use <strong>Alt+A</strong> to explicitly open the annotation editor for the selected feed item, or choose Annotate in the editor list. An inactive annotation draft does not receive text sent to another editor.</p>
+<p>When the user clicks Post with an Annotate destination selected, the handler:</p>
+<ol><li>Uses the captured document reference list (<code>getReferences()</code>), independently of editor display blocks</li><li>Posts an annotation for each reference URL — "convergent annotation" if more than one</li><li>Sets <code>motivation: 'commenting'</code> and stores item metadata in <code>target_selector</code></li></ol>
+<hr>
+<h2 id="reading-annotations">Reading annotations</h2>
+<h3 id="inline-panel-showannotations">Inline panel (<code>showAnnotations</code>)</h3>
+<p>When a logged-in user clicks the annotation button on a feed item, all configured Annotate accounts are queried in parallel (<code>GET /annotations?target={url}&amp;limit=50</code>) and the results are merged and rendered in the panel.</p>
+<h3 id="thread-view-showannotationthread">Thread view (<code>showAnnotationThread</code>)</h3>
+<p>The "read annotations" button (injected by the batch check when annotations exist) opens a full-screen thread view:</p>
+<ol><li>Queries both local and federated annotation accounts (see Federation below)</li><li>Checks both <code>url</code> and <code>guid</code> for the item (some feed items have a separate GUID)</li><li>Deduplicates results by annotation <code>id</code></li><li>Shows only annotations from yourself and people you follow</li><li>Replaces <code>#feed-container</code> contents with the thread (saves and restores the original content on close, including scroll position)</li><li>Supports browser back-button navigation (<code>history.pushState</code>)</li></ol>
+<p>Each annotation in the thread view renders the creator's username (from their DID), a link to their DID profile page, the body (sanitized HTML), tags, and a date. For flowed annotations, a "↩ via {username}" attribution is shown.</p>
+<p>Action buttons on each annotation (for logged-in users who don't own the annotation):</p>
+<ul><li><strong>Flow</strong> — re-annotates the original target with <code>motivation: 'flowing'</code> and a <code>via</code> pointer to the originating DID and annotation ID</li><li><strong>Follow</strong> — stores an encrypted follow entry in kvstore (<code>social:following:{did}</code>)</li></ul>
+<hr>
+<h2 id="federation">Federation</h2>
+<p>CList can discover annotation stores on other servers through DID documents. This is handled by <code>_getFederatedAnnotationAccounts()</code>:</p>
+<ol><li>Fetches the user's encrypted kvstore entries and decrypts the <code>social:following:*</code> keys to get a list of followed DIDs</li><li>For each followed DID, fetches their DID document (<code>GET /users/{username}/did.json</code> on their kvstore instance)</li><li>Extracts any <code>AnnotationService</code> entries from <code>doc.service</code></li><li>Returns these as additional virtual accounts, deduplicated against locally configured ones</li></ol>
+<p>The result is cached in-memory for 5 minutes (invalidated when a new follow is added).</p>
+<p><code>_allAnnotationAccounts()</code> combines local accounts and federated accounts. Both <code>showAnnotations</code> and <code>showAnnotationThread</code> use it for reads; the batch check also uses it.</p>
+<hr>
+<h2 id="batch-annotation-check">Batch annotation check</h2>
+<p>After the feed renders, <code>checkAnnotationsBatch()</code> is called directly by the feed render code, once per render (<code>annotate.js</code>). It does not use a MutationObserver, which causes double runs (see feed-structure.md):</p>
+<ol><li>Collects all visible feed items that have a <code>reference.url</code></li><li>Sends <code>POST /annotations/batch-check</code> to each annotation account with the full list of URLs (up to 500 per request)</li><li>Merges the counts (summing across multiple stores)</li><li>For each URL with at least one annotation, injects an <code>(N)</code> button into the item's action bar</li></ol>
+<p>The batch-check endpoint does not require authentication and only counts <code>public</code> annotations. Rate-limited to 60 requests/minute per IP.</p>
+<h3 id="follow-author-buttons">Follow-author buttons</h3>
+<p><code>checkAnnotationsBatch</code> also queries feed metadata via the opml2json <code>/feed_meta</code> endpoint for each unique feed URL. If the feed advertises a <code>author_did</code> and the user is not already following that DID, a "Follow" button is injected into the item's action bar.</p>
+<hr>
+<h2 id="server-api-reference">Server API reference</h2>
+<table><thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Rate limit</th><th>Description</th></tr></thead><tbody><tr><td>GET</td><td><code>/health</code></td><td>none</td><td>—</td><td>Returns <code>{"status":"ok"}</code></td></tr><tr><td>POST</td><td><code>/api/register</code></td><td>Bearer</td><td>10/hour</td><td>Register authenticated user</td></tr><tr><td>GET</td><td><code>/.well-known/annotation-service</code></td><td>none</td><td>—</td><td>Service discovery document</td></tr><tr><td>GET</td><td><code>/annotations/feed</code></td><td>none</td><td>—</td><td>Atom feed of public annotations</td></tr><tr><td>POST</td><td><code>/annotations/batch-check</code></td><td>none</td><td>60/min</td><td>Count annotations for a list of URLs</td></tr><tr><td>GET</td><td><code>/annotations/{id}</code></td><td>optional</td><td>—</td><td>Fetch one public annotation (W3C JSON-LD)</td></tr><tr><td>GET</td><td><code>/annotations</code></td><td>optional</td><td>—</td><td>List public annotations (W3C AnnotationPage)</td></tr><tr><td>POST</td><td><code>/annotations</code></td><td>Bearer</td><td>30/min</td><td>Create annotation</td></tr><tr><td>PUT</td><td><code>/annotations/{id}</code></td><td>Bearer</td><td>—</td><td>Update own annotation</td></tr><tr><td>DELETE</td><td><code>/annotations/{id}</code></td><td>Bearer</td><td>—</td><td>Delete own annotation</td></tr></tbody></table>
+<p>Query parameters for <code>GET /annotations</code>:</p>
+<table><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody><tr><td><code>target</code></td><td>Filter by target URL (exact match)</td></tr><tr><td><code>creator</code></td><td>Filter by creator DID</td></tr><tr><td><code>since</code></td><td>Return annotations created or modified after this ISO 8601 timestamp</td></tr><tr><td><code>limit</code></td><td>Max results (1–200, default 50)</td></tr><tr><td><code>offset</code></td><td>Pagination offset</td></tr></tbody></table>
+<hr>
+<h2 id="input-validation">Input validation</h2>
+<p>All write requests are validated by Pydantic before hitting the database:</p>
+<table><thead><tr><th>Field</th><th>Constraint</th></tr></thead><tbody><tr><td><code>target_url</code></td><td>Must start with <code>http://</code> or <code>https://</code>; max 4096 characters</td></tr><tr><td><code>body</code></td><td>Max 50,000 characters</td></tr><tr><td><code>tags</code></td><td>Max 20 tags; each tag max 100 characters</td></tr><tr><td><code>target_selector</code></td><td>JSON-serialised size ≤ 4096 bytes</td></tr><tr><td><code>visibility</code></td><td>Must be <code>public</code> or <code>private</code></td></tr><tr><td><code>motivation</code></td><td>Must be a W3C motivation term (bookmarking, classifying, commenting, describing, editing, flowing, highlighting, identifying, linking, moderating, questioning, replying, tagging)</td></tr><tr><td><code>urls</code> (batch-check)</td><td>Max 500 URLs per request</td></tr></tbody></table>
+<hr>
+<h2 id="security-notes">Security notes</h2>
+<ul><li>Bearer tokens travel only in <code>Authorization: Bearer</code> headers — never in URL query strings, hash fragments, or link <code>href</code> attributes. See <code>SECURITY.md</code>.</li><li>Annotation body HTML is passed through <code>sanitizeHtml()</code> (from <code>rss.js</code>) before rendering, which allowlists safe tags and strips scripts, event handlers, and <code>javascript:</code> URLs. Falls back to plain-text escaping (<code>_annoHe</code>) if <code>rss.js</code> is not loaded.</li><li>The Atom feed endpoint skips the <code>&lt;link&gt;</code> element for any annotation whose <code>target_url</code> does not start with <code>http://</code> or <code>https://</code>.</li><li>CORS is open (<code>allow_origins: ["*"]</code>) — intentional, as annotations are a public read protocol. Write endpoints are protected by the auth check regardless.</li></ul>
+<h2 id="privacy-annotation-servers-learn-which-urls-you-read">Privacy: annotation servers learn which URLs you read</h2>
+<p>Every time CList checks for annotations on a feed item, it sends that item's URL to each configured annotation server (both the native W3C server at <code>annotations.mooc.ca</code> and any Hypothes.is instance). This means those servers — and their operators — learn which URLs you are reading, and approximately when.</p>
+<p>This is an inherent consequence of querying for per-URL annotations. The same issue applies to DID document fetches: every time CList resolves a followed user's DID, a request is made to that user's kvstore host, revealing the reader's IP address.</p>
+<p><strong>Planned mitigation (not yet implemented):</strong> a user-configurable annotation privacy level:</p>
+<table><thead><tr><th>Level</th><th>Behaviour</th></tr></thead><tbody><tr><td><strong>Open</strong></td><td>Query all configured annotation services for every item (current behaviour)</td></tr><tr><td><strong>Selective</strong></td><td>Exclude specific annotation servers from automatic queries</td></tr><tr><td><strong>On-demand</strong></td><td>Never query annotation servers automatically; only fetch when the user explicitly clicks the annotation count for a specific item</td></tr><tr><td><strong>Off</strong></td><td>Disable all annotation services entirely</td></tr></tbody></table>
+<p>This is tracked as a future feature. See <code>docs/privacy.md</code> for the broader privacy model.</p>
+<hr>
+<h2 id="configuration">Configuration</h2>
+<p>Server environment variables:</p>
+<table><thead><tr><th>Variable</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>DATABASE_URL</code></td><td><code>/app/data/annotations.db</code></td><td>SQLite path</td></tr><tr><td><code>BASE_URL</code></td><td><code>https://annotations.mooc.ca</code></td><td>Public base URL for annotation IDs</td></tr><tr><td><code>KVSTORE_URL</code></td><td><code>https://kvstore.mooc.ca</code></td><td>kvstore instance for token verification</td></tr><tr><td><code>REQUIRE_READ_TOKEN</code></td><td>(unset)</td><td>Set to <code>1</code>/<code>true</code>/<code>yes</code> to require auth for reads</td></tr></tbody></table>
+<hr>
+<h2 id="adding-an-annotation-account-in-clist">Adding an annotation account in CList</h2>
+<ol><li>Open <strong>Account Settings</strong> in CList</li><li>Choose account type <strong>Annotate</strong></li><li>Set the <strong>Store URL</strong> to <code>https://annotations.mooc.ca</code> (or your own instance)</li><li>Set <strong>Permissions</strong> to <code>rw</code> (read+write) or <code>r</code> (read only)</li><li>Log in, then call <code>POST /api/register</code> once — the CList account settings panel does this automatically when the account is saved</li></ol>
+<p>Annotate accounts are intentionally hidden from the reader account selector; they appear only in the annotation panel and thread view.</p>
+</div>
+</body>
+</html>

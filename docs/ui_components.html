@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CList UI Component Patterns — CList docs</title>
+<link rel="stylesheet" href="../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../docs-index.html">&larr; Documentation index</a><a href="ui_components.md">View source (.md)</a></div>
+<h1 id="clist-ui-component-patterns">CList UI Component Patterns</h1>
+<p>Shared CSS classes and JS helpers used across the left and right panes. When adding a new panel, list, or command bar, use these rather than inventing new styles.</p>
+<hr>
+<h2 id="overall-layout">Overall layout</h2>
+<p>CList is a two-pane application. The centre of the screen is split horizontally between <code>#read-pane</code> (left) and <code>#write-pane</code> (right), separated by a draggable <code>#divider</code>. Each has a matching options pane that slides in from the edge of the screen: <code>#left-pane</code> for the read pane and <code>#right-pane</code> for the write pane.</p>
+<h3 id="full-div-tree">Full div tree</h3>
+<pre><code>body
+├── #main-container
+│   └── #main-window
+│       └── #main-content
+│           ├── #read-pane
+│           │   ├── #left-main-command  (.command)
+│           │   │   └── [Read / Find / Chat buttons, pane-snap button]
+│           │   └── #feed-section
+│           │       ├── #feed-menu
+│           │       └── #feed-container
+│           ├── #divider  (draggable border)
+│           └── #write-pane
+│               ├── #right-main-command  (.command)
+│               │   └── [Load / Save / Post / Refs / editor-indicator buttons]
+│               ├── #fileInput  (hidden file input)
+│               ├── #writeReferences
+│               ├── #write-load  (editor picker overlay)
+│               ├── #editor-state-row  (current-editor-state bars, stacked)
+│               │   ├── #collection-return-bar  (.list-tip, hidden unless editing a collection member)
+│               │   └── #loaded-page-indicator  (.list-tip, hidden unless a page/file is loaded)
+│               ├── #write-title-row
+│               │   └── #write-title  (contenteditable)
+│               ├── #write-pane-content
+│               │   └── #textEditorDiv  (+ other editor divs added dynamically)
+│               └── #texteditor-references  (+ other reference divs added dynamically)
+├── #left-pane  (slides in from left edge)
+│   ├── #left-command  (.pane .command)
+│   │   ├── .command-left-buttons
+│   │   │   └── [Login / Register / Logout / Accounts / Me / Audio / Chat buttons]
+│   │   └── [X close button]
+│   ├── #current-status  (.pane-status)
+│   │   ├── #identityDiv  (.pane-status-item)
+│   │   └── #selectedAccount
+│   └── #left-pane-body  (fills remaining height; position:relative anchor for overlays)
+│       ├── #audio-section  (position:absolute overlay, hidden by default)
+│       ├── #chat-section   (position:absolute overlay, hidden by default)
+│       └── #left-content   (scrollable body, replaced by openLeftInterface())
+│           └── #left-interface  (injected dynamically by openLeftInterface())
+├── #right-pane  (slides in from right edge)
+│   ├── #right-command  (.command)
+│   ├── #right-status  (.pane-status)
+│   │   └── #editor-status  (.pane-status-item)
+│   └── #right-content  (.pane)
+│       ├── #editor-list
+│       ├── #save-instructions
+│       ├── #post-instructions
+│       └── #load-instructions
+├── #loading-indicator
+└── #authModal  (fixed-position login/register modal)</code></pre>
+<h3 id="read-pane-read-pane">Read pane — <code>#read-pane</code></h3>
+<p>The left half of <code>#main-content</code>. Displays the feed reader.</p>
+<table><thead><tr><th>Element</th><th>Role</th></tr></thead><tbody><tr><td><code>#left-main-command</code> (<code>.command</code>)</td><td>Command bar: Read, Find, Chat mode buttons + pane-snap</td></tr><tr><td><code>#feed-menu</code></td><td>Dynamically populated feed-source buttons</td></tr><tr><td><code>#feed-container</code></td><td>Feed item list</td></tr></tbody></table>
+<p>Options for the read pane open in <strong><code>#left-pane</code></strong>, which slides in from the left edge. Its command bar (<code>#left-command</code>) holds Login / Register / Logout / Accounts / Me, plus Audio and Chat buttons that appear when those features are activated.</p>
+<p>The pane body (<code>#left-pane-body</code>) fills the space below the command bar and status bar. It acts as a positioning context for two overlay sections (<code>#audio-section</code>, <code>#chat-section</code>) and the main scrollable body (<code>#left-content</code>), which is replaced each time via <code>openLeftInterface()</code>.</p>
+<h3 id="write-pane-write-pane">Write pane — <code>#write-pane</code></h3>
+<p>The right half of <code>#main-content</code>. Contains the active editor.</p>
+<table><thead><tr><th>Element</th><th>Role</th></tr></thead><tbody><tr><td><code>#right-main-command</code> (<code>.command</code>)</td><td>Command bar: Load, Save, Post, Refs, editor-indicator</td></tr><tr><td><code>#editor-state-row</code></td><td>Current-editor-state bars (loaded page/file + Republish, "Back to collection"), above the title — see "Current-editor-state bars" below</td></tr><tr><td><code>#write-title</code></td><td>Editable title field (above the editor)</td></tr><tr><td><code>#write-pane-content</code></td><td>The active editor lives here; only one editor div is visible at a time</td></tr><tr><td><code>#&lt;editor&gt;-references</code></td><td>Per-editor reference list, rendered below <code>#write-pane-content</code></td></tr></tbody></table>
+<p>Options for the write pane open in <strong><code>#right-pane</code></strong>, which slides in from the right edge. Its panels (<code>#editor-list</code>, <code>#load-instructions</code>, <code>#save-instructions</code>, <code>#post-instructions</code>) are pre-declared children of <code>#right-content</code> and shown/hidden via <code>openRightInterface(panelId)</code>.</p>
+<h3 id="current-editor-state-bars-editor-state-row">Current-editor-state bars — <code>#editor-state-row</code></h3>
+<p>A single standardized slot, directly above <code>#write-title-row</code>, for any bar that reports <em>state about the currently active editor</em> — as opposed to <code>#right-main-command</code>'s buttons (actions) or <code>#right-status</code>/<code>#editor-status</code> (which editor type is active). Each bar inside it:</p>
+<ul><li>is a <code>.list-tip</code> div, <code>display:none</code> by default, toggled by its own feature's code (not a shared toggle function — each bar's visibility condition is feature-specific)</li><li>is only ever one of potentially several children of <code>#editor-state-row</code>, which just stacks whichever are currently visible — there's no shared "only one at a time" rule, since e.g. a loaded page and "editing a collection member" can both be true together</li></ul>
+<p>Current bars:</p>
+<table><thead><tr><th>Bar</th><th>Shown when</th><th>Toggled by</th></tr></thead><tbody><tr><td><code>#collection-return-bar</code></td><td>Editing a collection member's own editor, outside the collection editor</td><td><code>_showCollectionReturnBar()</code> (<code>collection-editor.js</code>)</td></tr><tr><td><code>#loaded-page-indicator</code></td><td><code>currentLoadedPage</code> is set (a page, collection, local-page, or file is loaded) — see <code>docs/editors_structure.md</code>'s "Currently loaded page" indicator section for the Republish-button visibility rule nested inside it</td><td><code>updateLoadedPageUI()</code> (<code>editors.js</code>)</td></tr></tbody></table>
+<p><strong>Adding a new one:</strong> add a <code>.list-tip</code> child div (<code>display:none</code> by default) inside <code>#editor-state-row</code> in <code>index.html</code>, and toggle its <code>style.display</code> from whichever feature owns the condition it reports. Do not add it as a sibling of <code>#editor-state-row</code> elsewhere in the write pane — this is the one place editor-state bars live, so they always read as a single consistent region above the title.</p>
+<h3 id="status-messages-identitydiv">Status messages — <code>#identityDiv</code></h3>
+<p><code>#identityDiv</code> (the login-identity bar, see "Pane status bars" below) doubles as the home for transient status messages. <code>showStatusMessage(text)</code> in <code>ui.js</code> overwrites it and, after 3 seconds, restores the identity label via <code>renderIdentityLabel()</code> (<code>kvstore.js</code>).</p>
+<hr>
+<h2 id="command-bars-command">Command bars — <code>.command</code></h2>
+<p>All four command bars (<code>#left-command</code>, <code>#left-main-command</code>, <code>#right-command</code>, <code>#right-main-command</code>) share the <code>.command</code> class.</p>
+<pre><code class="language-css">.command {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-height: 41px;
+    box-sizing: border-box;
+    padding: 4px 10px;
+    background: #ddd;
+    border-bottom: 1px solid #ccc;
+}</code></pre>
+<p><code>min-height</code> (not <code>height</code>) allows the bar to grow if its button group wraps to a second row. <code>align-items: flex-start</code> keeps the close button anchored at the top when the bar grows.</p>
+<p>Buttons inside <code>.command-left-buttons</code> use <code>flex-wrap: wrap</code> so they reflow rather than overflow. Note: <code>#left-command</code> also carries the <code>.pane</code> class (which sets <code>flex: 1</code>); this is overridden by an <code>#left-command { flex: 0 0 auto }</code> rule so the command bar sizes from content rather than filling available height.</p>
+<p>Use <code>class="command"</code> — do not add ID-specific height or padding overrides.</p>
+<p>Buttons inside a command bar that hold a Material Icon use <code>.icon-btn</code>:</p>
+<pre><code class="language-html">&lt;button class="icon-btn" onclick="..."&gt;&lt;span class="material-icons"&gt;search&lt;/span&gt;&lt;/button&gt;</code></pre>
+<hr>
+<h2 id="buttons">Buttons</h2>
+<p><strong>Never create service-specific button styles.</strong> All buttons use one of three global classes defined in <code>reader.css</code>.</p>
+<h3 id="icon-buttons-clist-action-btn">Icon buttons — <code>.clist-action-btn</code></h3>
+<p>Transparent background, green icon, hover tint. Used in <code>.status-actions</code> and <code>.clist-actions</code> inside feed items.</p>
+<pre><code class="language-html">&lt;button class="clist-action-btn" title="Descriptive label"&gt;
+    &lt;span class="material-icons md-18 md-light"&gt;icon_name&lt;/span&gt;
+&lt;/button&gt;</code></pre>
+<ul><li><code>title</code> is <strong>required</strong> on every icon button — it is the accessible label.</li><li><code>action-active</code> goes on the <strong>outer button</strong> (not the span) for toggled state (liked, bookmarked, etc.).</li><li>Do not add <code>background</code>, <code>border</code>, <code>color</code>, or <code>padding</code> inline — the class handles it.</li></ul>
+<h3 id="text-buttons-btn-btn-small-btn-secondary">Text buttons — <code>.btn</code> / <code>.btn-small</code> / <code>.btn-secondary</code></h3>
+<table><thead><tr><th>Class</th><th>Use</th></tr></thead><tbody><tr><td><code>btn</code></td><td>Standard labelled action (panels, dialogs, command areas)</td></tr><tr><td><code>btn-small</code></td><td>Compact labelled action (inside panels, pickers, inline controls)</td></tr><tr><td><code>btn-secondary</code></td><td>Cancel or destructive-abort; combine with <code>btn</code> or <code>btn-small</code></td></tr></tbody></table>
+<pre><code class="language-html">&lt;button class="btn"&gt;Save&lt;/button&gt;
+&lt;button class="btn btn-secondary"&gt;Cancel&lt;/button&gt;
+&lt;button class="btn-small"&gt;Import from URL&lt;/button&gt;
+&lt;button class="btn-small btn-secondary"&gt;Discard&lt;/button&gt;</code></pre>
+<p>Both <code>btn</code> and <code>btn-small</code> use <code>--highlight-color</code> background with <code>--highlight-text-color</code> (white) text. <code>btn-secondary</code> overrides to <code>#888</code> grey.</p>
+<hr>
+<h2 id="typography">Typography</h2>
+<p>CList uses a system font stack set on <code>:root</code> in <code>interface.css</code>. All text elements inherit size and family through the cascade — do not override <code>font-family</code>, <code>font-size</code>, or <code>line-height</code> on service-specific elements.</p>
+<table><thead><tr><th>Element / class</th><th>Size</th><th>Line height</th><th>Use</th></tr></thead><tbody><tr><td><em>(default body)</em></td><td><code>1rem</code></td><td><code>1.5</code></td><td>All body text</td></tr><tr><td><code>small</code>, <code>.caption</code>, <code>.meta</code>, <code>.help-text</code></td><td><code>0.875rem</code></td><td><code>1.4</code></td><td>Secondary text, timestamps, meta</td></tr><tr><td><code>h4</code></td><td><code>1.125rem</code></td><td><code>1.2</code></td><td>Panel headings</td></tr><tr><td><code>h3</code></td><td><code>1.25rem</code></td><td><code>1.2</code></td><td>Section headings</td></tr><tr><td><code>h2</code></td><td>fluid <code>clamp(1.4rem…2rem)</code></td><td><code>1.2</code></td><td>Major section headings</td></tr><tr><td><code>h1</code></td><td>fluid <code>clamp(1.75rem…2.5rem)</code></td><td><code>1.2</code></td><td>Page-level headings</td></tr></tbody></table>
+<p><code>input</code>, <code>textarea</code>, <code>select</code>, and <code>button</code> all carry <code>font: inherit</code> — they match body text automatically. Do not set <code>font-size: 14px</code> or similar on any form element.</p>
+<hr>
+<h2 id="pane-status-bars-pane-status-pane-status-item">Pane status bars — <code>.pane-status</code> / <code>.pane-status-item</code></h2>
+<p>A thin bar below a command bar, used to show the current state (logged-in user, active editor, etc.). Both the left pane (<code>#current-status</code>) and right pane (<code>#right-status</code>) use this pattern.</p>
+<pre><code class="language-html">&lt;div id="some-status" class="pane-status"&gt;
+    &lt;div id="some-detail" class="pane-status-item"&gt;Label text here&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<pre><code class="language-css">.pane-status  { display: flex; align-items: stretch; height: 41px; background: #fff; border: 1px solid #ddd; }
+.pane-status-item { flex: 1; padding: 10px; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }</code></pre>
+<p>Multiple <code>.pane-status-item</code> children share the bar width equally (<code>flex: 1</code>).</p>
+<hr>
+<h2 id="list-panels-account-list-list-tip-account-button">List panels — <code>.account-list</code>, <code>.list-tip</code>, <code>.account-button</code></h2>
+<p>Used whenever a pane shows a selectable list of items (accounts, editors, feeds, etc.).</p>
+<h3 id="structure">Structure</h3>
+<pre><code class="language-html">&lt;div class="account-list"&gt;
+    &lt;div class="list-tip"&gt;Instruction text for the user&lt;/div&gt;
+    &lt;!-- .account-button elements go here --&gt;
+&lt;/div&gt;</code></pre>
+<p><code>.account-list</code> is a semantic container with no CSS of its own — it groups the tip and the buttons.</p>
+<p><code>.list-tip</code> is a muted instruction line at the top of the list:</p>
+<pre><code class="language-css">.list-tip { padding: 8px 10px; font-size: 13px; color: #666; border-bottom: 1px solid #ddd; margin-bottom: 4px; }</code></pre>
+<h3 id="buttons-account-button">Buttons — <code>.account-button</code></h3>
+<p>Each selectable item is an <code>.account-button</code>: a full-width button with a leading icon and a text label.</p>
+<pre><code class="language-css">.account-button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px;
+    background: none; border: none; border-bottom: 1px solid #eee; font-size: 14px; color: #333; cursor: pointer; }
+.account-button .material-icons { font-size: 18px; color: #888; flex-shrink: 0; }
+.account-button:hover  { background-color: #f0f0f0; }
+.account-button:active { background-color: #d8ead0; }</code></pre>
+<p>Icons use either a Material Icons ligature (string name) or <code>.account-icon-img</code> for SVG service icons (see <code>accountIcon()</code> in <code>reader.js</code>).</p>
+<p>The Read pane's Annotations, Collections and Calendar entry points are plain <code>.account-button</code> elements appended after the main account list — see <code>accounts()</code> in <code>reader-view.js</code>, not <code>makeAccountList()</code> below (that builds only the account list itself).</p>
+<hr>
+<h2 id="building-lists-in-js">Building lists in JS</h2>
+<h3 id="left-pane-makeaccountlist-readerjs">Left pane — <code>makeAccountList()</code> (reader.js)</h3>
+<p>For dynamic left-pane account lists. Returns a fully built <code>.account-list</code> DOM element ready to pass to <code>openLeftInterface()</code>.</p>
+<pre><code class="language-javascript">const list = makeAccountList(
+    'Select an account to read',   // .list-tip text
+    accounts,                      // global accounts array
+    pv =&gt; pv.permissions.includes('r'),  // filter: return true to include
+    (key, pv) =&gt; loadAccount(key, pv)    // click handler
+);
+openLeftInterface(list);</code></pre>
+<p><code>makeAccountList</code> renders the icon via <code>accountIcon(parsedValue.type, parsedValue)</code>, which returns either a <code>.material-icons</code> span or an <code>.account-icon-img</code> masked SVG depending on the service type (and, for some types, on the account's own data — e.g. LOCALRSS's podcast icon once <code>hasAudio</code> is set).</p>
+<h3 id="right-pane-makeeditorbutton-editorsjs">Right pane — <code>makeEditorButton()</code> (editors.js)</h3>
+<p>For building individual <code>.account-button</code> elements when the list container is pre-declared in HTML. Returns a single button element.</p>
+<pre><code class="language-javascript">const btn = makeEditorButton(
+    'HTML (TinyMCE)',    // label text
+    'web',              // Material Icons name
+    () =&gt; switchToEditor('tinymce', carriedContent)  // click handler
+);
+container.appendChild(btn);</code></pre>
+<p>Signature: <code>makeEditorButton(label, icon, onClick)</code> — <code>onClick</code> is called asynchronously.</p>
+<hr>
+<h2 id="opening-panels">Opening panels</h2>
+<p>The left and right panes use different approaches because their content lifetimes differ.</p>
+<h3 id="left-pane-openleftinterfacecontent-interfacejs">Left pane — <code>openLeftInterface(content)</code> (interface.js)</h3>
+<p>Clears <code>#left-content</code> entirely and injects new content into a fresh <code>#left-interface</code> div. Pass either a DOM <code>Element</code> or an HTML string.</p>
+<pre><code class="language-javascript">openLeftInterface(makeAccountList(...));  // DOM element
+openLeftInterface('&lt;h2&gt;Hello&lt;/h2&gt;');      // HTML string</code></pre>
+<p>Use this when the panel content is built dynamically each time it opens.</p>
+<h3 id="right-pane-openrightinterfacepanelid-interfacejs">Right pane — <code>openRightInterface(panelId)</code> (interface.js)</h3>
+<p>Hides all children of <code>#right-content</code>, then shows the child with the given <code>id</code>. Panels must be pre-declared in <code>index.html</code> as children of <code>#right-content</code>.</p>
+<pre><code class="language-javascript">openRightInterface('editor-list');       // shows #editor-list, hides all others
+openRightInterface('load-instructions'); // shows #load-instructions
+openRightInterface('save-instructions'); // shows #save-instructions</code></pre>
+<p>Pre-declaring panels in HTML lets <code>populateEditorList()</code> and similar functions update their contents independently of the open/close cycle.</p>
+<p><strong>When to use which:</strong> left pane for dynamic, rebuilt-each-time content; right pane for persistent panels whose contents are updated in place.</p>
+<hr>
+<h2 id="conditional-ui-visibility">Conditional UI visibility</h2>
+<p>Several UI elements are hidden or shown depending on the user's registration and account state. The rules are enforced by <code>updateUIVisibility()</code> in <code>kvstore.js</code>, which is called from <code>loginRequired()</code>, <code>loginNotRequired()</code>, and <code>acceptLogin()</code> — i.e. on page load and whenever auth state changes.</p>
+<table><thead><tr><th>Element</th><th>ID / selector</th><th>Condition to show</th></tr></thead><tbody><tr><td>Read button</td><td><code>#openLeftButton</code></td><td>Registered + has a feed account (Mastodon, Bluesky, OPML, …)</td></tr><tr><td>Chat button</td><td><code>#openChatButton</code></td><td>Registered</td></tr><tr><td>Me button</td><td><code>#meButton</code></td><td>Registered</td></tr><tr><td>Post button</td><td><code>#post-button</code></td><td>Registered + has an account with <code>w</code> or <code>p</code> permission</td></tr><tr><td>Share-to-chat</td><td><code>.clist-action-btn</code></td><td>Registered (CSS: <code>body.user-registered .clist-action-btn</code>)</td></tr><tr><td>Refs button</td><td><code>#references-button</code></td><td>At least one reference added to current editor</td></tr><tr><td>Collab documents</td><td><code>window.CList.loaders</code> entry</td><td>Registered (<code>visible()</code> callback checked by <code>populateLoadOptions()</code>)</td></tr><tr><td>Generate template</td><td><code>window.CList.loaders</code> entry</td><td>Registered + has AI account (<code>type === 'AI'</code>)</td></tr></tbody></table>
+<p><strong>How it works:</strong></p>
+<ul><li><code>updateUIVisibility()</code> calls <code>isRegistered()</code>, <code>hasReadAccount()</code>, <code>hasPostAccount()</code>, and <code>hasAIAccount()</code> (all in <code>kvstore.js</code>) to set <code>element.style.display</code> directly.</li><li><code>.clist-action-btn</code> elements are created dynamically inside feed listings (in <code>reader.js</code>), so they are toggled via a CSS rule keyed on the <code>user-registered</code> body class rather than by direct element lookup.</li><li>The Refs button is shown the first time <code>pushReference()</code> in <code>references.js</code> successfully adds a non-duplicate reference (called indirectly via <code>createReference()</code> in <code>tinymce.js</code>).</li><li>The feed arrow (<strong>Write about this</strong>) inserts into <code>editorHandlers[currentEditor]</code>; it does not select an editor or restore an inactive annotation draft. <strong>Alt+A</strong> is the explicit annotation-editor shortcut.</li><li>Source attribution is collected in the document reference list and displayed through <strong>Refs</strong>. Editors do not keep or display a separate last-loaded source block. Loading source content, inserting links and collaborative reference syncing still update the document list.</li><li><code>populateLoadOptions()</code> in <code>editors.js</code> checks <code>handler.visible()</code> before rendering each load-panel entry, so Collab and Generate template appear only when their conditions are met.</li></ul>
+<hr>
+<h2 id="adding-a-new-list-panel">Adding a new list panel</h2>
+<h3 id="in-the-left-pane">In the left pane</h3>
+<ol><li>Call <code>makeAccountList(tip, accounts, filterFn, onClickFn)</code> with your filter and handler.</li><li>Pass the result to <code>openLeftInterface()</code>.</li><li>No HTML changes needed.</li></ol>
+<h3 id="in-the-right-pane">In the right pane</h3>
+<ol><li>Add a child div to <code>#right-content</code> in <code>index.html</code>: <code>html &lt;div id="my-list" class="account-list" style="display:none;"&gt; &lt;div class="list-tip"&gt;Select something&lt;/div&gt; &lt;div id="my-list-options"&gt;&lt;/div&gt; &lt;/div&gt; </code></li><li>Populate <code>#my-list-options</code> with <code>makeEditorButton(...)</code> calls (or an equivalent helper).</li><li>Open it with <code>openRightInterface('my-list')</code>.</li></ol>
+</div>
+</body>
+</html>

@@ -139,7 +139,7 @@ The supplied `routes.py` shows that the remote service exposes `/get_kvs/`, `/ad
 The current public `js/kvstore.js` provides concrete examples of KVStore records:
 
 - **Service configuration and accounts:** encrypted records describing external readers, publishers, services, permissions, and credentials (including integrations such as Mastodon, Bluesky, WordPress, and others).
-- **Collections:** per `docs/collection-conceptual-model-v1.08.md` (v1.09), a collection's own properties live in a `collection:{id}` record; its members live in separate `membership:{collectionId}:{membershipId}` records, one per entry, each carrying an embedded member snapshot or a `{ ref: ... }` pointer into another collection or into PageStore. Do not assume a collection is one KV record containing all its entries — that was the pre-1.09 shape and this refactor should not reintroduce it.
+- **Collections:** per `docs/collection-conceptual-model-v1.09.md` (v1.09), a collection's own properties live in a `collection:{id}` record; its members live in separate `membership:{collectionId}:{membershipId}` records, one per entry, each carrying an embedded member snapshot or a `{ ref: ... }` pointer into another collection or into PageStore. Do not assume a collection is one KV record containing all its entries — that was the pre-1.09 shape and this refactor should not reintroduce it.
 - **DID private-key material:** a client-side encrypted record under `_did_identity_key`.
 - **Following relationships:** encrypted records with keys beginning `social:following:`.
 - **Other namespaced records:** logic in `getAccounts()` distinguishes keys beginning `_`, `collection:`, and `clist:`. Their complete ownership and use must be inventoried before modifying filters, migrations, or exports. Do not assume these prefixes are disposable.
@@ -281,7 +281,7 @@ interleave between the check and the write.
 
 Fix robustness issues during the migration only where demonstrably needed: rejected database-open promises, blocked upgrades, multi-tab changes, and partial failures should be surfaced without falsely reporting successful saves.
 
-Collections are the one KV data kind where the record-size assumption behind this section matters: pre-1.09, a single `collection:*` record could grow to tens of KB as entries accumulated, forcing a decrypt-modify-reencrypt-rewrite of the whole thing on every single membership change, and exposing concurrent edits to lost-update races on that one row. The `collection:*`/`membership:*` split (`docs/collection-conceptual-model-v1.08.md` §"Storage split") resolves this by keeping every KV record small and independently writable — `js/storage.js`'s `add`/`update`/`remove` are already the right shape for this; no new facade operation is needed.
+Collections are the one KV data kind where the record-size assumption behind this section matters: pre-1.09, a single `collection:*` record could grow to tens of KB as entries accumulated, forcing a decrypt-modify-reencrypt-rewrite of the whole thing on every single membership change, and exposing concurrent edits to lost-update races on that one row. The `collection:*`/`membership:*` split (`docs/collection-conceptual-model-v1.09.md` §"Storage split") resolves this by keeping every KV record small and independently writable — `js/storage.js`'s `add`/`update`/`remove` are already the right shape for this; no new facade operation is needed.
 
 ## 6. Local page persistence: `js/page-store.js`
 
@@ -332,7 +332,7 @@ Use a separate IndexedDB database, provisionally `clist_pages`, with a versioned
 - `revision`: integer, starts at 1, incremented by exactly 1 on every successful `save()` — the
   optimistic-concurrency check described above.
 - `sourceUri` and `sourceId` where available: references to original material, without replacing the local stable ID.
-- `references`: the page's cited/pulled-in sources, stored as an embedded collection — an array of `{ membership, member }` pairs matching the shape in `docs/collection-conceptual-model-v1.08.md`, with each membership's `role` set to `"cites"`. Lives inside this page record, not as a separate `collection:*`/`membership:*` KVStore entity — its lifecycle is the page's lifecycle. Do not add KVStore round-trips for this; it's local, and typically small.
+- `references`: the page's cited/pulled-in sources, stored as an embedded collection — an array of `{ membership, member }` pairs matching the shape in `docs/collection-conceptual-model-v1.09.md`, with each membership's `role` set to `"cites"`. Lives inside this page record, not as a separate `collection:*`/`membership:*` KVStore entity — its lifecycle is the page's lifecycle. Do not add KVStore round-trips for this; it's local, and typically small.
 
 **References under import-time ID remapping:** `importPages()` (§7) can mint a fresh id for an
 imported page under the `'duplicate'` conflict policy, which raises the question of what happens to
@@ -532,7 +532,7 @@ Do **not** change the remote Flask API without necessity; do **not** move DID do
 
 Claude should inspect the current editor-management code before selecting exact integration points. The provided `routes.py` is sufficient to define the existing server KV contract, but it is not sufficient to enumerate every KV record actually present in live databases. Any proposed new key conventions, per-user page namespaces, remote page synchronization, or page encryption should be presented as a separate decision rather than silently introduced.
 
-Referential-membership resolution (a collection's member living in PageStore, or vice versa via a page's `references`) is resolved design, not an open boundary question — see `docs/collection-conceptual-model-v1.08.md` — but implementation of that resolution belongs in `collections.js`, never inside `js/storage.js` or `js/page-store.js`. Those two keep no knowledge of each other.
+Referential-membership resolution (a collection's member living in PageStore, or vice versa via a page's `references`) is resolved design, not an open boundary question — see `docs/collection-conceptual-model-v1.09.md` — but implementation of that resolution belongs in `collections.js`, never inside `js/storage.js` or `js/page-store.js`. Those two keep no knowledge of each other.
 
 **Explicitly deferred: the editor-state contract for page identity.** This plan defines how a page
 *record* behaves (§6's save/revision semantics) but deliberately does not define what happens to the

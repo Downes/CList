@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CList Account Schema System — CList docs</title>
+<link rel="stylesheet" href="../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../docs-index.html">&larr; Documentation index</a><a href="accounts-structure.md">View source (.md)</a></div>
+<h1 id="clist-account-schema-system">CList Account Schema System</h1>
+<p>Accounts are credentials stored in the kvstore (encrypted). Each account has a <strong>type</strong> (Mastodon, Bluesky, PublicFeed, LOCALRSS, etc.) and a set of fields defined by that type's schema. The schema drives the Manage Accounts form in <code>js/account-form.js</code> and the JSON saved through the selected local or remote account store.</p>
+<hr>
+<h2 id="storage-format">Storage format</h2>
+<p>Each account is a kvstore entry:</p>
+<pre><code>key   — the account's unique identifier (username, URL, or project ID depending on type)
+value — AES-GCM encrypted JSON string (see crypto_utils.js)</code></pre>
+<p>The decrypted JSON has this shape:</p>
+<pre><code class="language-js">{
+    type:        string,   // service type — 'Mastodon', 'Bluesky', 'PublicFeed', 'LOCALRSS', etc.
+    instance:    string,   // account identifier used by runtime code (see below)
+    title:       string,   // human-readable display name
+    permissions: string,   // permission flags — see table below
+    id:          string,   // credential (access token, app password, API key, etc.)
+                           // absent for types that have no credential (e.g. Proxyp, Collab)
+    // ...additional fields defined by the schema
+}</code></pre>
+<h3 id="the-instance-field">The <code>instance</code> field</h3>
+<p><code>instance</code> is read by nearly all runtime code (<code>reader.js</code>, <code>publish.js</code>, <code>bluesky.js</code>, etc.) to identify which server or endpoint to contact. Its value depends on <code>instanceFromKey</code> in the schema:</p>
+<ul><li><strong><code>instanceFromKey: true</code></strong> — <code>instance</code> is automatically set equal to the kvstore <code>key</code> on save. This covers all types where the key IS the account identifier (e.g. <code>downes@mastodon.social</code>, <code>downes.bsky.social</code>, <code>https://example.com/feeds.opml</code>).</li><li><strong><code>instanceFromKey: false</code></strong> — <code>instance</code> is an explicit field the user fills in, separate from the key. Used when the key and the API endpoint differ (currently: AI accounts, where the key is a project ID and <code>instance</code> is the API URL).</li></ul>
+<h3 id="permissions-flags">Permissions flags</h3>
+<p>The <code>permissions</code> string is checked with <code>includes()</code>, so a single account can carry multiple flags (e.g. <code>'rw'</code> or <code>'rwe'</code>).</p>
+<table><thead><tr><th>Flag</th><th>Checked by</th><th>Effect</th></tr></thead><tbody><tr><td><code>r</code></td><td><code>reader.js</code></td><td>Shown in the <strong>Read</strong> account list</td></tr><tr><td><code>w</code></td><td><code>publish.js</code>, <code>kvstore.js</code></td><td>Shown in the <strong>Post</strong> publish list; accepted as a kvstore write credential</td></tr><tr><td><code>p</code></td><td><code>kvstore.js</code></td><td>Marks a kvstore credential store account</td></tr><tr><td><code>e</code></td><td><code>editors.js</code></td><td>Shown as an available <strong>Editor</strong> (Etherpad, Collab)</td></tr><tr><td><code>t</code></td><td><code>translate.js</code></td><td>Used as the <strong>Translation</strong> service</td></tr><tr><td><code>g</code></td><td><code>chatgpt.js</code></td><td>Used as the <strong>AI assistant</strong></td></tr><tr><td><code>z</code></td><td><code>summarize.js</code></td><td>Used as the <strong>Summarize</strong> service</td></tr><tr><td><code>s</code></td><td>Historical reader model</td><td>Legacy relay/subscription flag; not used to register the current feed collection readers</td></tr><tr><td><code>b</code></td><td><code>collections.js</code>, <code>publish.js</code></td><td>Marks a bin/publish account; shown in the publish-to selector of the collection editor and any other "publish page" UI</td></tr></tbody></table>
+<hr>
+<h2 id="schema-definition">Schema definition</h2>
+<p>Each service defines its schema at the top of its <code>.js</code> file by registering into <code>window.CList.schemas</code>:</p>
+<pre><code class="language-js">window.CList.schemas = window.CList.schemas || {};
+window.CList.schemas['TypeName'] = {
+    type:            string,    // must match the type stored in instanceData
+    instanceFromKey: boolean,   // true: instance = kvstore key on save
+    kvKey: {
+        label:       string,    // form label for the key field
+        placeholder: string,    // hint text
+    },
+    fields: [
+        {
+            key:         string,    // property name in stored instanceData JSON
+            label:       string,    // form label
+            inputType:   string,    // 'text' | 'password' | 'oauth' | 'hidden'
+            placeholder: string,
+            editable:    boolean,   // false = display-only when editing; always editable on create
+            default:     string,    // value used when field is absent from stored data
+        },
+        // ...
+    ]
+};</code></pre>
+<h3 id="editable-flag-behaviour"><code>editable</code> flag behaviour</h3>
+<table><thead><tr><th>Mode</th><th><code>editable: true</code></th><th><code>editable: false</code></th></tr></thead><tbody><tr><td>create</td><td>text/password input (all fields editable)</td><td>text/password input</td></tr><tr><td>edit</td><td>text/password input</td><td>display text + hidden input</td></tr></tbody></table>
+<p>The kvstore <code>key</code> field follows the same rule: always editable on create, always display-only on edit (changing the key would create a new entry rather than update the existing one).</p>
+<h3 id="inputtype-oauth"><code>inputType: 'oauth'</code></h3>
+<p>Used for credentials obtained via OAuth redirect rather than direct entry (currently Mastodon only). In both modes the stored token is shown as <code>(token stored)</code> or <code>(no token)</code>. In edit mode a <strong>Re-authorize</strong> button calls <code>window.top.mastodonOAuthStart(title, username, permissions)</code>.</p>
+<p>New account creation for Mastodon is special-cased in <code>selectAccountType()</code> in <code>js/kvstore.js</code> — it shows a username input and redirects to the instance's OAuth authorize endpoint rather than using the generic form.</p>
+<hr>
+<h2 id="schemas-by-service">Schemas by service</h2>
+<table><thead><tr><th>File</th><th>Type</th><th>kvKey</th><th>editable fields</th><th>non-editable fields</th></tr></thead><tbody><tr><td><code>mastodon.js</code></td><td>Mastodon</td><td>Username (<code>you@mastodon.social</code>)</td><td>title, permissions, maxlength</td><td>id (oauth)</td></tr><tr><td><code>bluesky.js</code></td><td>Bluesky</td><td>Username (<code>you.bsky.social</code>)</td><td>title, permissions, id</td><td>—</td></tr><tr><td><code>wordpress.js</code></td><td>WordPress</td><td>Username (<code>you@site</code>)</td><td>title, permissions, id (API key)</td><td>—</td></tr><tr><td><code>blogger.js</code></td><td>Blogger</td><td>Blog ID</td><td>title, permissions, id (client ID)</td><td>—</td></tr><tr><td><code>etherpad.js</code></td><td>Etherpad</td><td>Etherpad API URL</td><td>title, permissions, id (proxy URL)</td><td>—</td></tr><tr><td><code>collab.js</code></td><td>Collab</td><td>WebSocket URL (<code>wss://…</code>)</td><td>title, permissions</td><td>— (no id; <code>e</code> flag)</td></tr><tr><td><code>chatgpt.js</code></td><td>AI</td><td>Project ID</td><td>title, instance (API URL), permissions, id (API key)</td><td>—</td></tr><tr><td><code>annotate.js</code></td><td>Annotate</td><td>Store URL</td><td>title, permissions</td><td>—</td></tr><tr><td><code>hypothesis.js</code></td><td>Hypothesis</td><td>Server URL</td><td>title, username, apiKey, permissions</td><td>—</td></tr><tr><td><code>kvstore.js</code></td><td>Proxyp</td><td>Proxy URL</td><td>title, permissions</td><td>— (no id field)</td></tr><tr><td><code>jsonbin.js</code></td><td>JSONBin</td><td>Label</td><td>title, permissions, id (X-Master-Key)</td><td>— (<code>b</code> flag)</td></tr><tr><td><code>gist.js</code></td><td>Gist</td><td>Label</td><td>title, permissions, id (GitHub PAT)</td><td>— (<code>b</code> flag)</td></tr><tr><td><code>0x0.js</code></td><td>0x0</td><td>Label</td><td>title, permissions</td><td>— (no id; anonymous; <code>b</code> flag)</td></tr><tr><td><code>clistbin.js</code></td><td>CListBin</td><td>Instance URL</td><td>title, permissions (current kvstore session supplies the Bearer token)</td><td>— (<code>b</code> flag)</td></tr><tr><td><code>discord.js</code></td><td>Discord</td><td>Account label (free text)</td><td>title, permissions, channel, bot_token</td><td>—</td></tr></tbody></table>
+<p>AI accounts have <code>instanceFromKey: false</code> — <code>instance</code> (the API URL) is an explicit editable field, separate from the project key.</p>
+<p>Discord accounts also have <code>instanceFromKey: false</code> — there is no per-account server URL (the bridge's base URL is a fixed constant in <code>discord.js</code>), so <code>instanceFromKey</code> is simply unused for this type and the kvstore key is a free-text label the user chooses.</p>
+<hr>
+<h2 id="runtime-use-of-account-data">Runtime use of account data</h2>
+<p>When an account is selected (<code>switchReaderAccount</code> in <code>reader.js</code>), the decrypted JSON is available as <code>accountData</code>:</p>
+<pre><code class="language-js">accountData.type        // determines which handler/service to call
+accountData.instance    // server URL or account identifier passed to initialize()
+accountData.id          // credential (access token, password, API key)
+accountData.title       // display name shown in #selectedAccount
+accountData.permissions // checked by publish.js, editors.js, summarize.js, etc.</code></pre>
+<p>The accounts array is populated by <code>getAccounts(flaskSiteUrl)</code> in <code>kvstore.js</code>, which delegates decoding to <code>loadAccountRecords(session)</code> in <code>account-state.js</code>. Individual service files (e.g. <code>bluesky.js</code>, <code>chatgpt.js</code>) also iterate <code>accounts</code> directly to find their own credentials by type or permission flag.</p>
+<hr>
+<h2 id="service-ui-standards">Service UI standards</h2>
+<p>Each service file must follow these conventions consistently across all services.</p>
+<h3 id="reader-handler-shape">Reader handler shape</h3>
+<p>Reader handlers are registered in <code>window.CList.readers</code> and dispatched to by <code>reader.js</code> without any service-specific branching:</p>
+<pre><code class="language-js">(function () {
+    window.CList.readers['MyService'] = {
+        initialize:    async (accountData) =&gt; { … },  // called when account is selected
+        feedFunctions: { 'Timeline': fn, … },         // rendered as buttons in #feed-menu
+        onFeedClick:   (item) =&gt; { … },               // null = feed name not clickable
+        onAuthorClick: (item) =&gt; { … },               // null = author name not clickable
+        statusActions: (item, itemID, itemUrl) =&gt; htmlString,  // per-item action buttons
+    };
+})();</code></pre>
+<p><code>statusActions</code> returns an HTML string of <strong>service-specific</strong> buttons only. <code>makeListing()</code> always appends the collect and share buttons after these — do not include them.</p>
+<p>See <code>docs/adding-a-service.md</code> for the complete pattern including the normalization function and <code>renderFeed</code> usage.</p>
+<h3 id="status-messages-feed-status-message">Status messages — <code>.feed-status-message</code></h3>
+<p>All inline status messages written to <code>feedContainer</code> (errors, empty results, prompts to enter a value) must use the <code>feed-status-message</code> CSS class:</p>
+<pre><code class="language-js">feedContainer.innerHTML = `&lt;p class="feed-status-message"&gt;Some message here.&lt;/p&gt;`;</code></pre>
+<p>This class (defined in <code>reader.css</code>) adds margin, padding, a light border, and rounded corners so messages don't abut the edge of the feed container. It applies to all message types: errors, "no content" notices, and user prompts (e.g. "Please enter a hashtag.").</p>
+<hr>
+<h2 id="adding-a-new-account-type">Adding a new account type</h2>
+<ol><li>In the service's <code>.js</code> file, register a schema: <code>js window.CList.schemas = window.CList.schemas || {}; window.CList.schemas['MyType'] = { type, instanceFromKey, kvKey, fields }; </code></li><li>Add a button for the new type to the type list in <code>showTypePicker()</code> in <code>js/account-panel.js</code>.</li><li>Implement the service handler and register it in <code>window.CList.readers['MyType']</code> if it supports reading.</li><li>Register <code>window.CList.publishers['MyType']</code> if it supports writing.</li></ol>
+<p>The form, save, and load are handled automatically by the schema — no service branches in <code>account-form.js</code> or <code>account-state.js</code> are needed. Use the optional account hooks for custom behaviour.</p>
+<h2 id="feed-collection-accounts-and-save-operations">Feed collection accounts and save operations</h2>
+<table><thead><tr><th>Type</th><th>Account binding</th><th>Extra saved editor metadata</th></tr></thead><tbody><tr><td><code>PublicFeed</code></td><td><code>serviceUrl</code>, <code>collectionSlug</code>, optional personal <code>database</code></td><td><code>collectionItems</code>, <code>collectionId</code></td></tr><tr><td><code>LOCALRSS</code></td><td>Configured <code>serviceUrl</code> and <code>database</code></td><td><code>collectionItems</code>, <code>collectionId</code>, existing <code>hasAudio</code></td></tr></tbody></table>
+<p>Both normally use <code>r</code> permission. The hidden <code>collectionItems</code> field is a JSON string of the editor's full entries; <code>collectionId</code> preserves the collection's identity. Hidden schema fields round-trip through account edits without becoming user-facing inputs. Feed member <code>url</code> and <code>feed</code> are respectively the website and subscription URLs. Reader <code>editCollection</code> and <code>saveCollection</code> capabilities integrate these accounts with the combined Collections view and save controller.</p>
+<p>New registration seeds PublicFeed accounts once. The first edit copies public membership into a user-owned LocalRSS database. Deleting the account removes the subscription; it does not delete the shared public collection. Session credentials are supplied to service operations at runtime and are not saved in collection metadata. See <a href="collection-publishing.html">collection-publishing.md</a>.</p>
+<p>The old OPML/RSS <code>rss.js</code> account model is not the current reader implementation in this checkout. Use PublicFeed or LOCALRSS rather than adding a dependency on that removed module. The historical <code>s</code> permission description above is not a new feed-reader integration contract.</p>
+<p>Account keys are identifiers, not universally service URLs. In particular, PublicFeed keys such as <code>public-feed:{serviceUrl}:{slug}</code> are opaque account keys; feed services must use their schema's <code>serviceUrl</code>, <code>collectionSlug</code>, and <code>database</code> fields. <code>getAccounts()</code> includes decrypted records only when their <code>type</code> has a registered account schema, so ordinary <code>collection:*</code> and <code>page:*</code> records do not become credentials or publishing destinations.</p>
+<h2 id="service-account-setup-modules">Service account setup modules</h2>
+<p><code>account-panel.js</code> owns the generic panel, navigation, and account list; <code>account-form.js</code> renders schema fields and captures detached form values. <code>account-state.js</code> loads, saves, and deletes account data without DOM access. Custom Add Account UI is dispatched through <code>window.CList.accountFlows</code> factories, instantiated once per panel. Mastodon, Dropbox, Collab, Annotate, and Discord setup lives in their respective <code>service_account.js</code> files. Blogger and WordPress setup remains in <code>blogger.js</code> and <code>wordpress.js</code>.</p>
+<p>Service-owned edit behaviour uses optional <code>CList.accountHooks[type]</code> hooks: <code>prepareSave(data)</code> validates/normalizes plain properties, <code>decorateForm(context)</code> adds controls, and <code>reauthorize(request)</code> launches the existing OAuth helpers. Hypothesis verification, PublicFeed collection editing, Discord administration, LocalRSS OPML controls, and Mastodon/Dropbox reauthorization stay in their respective service modules.</p>
+<p><code>getAccounts()</code> remains a compatibility wrapper in <code>kvstore.js</code>. Its login feedback and retry behaviour remain there; its account decoding delegates to <code>loadAccountRecords(session)</code> so the schema allowlist has one implementation. The new panel calls the DOM-free loader directly. The current server and token must still match the captured session before a save reaches storage.</p>
+<p>A successful write is recorded before the panel refreshes. If refresh fails, the saved/deleted result remains reflected locally, the form closes, and a persistent message offers <strong>Retry refresh</strong>, which only reloads data. A failed write retains the draft. Navigation keeps dirty drafts until the user saves or discards them. Unknown account properties and hidden credentials survive edits.</p>
+<p>Authentication, identity/DID controls, app settings, and custom service add-flow controllers still retain legacy UI coupling. See <code>adding-a-service.md</code> for the extension contract; this patch does not claim a complete UI/state migration.</p>
+</div>
+</body>
+</html>

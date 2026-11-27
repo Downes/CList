@@ -1,5 +1,10 @@
 # OAuth Desktop Launcher — Feasibility Assessment and Plan
 
+> **Historical.** Recorded 2026-05-11, status implemented — this document is the original design
+> proposal, not a description of current behavior. The code is the reference now: `js/oauth-config.js`,
+> `js/oauth-client.js`, `js/oauth-strategies.js`, and `launcher.py`. See `CLAUDE.md`'s "Desktop
+> Launcher (`launcher.py`)" section for the current, maintained summary.
+
 ## Summary
 
 The proposed architecture is sound and feasible for CList. The dependency-free

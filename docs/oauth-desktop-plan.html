@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OAuth Desktop Launcher — Feasibility Assessment and Plan — CList docs</title>
+<link rel="stylesheet" href="../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../docs-index.html">&larr; Documentation index</a><a href="oauth-desktop-plan.md">View source (.md)</a></div>
+<h1 id="oauth-desktop-launcher-feasibility-assessment-and-plan">OAuth Desktop Launcher — Feasibility Assessment and Plan</h1>
+<blockquote><p><strong>Historical.</strong> Recorded 2026-05-11, status implemented — this document is the original design proposal, not a description of current behavior. The code is the reference now: <code>js/oauth-config.js</code>, <code>js/oauth-client.js</code>, <code>js/oauth-strategies.js</code>, and <code>launcher.py</code>. See <code>CLAUDE.md</code>'s "Desktop Launcher (<code>launcher.py</code>)" section for the current, maintained summary.</p></blockquote>
+<h2 id="summary">Summary</h2>
+<p>The proposed architecture is sound and feasible for CList. The dependency-free constraint, PKCE requirement, and strategy-pattern design all fit the existing codebase well. Four issues need to be designed before implementation begins; they are not blockers, but they require decisions.</p>
+<hr>
+<h2 id="feasibility">Feasibility</h2>
+<p><strong>Frontend OAuth module</strong> — Straightforward. CList already has no build step. Three new vanilla JS files (<code>oauth-config.js</code>, <code>oauth-client.js</code>, <code>oauth-strategies.js</code>) load as ordinary <code>&lt;script&gt;</code> tags. No changes to the build process or deployment.</p>
+<p><strong>Python launcher</strong> — Standard library only is sufficient. <code>http.server</code> + <code>socketserver</code> handles static serving and <code>/callback</code>; <code>urllib.request</code> handles the token exchange. <code>webbrowser.open()</code> works on Windows, macOS, and Linux. PyInstaller bundles <code>sys._MEIPASS</code> path resolution correctly for this pattern. Expected binary size: 8–20 MB.</p>
+<p><strong>PKCE</strong> — The browser has <code>crypto.subtle</code> (SubtleCrypto), which provides <code>SHA-256</code> natively. <code>code_verifier</code> and <code>code_challenge</code> can be generated with a few lines of vanilla JS. No library needed.</p>
+<p><strong>Strategy pattern</strong> — <code>detectRuntimeMode()</code> based on <code>window.location.protocol</code> and hostname is reliable. The three modes map cleanly to CList's actual deployment scenarios.</p>
+<hr>
+<h2 id="security-assessment">Security Assessment</h2>
+<p>The plan is a net improvement over the current implementation. Specific gains:</p>
+<table><thead><tr><th>Issue in current code</th><th>Fixed by plan</th></tr></thead><tbody><tr><td><code>state</code> hardcoded to the string <code>'Mastodon'</code> (not random)</td><td>Random <code>state</code> with sessionStorage validation</td></tr><tr><td>No PKCE — code interception possible</td><td>PKCE S256 required</td></tr><tr><td><code>client_secret</code> stored in <code>sessionStorage</code> and sent to token endpoint</td><td>No client secret; PKCE replaces it</td></tr><tr><td>Dead code in <code>redirect.html</code> (<code>getAccessToken()</code>) calls <code>document.write(access_token)</code> — would log token to page</td><td>Addressed by "do not log tokens" requirement</td></tr></tbody></table>
+<p>Remaining security notes:</p>
+<ul><li>Mastodon dynamic app registration does produce a <code>client_secret</code>, but since the app is registered fresh per flow, it is effectively a one-time value. The plan's no-secret design is correct: the secret should be discarded after the token exchange, not stored.</li><li><code>127.0.0.1</code> binding (not <code>0.0.0.0</code>) is correct for the launcher.</li><li>Token storage destination (sessionStorage vs. kvstore) needs to be specified — see Issue 3 below.</li></ul>
+<hr>
+<h2 id="compatibility">Compatibility</h2>
+<h3 id="what-redirecthtml-currently-does">What redirect.html currently does</h3>
+<p><code>redirect.html</code> is a shared callback page for three separate flows:</p>
+<ol><li><strong>kvstore login</strong> — receives <code>?token=&amp;username=</code> from kvstore, sets cookies, closes the window.</li><li><strong>Mastodon OAuth</strong> — receives <code>?code=&amp;state=Mastodon</code>, exchanges code for token, stores result in <code>localStorage</code>, redirects to <code>/</code>.</li><li><strong>Reddit</strong> — stub only, not implemented.</li></ol>
+<p>A new <code>/callback</code> page must absorb flows 1 and 2, or the two flows must be separated. The simplest path: keep <code>redirect.html</code> for the kvstore login flow (it has nothing to do with OAuth) and route Mastodon OAuth to a new <code>/callback</code> handler.</p>
+<p>Because Mastodon apps are <strong>dynamically registered</strong> on each OAuth flow, the redirect URI is set at registration time — changing it from <code>/redirect.html</code> to <code>/callback</code> does not break any stored accounts.</p>
+<hr>
+<h2 id="issues-requiring-design-decisions">Issues Requiring Design Decisions</h2>
+<h3 id="issue-1-mastodon-requires-dynamic-app-registration-clientid-is-not-static">Issue 1 — Mastodon requires dynamic app registration; <code>clientId</code> is not static</h3>
+<p>The proposed <code>oauth.config.example.json</code> has a static <code>clientId</code> field. This works for providers like GitHub or Google where you register once and get a permanent client ID.</p>
+<p>Mastodon works differently: the client calls <code>POST /api/v1/apps</code> to register a new OAuth application on each instance it connects to, receiving a fresh <code>client_id</code> and <code>client_secret</code> pair. These vary per instance and must either be re-generated each time or cached per instance.</p>
+<p><strong>Options:</strong></p>
+<ul><li>A. Cache <code>client_id</code> per instance in <code>localStorage</code> (keyed by instance URL) after first registration. Reuse on subsequent flows to the same instance.</li><li>B. Re-register on every OAuth flow (current behavior). Simple but wasteful.</li><li>C. Add a <code>dynamicRegistration: true</code> flag to <code>oauth.config.json</code> so the module knows to call the registration endpoint before starting the flow.</li></ul>
+<p>Recommendation: Option A + C. Cache per-instance, add the flag to config.</p>
+<h3 id="issue-2-multi-account-model-does-not-fit-a-single-instance-oauth-api">Issue 2 — Multi-account model does not fit a single-instance OAuth API</h3>
+<p>CList supports N Mastodon accounts from N different instances simultaneously. The proposed <code>login()</code> / <code>getAccessToken()</code> API is single-session.</p>
+<p>The module needs to accept an instance/account identifier so that:</p>
+<ul><li><code>login(instanceUrl, username)</code> starts the flow for a specific account</li><li><code>getAccessToken(instanceUrl)</code> retrieves the token for a specific instance</li><li>State and PKCE values in sessionStorage are keyed per flow (already handled by random <code>state</code>, but needs to be explicit in the API)</li></ul>
+<h3 id="issue-3-token-storage-is-kvstore-not-sessionstorage">Issue 3 — Token storage is kvstore, not sessionStorage</h3>
+<p>The spec says tokens are stored in <code>sessionStorage</code>. In CList, Mastodon access tokens are stored encrypted in kvstore (via <code>saveMastodonAccount()</code> in <code>mastodon.js</code>). <code>getAccessToken()</code> would need to decrypt from kvstore, not read from sessionStorage.</p>
+<p>PKCE temporaries (<code>code_verifier</code>, <code>state</code>) belong in <code>sessionStorage</code> (correct as specified). The final access token belongs in kvstore.</p>
+<p>The OAuth module needs a <code>tokenStorage</code> abstraction or the <code>getAccessToken()</code> function needs to call into kvstore. The simplest approach: after the callback, <code>handleCallback()</code> returns the token to the caller (<code>saveMastodonAccount()</code>), which does the kvstore write. The module does not own persistence.</p>
+<h3 id="issue-4-existing-redirecthtml-dead-code">Issue 4 — Existing <code>redirect.html</code> dead code</h3>
+<p><code>redirect.html</code> contains a dead <code>getAccessToken()</code> function (lines 144–168) with undefined constants (<code>CLIENT_ID</code>, <code>CLIENT_SECRET</code>) and a <code>document.write(access_token)</code> call that would print the token to the page if it ever ran. This should be removed before or during the OAuth refactor.</p>
+<hr>
+<h2 id="efficiency">Efficiency</h2>
+<p>The plan is efficient. Specific notes:</p>
+<ul><li>Three JS files vs. one is fine for a no-build app. Load order: <code>oauth-config.js</code> → <code>oauth-strategies.js</code> → <code>oauth-client.js</code>.</li><li>The strategy abstraction is not over-engineered given the stated mobile roadmap.</li><li>The Python launcher binary will be 8–20 MB, acceptable for a standalone desktop tool that removes the Python install requirement.</li><li>PyInstaller <code>--onefile</code> mode is correct. Use <code>--noconsole</code> on Windows to avoid a terminal window appearing.</li></ul>
+<hr>
+<h2 id="implementation-plan">Implementation Plan</h2>
+<h3 id="phase-1-cleanup-prerequisite">Phase 1 — Cleanup (prerequisite)</h3>
+<ul><li>Remove dead <code>getAccessToken()</code> function from <code>redirect.html</code></li><li>Separate kvstore login callback from Mastodon OAuth callback in <code>redirect.html</code> (kvstore stays at <code>/redirect.html</code>; Mastodon moves to <code>/callback</code>)</li></ul>
+<h3 id="phase-2-frontend-oauth-module">Phase 2 — Frontend OAuth module</h3>
+<ul><li>Create <code>js/oauth-config.js</code> — config loader, supports <code>dynamicRegistration</code></li><li>Create <code>js/oauth-strategies.js</code> — <code>hosted-web</code>, <code>desktop-local</code>, <code>file</code> strategies plus <code>mobile-native</code> placeholder</li><li>Create <code>js/oauth-client.js</code> — <code>login()</code>, <code>handleCallback()</code>, <code>getAccessToken()</code>, <code>logout()</code>, <code>detectRuntimeMode()</code></li><li>Refactor <code>mastodon.js</code>: <code>mastodonOAuthStart()</code> delegates to <code>oauth-client.js</code>; <code>handleMastodonCallback()</code> in <code>redirect.html</code> delegates to <code>handleCallback()</code></li><li>Add random <code>state</code>, PKCE S256 to the Mastodon flow</li><li>Add per-instance <code>client_id</code> caching in <code>localStorage</code></li></ul>
+<h3 id="phase-3-python-launcher">Phase 3 — Python launcher</h3>
+<ul><li>Create <code>launcher.py</code> (stdlib only)</li><li>Static file server on <code>127.0.0.1</code>, random port</li><li><code>/callback</code> returns <code>index.html</code> (JS handles the OAuth response)</li><li><code>/oauth/token</code> proxies code exchange to provider token endpoint</li><li><code>webbrowser.open()</code> on startup</li><li>No token logging</li></ul>
+<h3 id="phase-4-packaging">Phase 4 — Packaging</h3>
+<ul><li>Create <code>build-windows.ps1</code>, <code>build-macos.sh</code>, <code>build-linux.sh</code></li><li>Create <code>oauth.config.example.json</code></li><li>Create <code>callback.html</code> (or reuse <code>index.html</code> for <code>/callback</code>)</li></ul>
+<h3 id="phase-5-documentation">Phase 5 — Documentation</h3>
+<ul><li>Update wiki page B1 (Add Mastodon to CList) with desktop launcher section</li><li>Add <code>docs/oauth-desktop-readme.md</code></li></ul>
+<hr>
+<h2 id="files-affected">Files Affected</h2>
+<table><thead><tr><th>File</th><th>Change</th></tr></thead><tbody><tr><td><code>redirect.html</code></td><td>Remove dead code; split kvstore vs Mastodon handling</td></tr><tr><td><code>js/mastodon.js</code></td><td>Delegate OAuth to new module; add PKCE; cache client_id</td></tr><tr><td><code>js/oauth-config.js</code></td><td>New</td></tr><tr><td><code>js/oauth-strategies.js</code></td><td>New</td></tr><tr><td><code>js/oauth-client.js</code></td><td>New</td></tr><tr><td><code>launcher.py</code></td><td>New</td></tr><tr><td><code>oauth.config.example.json</code></td><td>New</td></tr><tr><td><code>build-windows.ps1</code></td><td>New</td></tr><tr><td><code>build-macos.sh</code></td><td>New</td></tr><tr><td><code>build-linux.sh</code></td><td>New</td></tr><tr><td><code>index.html</code></td><td>Add three new script tags</td></tr></tbody></table>
+<hr>
+<p><em>Recorded 2026-05-11. Status: implemented. The frontend modules are <code>js/oauth-config.js</code>, <code>js/oauth-client.js</code>, and <code>js/oauth-strategies.js</code>, and the launcher is <code>launcher.py</code>. The sections above record the original design; the code is the reference for current behavior.</em></p>
+</div>
+</body>
+</html>

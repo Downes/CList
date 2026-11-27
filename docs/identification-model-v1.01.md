@@ -1,5 +1,9 @@
 # CList Identification Model — Version 1.01
 
+Design proposal, not a verified description of current behavior — several of its concepts
+(`did:key`, `urn:uuid` identifiers) already appear in the codebase; see `docs/identity-did.md`
+for the current, maintained account-identity design.
+
 This proposal extends the accepted CList Collection Model v1.08 without changing its three canonical entities: **Collection, Membership, and Member (Entry)**.
 
 The central principle is:

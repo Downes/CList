@@ -1,4 +1,4 @@
- CList Canonical Collection Model — Version 1.09
+# CList Canonical Collection Model — Version 1.09
 
 **Status:** Accepted conceptual model  
 **Version:** 1.09  
@@ -209,7 +209,7 @@ Collections are personal-scale, not web-scale, so a plain recursive walk with an
 
 ## Storage split: `collection:*` and `membership:*`
 
-The embedded storage shape (resolved in 1.04) keeps a `member` snapshot attached to its `membership`, but does not require both to live in the same KV record as every other membership in the collection. As of 1.09, they don't:
+The embedded storage shape (resolved in 1.04) keeps a `member` snapshot attached to its `membership`, but does not require both to live in the same KV record as every other membership in the collection. The design below removes that requirement — but is **design only, not yet coded**: `collections.js` still stores a collection's `items` in one `collection:*` record, as it did pre-1.09. See `storage-model.md`'s implementation-status table ("Designed, not coded") for the current, maintained status of this migration.
 
 - **`collection:{id}`** — the Collection's own properties only (`title`, `type`, `author`, `capabilities`, …). Small, rewritten only when these change.
 - **`membership:{collectionId}:{membershipId}`** — one KV record per entry: the Membership's properties plus its embedded `member` snapshot. Added, updated, or removed independently of every other membership in the same collection.
@@ -242,7 +242,7 @@ Because its lifecycle is bound to one page, this collection is persisted as part
 
 ### Resolved in this revision (v1.09)
 
-- **Concrete migration from the flat `items` array**, left scheduled in 1.04, is resolved: see "Storage split: `collection:*` and `membership:*`" above.
+- **Concrete migration from the flat `items` array**, left scheduled in 1.04, is resolved as design: see "Storage split: `collection:*` and `membership:*`" above. Not yet implemented in code — see that section's status note.
 - **Cross-store referential membership** (a member living in PageStore rather than embedded) is resolved: see "Referential membership resolution" above.
 - **The editor's reference system's relationship to this model**, previously declared unrelated, is resolved: see "Editor references as a page-scoped collection" above.
 

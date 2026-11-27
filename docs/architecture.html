@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CList Architecture — CList docs</title>
+<link rel="stylesheet" href="../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../docs-index.html">&larr; Documentation index</a><a href="architecture.md">View source (.md)</a></div>
+<h1 id="clist-architecture">CList Architecture</h1>
+<p>CList is a personal learning and communications application: a browser-based tool for reading feeds, writing content, publishing to social platforms, and chatting with peers. It has <strong>no server-side logic of its own</strong> — all files are static HTML/CSS/JS that can be served from any web host, or run directly as a local desktop application. The instance at <code>clist.mooc.ca</code> is one deployment; any user can host their own copy at any URL, or run it offline.</p>
+<p>Every feature that requires a back end delegates to one of the purpose-built services described below.</p>
+<hr>
+<h2 id="learning-workflow">Learning workflow</h2>
+<p>CList is organized around a single core activity: the cycle of reading, responding, and connecting that constitutes learning. The intended workflow is:</p>
+<p><strong>Read</strong> — find items worth responding to in the feeds you follow. <strong>Annotate</strong> — mark what is significant and why, as you read. <strong>Synthesize</strong> — load selected items into the editor and compose a response. <strong>Publish</strong> — send that response back out to the places your readers are.</p>
+<p>Every major component maps to a step in this cycle. The two-pane layout keeps reading and writing visible simultaneously. The annotation system records understanding as it forms, linked to the source material. The editor supports loading multiple items as the basis for a single composed response. One publish action can post to several accounts; that is multi-publishing, which is separate from convergence (see convergence.md).</p>
+<p>The ambition is to make this cycle fast enough that it becomes natural — not a workflow requiring a tool switch, but one that happens in the margin of reading.</p>
+<h3 id="annotations-as-a-core-learning-practice">Annotations as a core learning practice</h3>
+<p>An annotation is more than a bookmark. It is the moment a reader becomes a writer: the decision that something is worth noting, the formulation of why, and the first draft of a response. CList's annotation system is built around this premise:</p>
+<ul><li>Annotations are stored on a server you control, identified by your DID — not on a third-party platform you must remain on.</li><li>Followed users' annotations appear alongside yours when you view an item — turning a private act into a lightweight social one.</li><li>"Flowing" (re-annotating with attribution) is the native gesture for saying "this is worth passing on" — distinct from a like, because it requires formulation.</li></ul>
+<p>The annotation system is the part of CList that most directly distinguishes it from an RSS reader or a social client. It is the read-write interface — the seam where consuming and producing are the same act.</p>
+<h3 id="why-annotations-before-other-features">Why annotations before other features</h3>
+<p>Feed reading and social posting were built first because they are the obvious necessities. But the more fundamental capability — the one that makes CList a <em>learning</em> environment rather than a communication tool — is the ability to respond to content in place: to mark <em>this</em>, right here, as what I am thinking about, and say what I think.</p>
+<p>Without annotations, CList is a feed reader with a publish button. With them, it is a tool where reading and writing are the same activity.</p>
+<hr>
+<h2 id="decentralized-design">Decentralized design</h2>
+<p>CList is designed so that <strong>no single server is required and no single operator controls the system</strong>.</p>
+<p><strong>CList itself is per-user.</strong> Each person runs their own instance — a static copy of the HTML/CSS/JS files — hosted wherever they choose: a personal website, a shared server, or a local folder on their desktop. Users pick their own combination of features and service connections; there is no canonical CList server that all users must pass through.</p>
+<p><strong>The supporting services are federated.</strong> kvstore, collab, discussions, and proxyp are each designed to run as multiple independent instances operated by different people. A user connects their CList to whichever instance they trust or host themselves — for example, <code>kvstore.mooc.ca</code> or their own <code>kvstore.downes.ca</code>. CList holds the URL of each service it uses as a user-configurable setting, not a hardcoded constant.</p>
+<p><strong>There are no required bottlenecks.</strong> Feed reading, writing, and publishing to social platforms all work without any of the optional services. The services that do exist (kvstore for credentials, collab for shared editing, discussions for peer discovery) are swappable: a user can point their CList at a different instance of any service, or run their own. The goal is a system that remains free and accessible even if any individual server goes offline or changes its terms.</p>
+<p>This extends to <em>where CList itself runs</em>, independently of where its data lives — see <a href="deployment-configurations.html">deployment-configurations.md</a> for the six resulting configurations.</p>
+<hr>
+<h2 id="two-pane-layout">Two-pane layout</h2>
+<p>The interface is split horizontally between <code>#read-pane</code> (left) and <code>#write-pane</code> (right). Each has a matching options pane that slides in from the edge of the screen: <code>#left-pane</code> for the read pane and <code>#right-pane</code> for the write pane. Transient feedback shows in <code>#identityDiv</code>, the login-identity bar.</p>
+<p><code>#read-pane</code> holds the feed reader. <code>#left-pane</code> holds accounts, login, and (optionally) the P2P chat or audio section. <code>#write-pane</code> holds the active editor. <code>#right-pane</code> holds the editor list, the load and save panels, and publish controls. Both options panes have command bars, account lists, and pre-declared panels that are shown or hidden on demand.</p>
+<p>See <code>ui_components.md</code> for the full div tree, CSS classes, and JS helpers for building panels and lists.</p>
+<hr>
+<h2 id="features">Features</h2>
+<h3 id="feed-reading">Feed reading</h3>
+<p>The <strong>Read</strong> button opens an account list. Selecting a read-enabled account calls <code>switchReaderAccount()</code> in <code>reader.js</code>, which dispatches entirely through the registry — it has no knowledge of individual service types:</p>
+<pre><code class="language-js">const handler = window.CList.readers[accountData.type];
+await handler.initialize(accountData);</code></pre>
+<p><code>setupFeedButtons()</code> in <code>interface.js</code> reads <code>handler.feedFunctions</code> and renders the feed-type buttons. Feed items are rendered into <code>#feed-container</code> by each service's own fetch functions.</p>
+<p>The full reader handler shape:</p>
+<pre><code class="language-js">window.CList.readers['MyService'] = {
+    initialize:    async (accountData) =&gt; { /* connect, load first feed */ },
+    feedFunctions: { 'Timeline': fn, 'Bookmarks': fn, … },  // rendered as buttons
+    onFeedClick:   (item) =&gt; { /* navigate to item's feed */ },     // or null
+    onAuthorClick: (item) =&gt; { /* navigate to author's profile */ },// or null
+    statusActions: (item, itemID, itemUrl) =&gt; htmlString,           // or null
+};</code></pre>
+<p><code>initialize(accountData)</code> receives the full parsed account object — <code>accountData.instance</code>, <code>accountData.id</code>, <code>accountData.type</code>, etc. — and is responsible for extracting whatever credentials or URLs it needs.</p>
+<p>Services register reader handlers via <code>window.CList.readers</code>. See <code>feed-structure.md</code> for DOM conventions and <code>adding-a-service.md</code> for the full registration pattern.</p>
+<h3 id="writing-and-editing">Writing and editing</h3>
+<p>The write pane hosts a pluggable set of editors. Active editors are registered in <code>editorHandlers</code> (a module-level object in <code>editors.js</code>), each providing <code>initialize</code>, <code>getContent</code>, <code>loadContent</code>, <code>setFocus</code>, <code>draftKey</code>, and optional <code>destroy</code> methods. The editor chooser (right pane) switches between editors while preserving draft content. Auto-save writes draft content to sessionStorage on each change.</p>
+<p>See <code>editors_structure.md</code> for the full contract, the <code>pendingContent</code> hand-off flow, and how load and save handlers interact with the editor.</p>
+<h3 id="publishing">Publishing</h3>
+<p>The <strong>Post</strong> button opens write-enabled platform accounts. Ordinary publication captures editor content through <code>getPostContent()</code> or <code>getContent()</code>, plus title, references, selected account keys, and the account-store URL. Selection and busy state live in <code>CList.state.publishing</code>, not button attributes. The controller reloads valid accounts, publishes unlimited/long-form destinations before limited ones, and uses an earlier returned URL when a later destination needs a short link post. It presents operation results and optional progress through UI helpers.</p>
+<p>Services register <code>publish(accountData, title, content, refs, options)</code> in <code>CList.publishers</code>. Optional progress is data, not a result element. New/extracted operations throw errors to the controller; some older integrations still present their own feedback and return null. WordPress is the extracted example. The Collection editor has a distinct publish path and still uses legacy selection UI.</p>
+<p>See <a href="publish_structure.html">publish_structure.md</a> for the current contracts and <a href="collection-publishing.html">collection-publishing.md</a> for page/bin publication.</p>
+<h3 id="collections-and-feed-subscriptions">Collections and feed subscriptions</h3>
+<p><strong>Read &gt; Collections</strong> combines saved <code>collection:*</code> records with account-backed collections discovered through reader <code>editCollection</code> capabilities. PublicFeed and LOCALRSS participate. Editing reveals the existing write-pane Collection editor; website actions use <code>openInBrowser</code>, and resource Edit actions require an owned resource with a suitable editor.</p>
+<p>Collection <strong>Save to CList</strong> captures a detached request. <code>persistCollectionSave</code> is the DOM-free storage boundary; feed persistence uses the registered reader's <code>saveCollection(request, session)</code>. <code>runCollectionSave</code> owns operation status, duplicate protection, and reconciliation without discarding newer drafts or replacing a different active collection. The editor remains the live draft owner. File/Dropbox saves and collection publication are not yet on this controller.</p>
+<p>New registrations receive public feed collection accounts. Their first edit creates a personal LocalRSS copy; editing never changes the shared public membership. A local-only identity cannot authenticate to LocalRSS's personal editing API. See <a href="collection-publishing.html">collection-publishing.md</a>.</p>
+<h3 id="saving-and-loading">Saving and loading</h3>
+<p>The <strong>Save</strong> and <strong>Load</strong> buttons open lists built from <code>window.CList.savers</code> and <code>window.CList.loaders</code> — plain arrays of <code>{ label, icon, save/load }</code> objects. Any service can push a saver or loader without a named registry key. Load handlers return <code>{ type: 'text/html'|'text/plain', value }</code> or <code>null</code>; the editor's <code>loadContent()</code> handles format conversion.</p>
+<h3 id="p2p-chat">P2P chat</h3>
+<p>The <strong>Chat</strong> button opens a peer discovery list populated from <code>discussions.mooc.ca</code>. Selecting a discussion connects via PeerJS/WebRTC. CList users form a full mesh with each other; <code>chat.html</code> users connect to one CList user who relays messages to the rest.</p>
+<p>Chat messages can be signed with the user's Ed25519 identity key and verified against their DID document. Message deduplication (a <code>processedMsgIds</code> Set) prevents relay loops.</p>
+<p>See <code>p2p-chat.md</code> for the full WebRTC lifecycle, hub-and-spoke topology explanation, DID signing, and relay logic.</p>
+<h3 id="decentralized-identity-did">Decentralized identity (DID)</h3>
+<p>Each user can generate an Ed25519 identity key in the browser. The private key is encrypted with their AES-GCM <code>encKey</code> and stored as the <code>_did_identity_key</code> system KV entry in kvstore — the server never sees it. The public key is registered at <code>/auth/did</code> and assembled by kvstore into a <code>did:web</code> document at <code>https://kvstore.mooc.ca/users/{username}/did.json</code>.</p>
+<p>The DID document links the user's social accounts as verifiable service endpoints and includes a <code>did:key</code> alias in <code>alsoKnownAs</code> for systems that prefer it.</p>
+<p>See <code>identity-did.md</code> for the full document structure, key rotation, portability between kvstore instances, and the did:dht upgrade path.</p>
+<h3 id="collaborative-editing">Collaborative editing</h3>
+<p>The <strong>Collab</strong> (rich text) and <strong>LaTeX</strong> (plain-text source) editors both connect to <code>collab.mooc.ca</code> via a Hocuspocus WebSocket, sharing the same server — Hocuspocus stores opaque Yjs binary blobs and doesn't care whether a document's CRDT shape is a <code>Y.XmlFragment</code> (Collab) or a <code>Y.Text</code> (LaTeX). Multiple users editing the same document ID are synchronized in real time via Yjs CRDTs. Documents are namespaced <code>{username}/{slug}</code> (LaTeX docs use a <code>latex/{slug}</code> sub-namespace, so they occupy a distinct row from a same-named Collab doc); the namespace owner creates, anyone may join. Presence (who is currently editing) is shown via the Yjs awareness protocol.</p>
+<p>Both editors also share a live reference list per document, via a <code>clist_refs</code> Yjs <code>Y.Map</code> (key = reference URL): any collaborator adding a reference merges it into every other collaborator's reference panel in real time, and reopening a document resyncs the reference list from the Map's current state rather than a locally-cached snapshot. See <code>editors_structure.md</code>'s "Collaborative editors: per-document reference resync" for the full mechanism.</p>
+<p>LaTeX documents can additionally be compiled to PDF via the <code>latex_compile</code> service (see below), and have a one-click "Insert bibliography" action that generates a <code>\thebibliography</code> block from the current reference list.</p>
+<p>Documents can be shared as read-only or editable links at <code>collab.mooc.ca/doc/{id}/read</code> or <code>/edit</code>.</p>
+<p>See <code>project_collab.md</code> in the memory directory for integration status, and the collab app's <code>CLAUDE.md</code> for the server API and database schema.</p>
+<h3 id="ai-features">AI features</h3>
+<p><code>chatgpt.js</code>, <code>summarize.js</code>, and <code>translate.js</code> provide AI-powered writing assistance. These call external AI APIs directly from the browser, with credentials stored in kvstore like any other account.</p>
+<hr>
+<h2 id="back-end-services">Back-end services</h2>
+<p>CList is client-side only. The services below provide the infrastructure it relies on.</p>
+<h3 id="kvstore-credential-store-and-identity-provider">kvstore — credential store and identity provider</h3>
+<p><strong>Domain:</strong> <code>kvstore.mooc.ca</code> | <strong>Stack:</strong> Python/Flask | <strong>Container:</strong> <code>kvstore:5000</code></p>
+<p>Stores per-user encrypted KV entries. The server holds only ciphertext; encryption and decryption happen in the browser using a key derived from the user's password (PBKDF2 + AES-GCM). The server never sees the password or the encryption key.</p>
+<p>On login, kvstore issues a signed <strong>ES256 JWT</strong> (30-day expiry). Remote services verify the JWT locally by fetching the JWKS endpoint (<code>/.well-known/jwks.json</code>) — no callback to kvstore needed at request time.</p>
+<p>kvstore also hosts DID documents (<code>/users/{username}/did.json</code>) assembled from stored public keys and social account metadata.</p>
+<p>See <code>identity-did.md</code> for the DID layer and <code>accounts-structure.md</code> for how CList reads and writes account credentials.</p>
+<h3 id="proxyp-cross-domain-proxy">proxyp — cross-domain proxy</h3>
+<p><strong>Domain:</strong> <code>proxyp.mooc.ca</code> | <strong>Stack:</strong> Perl/PSGI | <strong>Container:</strong> <code>proxyp:8081</code></p>
+<p>Forwards GET and POST requests from the browser to external APIs, adding CORS headers on the response. This allows CList to reach services that do not support CORS directly. Accepts only <code>http(s)</code> URLs with a proper hostname — no bare IPs, no localhost.</p>
+<h3 id="discussions-peer-discovery-and-signaling">discussions — peer discovery and signaling</h3>
+<p><strong>Domain:</strong> <code>discussions.mooc.ca</code> | <strong>Stack:</strong> Python/Flask | <strong>Container:</strong> <code>discussions:8082</code></p>
+<p>A bulletin board for P2P chat. CList users POST their PeerJS peer ID and a discussion name; other users GET the list to find active discussions. Entries expire after 5 minutes without a heartbeat; the CList client re-POSTs every 60 seconds. Auth via kvstore JWT.</p>
+<p>No chat content passes through this server — it is only used to exchange peer IDs before WebRTC connections are established.</p>
+<h3 id="collab-collaborative-editing-server">collab — collaborative editing server</h3>
+<p><strong>Domain:</strong> <code>collab.mooc.ca</code> | <strong>Stack:</strong> Node.js 20 / Hocuspocus v2 / Yjs | <strong>Container:</strong> <code>collab:3003</code></p>
+<p>Real-time collaborative editing over WebSocket. Hocuspocus handles Yjs CRDT sync; SQLite persists document state between sessions. Documents without an owner can permit anonymous (read-only) access. Auth via kvstore JWT passed in the WebSocket token.</p>
+<p>The collab server's REST API, document ID conventions, and database schema are documented with the server code.</p>
+<h3 id="latexcompile-latex-pdf-compilation">latex_compile — LaTeX → PDF compilation</h3>
+<p><strong>Domain:</strong> <code>texcompile.mooc.ca</code> | <strong>Stack:</strong> Python/Flask, wraps <code>tectonic</code> | <strong>Container:</strong> <code>latex_compile:8099</code></p>
+<p>Stateless compile service backing the LaTeX editor's Compile button: <code>POST /compile</code> with raw LaTeX source returns a PDF, or a <code>422</code> with the compile log on a TeX error. No database, ownership model, or per-account quotas — any logged-in kvstore account may compile. Auth via kvstore JWT (Bearer token), the same Pattern B used by <code>discussions</code>/<code>collab</code>. Tectonic has no <code>\write18</code>/shell-escape support, so there's no arbitrary-shell-command surface from untrusted source. See the app's own <code>CLAUDE.md</code> for the full API and the Tectonic cache/version details.</p>
+<h3 id="opml2json-feed-aggregation">opml2json — feed aggregation</h3>
+<p><strong>Domain:</strong> <code>opml2json.downes.ca</code> | <strong>Stack:</strong> Python/Flask | <strong>Container:</strong> <code>opml2json-opml2json-1:8000</code></p>
+<p>Converts OPML subscription lists to JSON and aggregates RSS feeds on request. Used by CList's feed reader to parse OPML files and retrieve feed content.</p>
+<h3 id="localrssreader---public-and-personal-feed-collections">localrss_reader - public and personal feed collections</h3>
+<p><strong>Default service:</strong> <code>CList.defaults.LOCALRSS</code> (<code>localrss.downes.ca</code>). <strong>Stack:</strong> Python/Flask + SQLite. The desktop launcher can start the bundled backend.</p>
+<p><code>public-feeds.js</code> reads anonymous <code>/api/collections</code> and collection items. <code>localrss.js</code> integrates personal databases, feeds, items, read/bookmark state, OPML, and update/options APIs. It probes the conventional local instance first, then falls back to the configured service, using the launcher relay when available. <code>public-feed-editor.js</code> bridges account-backed feed membership to the shared Collections editor through the existing authenticated LocalRSS APIs.</p>
+<p>The bundled backend implements CORS for loopback runs. Hosted CORS remains the reverse proxy's responsibility. Personal APIs verify a server-backed CList identity; a local-only browser identity is not a remotely verifiable login. See <a href="deployment-configurations.html">deployment-configurations.md</a> for the client paths and deployment constraints. Remote installation versions are independent of the bundled snapshot.</p>
+<hr>
+<h2 id="application-namespace">Application namespace</h2>
+<p>All shared state and registries live under a single <code>window.CList</code> object, declared in <code>index.html</code> before any other script runs:</p>
+<pre><code class="language-js">window.CList = {
+    config:     { flaskSiteUrl: 'https://kvstore.mooc.ca' },  // mutable; overridden by localStorage or launcher
+    state:      { username: 'none', references: [] },          // updated on login/logout; references cleared on new composition
+    accounts:   [],                                            // decrypted account list; populated after login
+    schemas:    {},                                            // keyed by service type → account form definition
+    readers:    {},                                            // keyed by service type → reader handler
+    publishers: {},                                            // keyed by service type → publish handler
+    savers:     [],                                            // ordered array of save-to destinations
+    loaders:    [],                                            // ordered array of load-from sources
+    ui:         {},                                            // DOM helpers and view references (ui.js)
+    keys: {
+        ACCESS_TOKEN:          'access_token',          // kvstore auth token (site-specific cookie)
+        USERNAME:              'username',              // logged-in username (site-specific cookie)
+        TOKEN_EXPIRES:         'token_expires',         // token expiry timestamp (site-specific cookie)
+        OAUTH_CALLBACK_RESULT: 'oauth_callback_result', // OAuth popup result (localStorage)
+        KVSTORE_URL:           'clist_kvstore_url',     // selected kvstore server URL (localStorage)
+    },
+};</code></pre>
+<h3 id="config">config</h3>
+<p><code>config.flaskSiteUrl</code> is the URL of the user's kvstore instance. It is set to the default (<code>https://kvstore.mooc.ca</code>) at page load, then overridden in priority order by:</p>
+<ol><li><code>localStorage.getItem('clist_kvstore_url')</code> — persisted user preference</li><li><code>window._launcherConfig.kvstoreUrl</code> — injected by the desktop launcher via <code>runtime-config.js</code></li></ol>
+<p><code>kvstore.js</code> writes the final value back to localStorage when the user changes it in the Change Server panel.</p>
+<h3 id="state">state</h3>
+<p><code>state.username</code> is the logged-in username string, or <code>'none'</code> when no user is logged in. It is set by <code>kvstore.js</code> from the site-specific cookie on login and cleared to <code>''</code> on logout.</p>
+<p><code>state.references</code> is the array of source items loaded into the editor for the current composition — feed items, annotations, or collections the user has chosen to respond to. Managed by <code>references.js</code> via <code>pushReference()</code>, <code>clearReferences()</code>, and <code>getReferences()</code>. Used by <code>publish.js</code> to pass reply context to publishers (Mastodon, Bluesky) and trigger webmentions.</p>
+<h3 id="accounts">accounts</h3>
+<p><code>accounts</code> is the decrypted array of the logged-in user's service credentials. Each entry has the shape <code>{ key: string, value: JSON-string }</code> where <code>value</code> decodes to <code>{ type, instance, id, permissions, title, public }</code>. It is populated by <code>getAccounts()</code> after login and cleared to <code>[]</code> on logout.</p>
+<p>See <code>accounts-structure.md</code> for the full storage format, <code>parseAccountValue()</code>, and the conventions for the <code>permissions</code> and <code>maxlength</code> fields.</p>
+<hr>
+<h2 id="account-system">Account system</h2>
+<p>All credentials are stored in kvstore as AES-GCM encrypted blobs. At runtime, CList decrypts them into <code>window.CList.accounts</code>. Each entry has a <code>type</code> field that routes it to the correct service handler.</p>
+<p>The Accounts panel is driven by <code>window.CList.schemas</code> — one entry per service type, defining the form fields and their labels, input types, and defaults.</p>
+<p>See <code>accounts-structure.md</code> for the full storage format, <code>parseAccountValue()</code>, and the conventions for the <code>permissions</code> and <code>maxlength</code> fields.</p>
+<hr>
+<h2 id="registry-pattern">Registry pattern</h2>
+<p>Services are wired in at load time by populating five registries on <code>window.CList</code>:</p>
+<table><thead><tr><th>Registry</th><th>Purpose</th></tr></thead><tbody><tr><td><code>window.CList.schemas</code></td><td>Drives the Accounts panel form</td></tr><tr><td><code>window.CList.publishers</code></td><td>Called by <code>postAll()</code> to send content to a platform</td></tr><tr><td><code>window.CList.readers</code></td><td>Called by Read to initialize a session and offer feed views</td></tr><tr><td><code>window.CList.savers</code></td><td>Array of save destinations shown in the Save pane</td></tr><tr><td><code>window.CList.loaders</code></td><td>Array of load sources shown in the Load pane</td></tr></tbody></table>
+<p>Each service lives in one file (<code>js/myservice.js</code>), loaded via <code>index.html</code> before <code>interface.js</code>. All registrations use the safe-init pattern (the namespace is guaranteed to exist before any service script runs):</p>
+<pre><code class="language-js">window.CList.readers['MyService'] = { ... };
+window.CList.schemas['MyService'] = { ... };</code></pre>
+<p>See <code>adding-a-service.md</code> for the full pattern and <code>publish_structure.md</code> for the publish handler contract.</p>
+<hr>
+<h2 id="error-handling">Error handling</h2>
+<p>All user-visible errors go through two helpers in <code>ui.js</code> (aliased to globals at the bottom of that file):</p>
+<ul><li><strong><code>showServiceError(container, title, message, actionHtml?)</code></strong> — persistent red banner for hard failures (feed loads, API errors, missing credentials).</li><li><strong><code>showStatusMessage(text)</code></strong> — transient message in <code>#identityDiv</code> (the login-identity bar), auto-restores after 3 seconds. For action feedback, validation, and background results.</li></ul>
+<p><code>alert()</code>, <code>confirm()</code>, and <code>prompt()</code> are never used. <code>innerHTML</code> is never set with peer-supplied or server-supplied data.</p>
+<p>See <code>error-handling.md</code> for the full rules, context-specific guidance (P2P chat, standalone pages), and the CSS classes for error display.</p>
+<hr>
+<h2 id="js-module-load-order">JS module load order</h2>
+<p>Scripts are loaded via <code>index.html</code> with <code>defer</code>. All deferred scripts execute in document order before <code>DOMContentLoaded</code> fires, so by the time <code>kvstore.js</code>'s <code>DOMContentLoaded</code> handler runs (checking login state, populating accounts), every service file has already registered its handlers.</p>
+<p>The <code>window.CList</code> namespace is declared in an inline <code>&lt;script&gt;</code> in <code>&lt;head&gt;</code> before any deferred script loads, so service files can write directly to <code>window.CList.readers</code>, <code>window.CList.schemas</code>, etc. — no defensive initialization needed, and registration order among service files does not matter.</p>
+<p>The following ordering constraints do apply:</p>
+<table><thead><tr><th>Constraint</th><th>Why</th></tr></thead><tbody><tr><td><code>utilities.js</code> first</td><td><code>showStatusMessage</code>, <code>parseAccountValue</code>, <code>escapeHtml</code> are called by every other module</td></tr><tr><td><code>crypto_utils.js</code> before <code>kvstore.js</code></td><td><code>kvstore.js</code> calls <code>deriveEncKey</code> / <code>deriveAuthHash</code></td></tr><tr><td><code>kvstore.js</code> before service files</td><td>Service files call <code>getSiteSpecificCookie</code>, <code>getAccounts</code>, <code>loginRequired</code> — all defined in <code>kvstore.js</code></td></tr><tr><td><code>interface.js</code> last</td><td>Reads from all registries and wires up the full UI; handlers registered after it runs would be invisible</td></tr></tbody></table>
+</div>
+</body>
+</html>

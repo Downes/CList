@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Convergence — CList docs</title>
+<link rel="stylesheet" href="../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../docs-index.html">&larr; Documentation index</a><a href="convergence.md">View source (.md)</a></div>
+<h1 id="convergence">Convergence</h1>
+<p>CList is built around the fact that, on the open web, a single act of writing can simultaneously be many things — a reply in a social thread, a notification to a source, an annotation on a document, a post in your own feed. Most tools force you to choose one. CList does all of them at once.</p>
+<p>This document describes the convergence features: the ways a single CList post reaches out to multiple services and network layers in one publishing action.</p>
+<hr>
+<h2 id="the-model">The model</h2>
+<p>When you load items into the editor, CList builds a <strong>reference list</strong> — one entry per source. Each reference records where the content came from: the URL, the author, the service type, and any service-specific reply metadata. When you publish, CList works through the reference list and creates the appropriate network relationships for each service that supports them.</p>
+<p>The reference list is the connective tissue. It persists across the editing session and is the source of truth for all convergence actions at publish time.</p>
+<hr>
+<h2 id="thread-replies">Thread replies</h2>
+<p>When the source of a loaded item is a social platform that supports native threading, CList publishes your post as a reply rather than a new top-level post.</p>
+<p><strong>Mastodon</strong> — if a reference came from a Mastodon post, publishing to a Mastodon account creates a threaded reply to that post. The thread appears in both your timeline and the original author's thread.</p>
+<p><strong>Bluesky</strong> — same behaviour for Bluesky sources. The reply is linked to the original post via Bluesky's <code>{uri, cid}</code> reply reference.</p>
+<p><strong>Future</strong> — as ActivityPub cross-service threading matures (Mastodon replying to Pixelfed, Misskey, etc.), CList will extend this to any ActivityPub source, not just same-platform posts.</p>
+<p>Reply threading is automatic when a reference carries a matching service token. No separate action is required.</p>
+<hr>
+<h2 id="webmention">WebMention</h2>
+<p>WebMention (W3C Recommendation) is a standard notification protocol: when you publish something that references another URL, you notify that URL's server that you've written about it. The receiving server can display your post as a response, trackback, or incoming link.</p>
+<p>In CList, WebMention fires after a successful publish for every reference that has a URL — regardless of the service type. A post that references a WordPress article, a personal blog, a news page, or any URL-bearing source will send a WebMention to that source.</p>
+<p><strong>WebMention is opt-in.</strong> It is disabled by default and must be enabled in CList Options. When enabled, it fires silently after publish; failures are logged but do not block the post.</p>
+<p>WebMention is implemented in <code>js/webmention.js</code>.</p>
+<hr>
+<h2 id="annotations">Annotations</h2>
+<p>CList supports the W3C Web Annotation model. Annotations are stored on a server you control (default: <code>annotations.mooc.ca</code>, configurable to any compatible server) and are identified by your DID rather than a third-party platform account.</p>
+<p>When you publish a post, annotations are created for each reference in the list — linking your post to the source URL with the <code>replying</code> motivation. These annotations are readable by anyone following you and appear alongside the source content when other CList users view it.</p>
+<p>Annotations are a distinct layer from thread replies: a Mastodon reply goes into Mastodon's thread; the annotation goes into the open web annotation layer. Both can exist simultaneously for the same act of writing.</p>
+<hr>
+<h2 id="collections-as-synthesis">Collections as synthesis</h2>
+<p>When you load multiple items into the editor (via collections or by loading items one by one), the reference list accumulates all sources. The published post is a synthesis — a response to all of them at once. Each convergence action (thread reply, WebMention, annotation) fires for each reference independently.</p>
+<p>This is the core of what makes CList a learning tool rather than a communication tool: the cycle of reading from many sources, synthesising, and publishing back — with attribution preserved and network relationships created — in a single act.</p>
+<hr>
+<h2 id="identity">Identity</h2>
+<p>All convergence actions carry your DID (<code>did:web:kvstore.mooc.ca:users:{username}</code>) as the author identity. This means your replies, annotations, and WebMentions are all verifiably linked to the same identity, regardless of which service receives them.</p>
+<p>See <code>identity-did.md</code> for the full DID infrastructure.</p>
+<hr>
+<h2 id="what-is-not-convergence">What is not convergence</h2>
+<p>Posting to multiple social accounts simultaneously (Mastodon + Bluesky + WordPress) is <strong>multi-publishing</strong>, not convergence. Multi-publishing is handled by the publisher registry and <code>postAll()</code>. Convergence is specifically about the network relationships created <em>because of</em> a reference — replies, notifications, annotations — that arise from the source material, not from the destination accounts.</p>
+</div>
+</body>
+</html>

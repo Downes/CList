@@ -133,11 +133,12 @@ function switchingFixture() {
         _parkCurrentEditorState(){},_restoreEditorState(){},closeReferencesPanel(){},closeRightPane(){},
         updateEditorIndicator(){},populateEditorList:async()=>{},setupEditorButtons(){},registerEditorPanes(){},
         showErrorModal:message=>errors.push(message),console:{log(){},error(){}},
+        ensureTinyMCE:async()=>{},
         tinymce:createAnnotationTinyFake({read:()=>html,write:value=>{html=value;},behavior:{init:(_config,editor)=>{
             return new Promise((resolve,reject)=>initializers.push({resolve:()=>{editor.emit('init');resolve([editor]);},reject}));
         }}}),
     });
-    f.ctx.window.CList={ui:{view:{writePaneContent:root}}};
+    f.ctx.window.CList={config:{},ui:{view:{writePaneContent:root}}};
     f.ctx.document.documentElement={classList:{contains:()=>false}};
     f.ctx.window.CList.state = {};
     f.ctx.window.CList.ui.editorSwitch = {

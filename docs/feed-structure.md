@@ -352,26 +352,34 @@ window.checkAnnotationsBatch?.();
 
 The `?.()` guards against the case where `annotate.js` is not loaded (e.g. in a stripped-down build). Call it **once per render**, not per item. Do not call it from a MutationObserver — the observer approach causes double-runs because button injection itself triggers another observation cycle.
 
-### Current call sites (as of 2026-05-23)
+### Current call sites (verified against current code, 2026-11-26)
 
-| File | Function | Notes |
-|------|----------|-------|
-| `rss.js` | `_rssAppendPage()` | Called on initial render and each "Load more" page |
-| `mastodon.js` | `displayMastodonFeed()` | Called on initial render and each "Load next page" |
-| `bluesky.js` | `displayBlueskyPosts()` | Called on initial render and each "Load more" |
-| `googlesearch.js` | `googleSearch()` | Called after results are appended |
-| `duckduckgo.js` | `duckduckgoSearch()` | Called after results are appended |
-| `oasis.js` | `oasisSearch()` (or equivalent) | Called after results are appended |
+Most readers no longer call this themselves. As of the reader-controller migration
+(`docs/reader-workflow.md`, 2026-11-20), Mastodon, Bluesky, Discord, LocalRSS, and the
+`context.render()`-based Find providers (Google, DuckDuckGo, OASIS) all render through the
+shared `window.CList.ui.renderFeed()` (`js/ui.js`), which calls `window.checkAnnotationsBatch?.()`
+itself, once per render, after appending items — individual service files no longer need to.
+There is no longer a standalone generic RSS reader (`rss.js` is gone; RSS feeds are read via
+LocalRSS, which also goes through `renderFeed()`).
+
+`collection-members-view.js` and `calendar-browser-view.js` call `makeListing()` directly outside
+the reader-controller path and do **not** call `checkAnnotationsBatch()` — collection/calendar
+listings don't currently show annotation indicators. `collection-members.js` is the one remaining
+direct caller of `checkAnnotationsBatch()` outside `renderFeed()`.
 
 ---
 
-## Known inconsistencies (as of 2026-05-23)
+## Known inconsistencies (verified against current code, 2026-11-26)
 
-The remaining structural gap is that Mastodon and Bluesky still build their feed items directly via DOM/innerHTML rather than going through `makeListing()`. This is a larger refactor deferred for a future session.
+The gap this section used to describe — Mastodon and Bluesky building feed items directly via
+DOM/innerHTML instead of `makeListing()` — is closed. Both (along with Discord, LocalRSS, and the
+Find providers) now go through the shared renderer (`context.render()` → `window.CList.ui.reader.render()`
+→ `window.CList.ui.renderFeed()` → `makeListing()` per item — see `docs/reader-workflow.md` for the
+full reader-controller architecture). No other structural gap against this doc's contract was found.
 
 **When adding a new service**, all of the following are mandatory:
 
 1. **`div.clist-actions`** with `arrow_right` calling `loadContentToEditor(itemID)` — wires item into the write/publish flow.
 2. **`.reference` object** on `div#[item-id]` — populate all fields including `url` and `guid`. If the service has no alternate URL form, set `guid` equal to `url`.
-3. **`window.checkAnnotationsBatch?.()` call** at the end of the render function — enables annotation indicators for the new feed type.
-4. Follow the `makeListing()` + `window.CList.readers` pattern. See the `makeListing()` field contract above for escaping rules and the `SafeHtml` requirement for `full_content`.
+3. **`window.checkAnnotationsBatch?.()` call** at the end of the render function — not needed if the service renders through `window.CList.ui.renderFeed()` (see above), which already calls it; only a legacy direct-DOM render function needs to call it itself.
+4. Follow the `makeListing()` + `window.CList.readers` pattern. See the `makeListing()` field contract above for escaping rules and the `SafeHtml` requirement for `full_content`. See `docs/reader-workflow.md` for the current registry/controller contract new readers should actually implement against.

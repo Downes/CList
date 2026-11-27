@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>&gt; This is an early, disconnected prototype — not the slide editor integrated into CList. — CList docs</title>
+<link rel="stylesheet" href="../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../docs-index.html">&larr; Documentation index</a><a href="README.md">View source (.md)</a></div>
+<blockquote><p><strong>This is an early, disconnected prototype — not the slide editor integrated into CList.</strong> It is a standalone npm project with its own demo server and is not loaded, imported, or referenced by any live CList code. The real, integrated slide editor lives at <code>slides/clist-slides-poc/</code> (confusingly, the same project name) — see <a href="../slides/clist-slides-poc/README.html"><code>slides/clist-slides-poc/README.md</code></a> for that one. This directory is kept for historical reference only.</p></blockquote>
+<h1 id="clist-slides-collaborative-proof-of-concept">CList Slides — collaborative proof of concept</h1>
+<p>A standalone single-slide, freeform WYSIWYG prototype using <strong>Tiptap</strong>, <strong>Yjs</strong>, and <strong>Hocuspocus</strong>. Two text boxes can be edited concurrently, moved and resized. Source is MIT licensed (see LICENSE).</p>
+<h2 id="run">Run</h2>
+<pre><code class="language-sh">npm install
+npm run collab          # terminal 1: demo WebSocket server, port 1234
+npm run dev             # terminal 2: Vite dev server</code></pre>
+<p>Open the Vite URL in two tabs using the same document name, and enter <code>ws://localhost:1234</code> then click <strong>Connect</strong> in each. Alternatively, open:</p>
+<p><code>http://localhost:5173/?ws=ws://localhost:1234&amp;doc=demo-1</code></p>
+<p>Both tabs should share edits, movement, and resizing. The demo Hocuspocus server has <strong>no authentication or persistent storage</strong>; it is not production-ready. Do not expose it publicly.</p>
+<p><code>npm run build</code> produces static assets under <code>dist/</code> for self-hosting or vendoring. The resulting browser app needs no external CDN services.</p>
+<h2 id="clist-iframe-contract">CList / iframe contract</h2>
+<p>Embed the built page at your chosen path, optionally with <code>?ws=wss://YOUR-HOCUSPOCUS&amp;doc=YOUR-DOC-ID&amp;origin=https://YOUR-CLIST-ORIGIN</code>.</p>
+<p>When loaded inside an iframe, it sends <code>{ app: 'clist-slides', kind: 'ready', version: 1 }</code> to the parent. The parent can post:</p>
+<ul><li><code>{ app: 'clist-slides', kind: 'get-snapshot', requestId: '123' }</code> → response <code>kind: 'snapshot'</code> with a <code>snapshot</code> object.</li><li><code>{ app: 'clist-slides', kind: 'load-snapshot', snapshot: {...}, requestId: '124' }</code> → response <code>kind: 'loaded'</code>.</li></ul>
+<p>For security, the editor accepts messages <strong>only from the configured <code>origin</code></strong>, and replies to that origin. Parent apps must verify the <code>event.origin</code> and <code>event.source</code> before processing responses. Prefer an explicit <code>origin</code> value; without one it defaults to the iframe's own origin, which is suitable for same-origin embedding.</p>
+<p>The snapshot is a base64-encoded Yjs state update (<code>clist-slides-yjs-v1</code>), <strong>not</strong> editable presentation JSON. It preserves CRDT history for import/export. Importing <strong>merges</strong>, rather than replaces, existing Yjs state; create a fresh document for independent imports. Production persistence should be managed by CList/Hocuspocus, with binary Yjs updates or server-managed snapshots.</p>
+<h2 id="scope-and-limitations">Scope and limitations</h2>
+<p>This is a proof of concept, not a complete slide editor. It has one 1280×720 slide, collaborative rich text, synced geometry, box creation/deletion, duplication, simple formatting, and Yjs export/import. No slide creation, image handling, PPTX conversion, awareness cursors, authorization, conflict-resolution UI, persistent demo server, or connection to CList's actual endpoints yet.</p>
+<p>It deliberately avoids Moveable/Selecto for this first test; pointer-driven dragging and resizing are sufficient to test whether collaborative geometry and rich text can share one Y.Doc.</p>
+<p>Concurrent drag operations on the same box currently resolve property-by-property via Yjs; ownership/advisory-lock UX would be needed before production. Text editing uses Tiptap's Collaboration extension and a separate <code>Y.XmlFragment</code> for each box. The <code>doc</code> query parameter is used verbatim as the Hocuspocus document name; align it to CList's authorization conventions before deployment.</p>
+</div>
+</body>
+</html>

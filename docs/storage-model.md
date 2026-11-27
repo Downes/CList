@@ -1,4 +1,4 @@
- CList Storage Model — Reference
+# CList Storage Model — Reference
 
 **Status:** Living reference — implementation status tracked below, update as pieces land
 **Scope:** How CList persists key–value account/service data and editor pages. Describes the
@@ -50,7 +50,7 @@ Four distinct concerns, kept separate:
 ```
 
 PageStore and the KVStore facade/adapters are **mutually unaware of each other** by design (see
-`collection-conceptual-model-v1.08.md`'s "Referential membership resolution" — any code that needs
+`collection-conceptual-model-v1.09.md`'s "Referential membership resolution" — any code that needs
 to dereference across the two lives in `collections.js`, never inside `storage.js` or
 `page-store.js` themselves).
 
@@ -99,7 +99,7 @@ v1.2 §3–§6 for the full rationale.
 | `getAccounts()` denylist → allowlist-by-schema | **Done**, 2026-10-28 | `getAccounts()` (`kvstore.js`) now excludes a decrypted record unless `window.CList.schemas[accountData.type]` exists, replacing the hand-maintained prefix denylist. Verified safe for every previously-excluded prefix (`collection:*`, `clist:pages-catalog`, `social:following:*`, `_did_identity_key`) — each decrypts cleanly under the same `encryptWithKey`/`decryptWithKey` scheme and has no `type` field that could spuriously match a schema |
 | Local register/login off `fetch` interception | **Done**, 2026-10-28 | `local-kvstore.js` exposes `registerUser(username, authHash)`/`loginUser(username, authHash)` on `window.CList._localKvStore` (pulled out of `handleLocalRequest`'s `/auth/register`/`/auth/login` branches, which now call them too, so the `fetch`-interception path's behavior is unchanged). `kvstore.js`'s `KVregisterWithCredentials`/`KVloginWithCredentials` call these directly when `isLocalMode()` is true, instead of `fetch`-ing the sentinel. Verified via `node --check`; no browser regression test performed |
 | Remove global `fetch` override in `local-kvstore.js` | **Not done — unblocked, pending regression test** | Both prerequisites are now met: (a) every caller migrated — done, see Caller migration row; (b) local register/login re-plumbed off `fetch` — done, see row above. The override itself has not been removed: `storage-architecture-plan.md` §8 step 5 requires the (b) replacement be "in place and tested *first*," and step 7's regression testing is still outstanding (browser testing deferred by the user) — so the override stays in place, now unused in normal operation but left as a safety net until that testing happens |
-| `collection:*` / `membership:*` storage split | **Designed, not coded** | Design is final — see `collection-conceptual-model-v1.08.md` v1.09, "Storage split" section. No `membership:` key construction exists in `collections.js` yet (checked 2026-10-28) |
+| `collection:*` / `membership:*` storage split | **Designed, not coded** | Design is final — see `collection-conceptual-model-v1.09.md`, "Storage split" section. No `membership:` key construction exists in `collections.js` yet (checked 2026-10-28) |
 | `js/page-store-idb.js` | **Done** | |
 | `js/page-store.js` | **Done** — matches API below | |
 | PageStore `savers`/`loaders` registry entries | **Done** | "Save to CList (local)" saver + "CList (local)" loader, registered in `js/page-store.js`; loader renders its own picker into `window.CList.ui.view.loadOptions` (same pattern as "My Pages"), returns `null`, routes through `loadSavedPage()` |
@@ -379,7 +379,7 @@ Two non-KV facilities, kept separate from generic KV storage (not touched by thi
 
 - `storage-architecture-plan.md` — original design brief (KVStore facade + PageStore), implementation
   sequence, acceptance tests, explicit boundaries.
-- `collection-conceptual-model-v1.08.md` (content now v1.09) — collection/membership conceptual
+- `collection-conceptual-model-v1.09.md` — collection/membership conceptual
   model, the `collection:*`/`membership:*` storage split, referential membership resolution, and
   editor references as a page-scoped `cites` collection.
 - `adding-a-service.md` — registry patterns (`schemas`, `publishers`, `readers`, `savers`,

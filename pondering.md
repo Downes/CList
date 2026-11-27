@@ -1,5 +1,12 @@
 # Pondering CList — April 2026
 
+> **Historical.** A reflective dev-log snapshot from April 2026 — observations and opinions, not a
+> spec. At least one claim below is now stale: "`publish.js` doesn't use the handler registry" no
+> longer holds — `postContentByType()` now dispatches via `window.CList.publishers[accountData.type]`
+> (see `js/publish.js`, and `docs/adding-a-service.md` / `docs/publish_structure.md` for the current
+> pattern). Other observations here (global state, `trystuff.js`, `reddit.js`) have not been
+> re-verified against current code and may also be out of date.
+
 I've spent today's remaining session reading through the whole codebase with no specific task to complete. These are my honest observations and thoughts about where this project is and where it might go. Take them as input, not direction.
 
 ---

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Author DID in Feeds — CList docs</title>
+<link rel="stylesheet" href="../../../css/docs.css">
+<style>
+.container { width: 80%%; max-width: 900px; }
+.doc-nav { font-size: 0.9em; margin-bottom: 14px; }
+.doc-nav a { margin-right: 14px; }
+pre { background: #f0f0f0; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%%; margin: 12px 0; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #f4f4f4; }
+blockquote { border-left: 4px solid var(--highlight-color); margin: 10px 0; padding: 4px 14px; color: #555; background: #fafafa; }
+h1, h2, h3, h4, h5, h6 { text-align: left; }
+p { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="doc-nav"><a href="../../../docs-index.html">&larr; Documentation index</a><a href="README.md">View source (.md)</a></div>
+<h1 id="author-did-in-feeds">Author DID in Feeds</h1>
+<p>Plugin URL: https://clist.mooc.ca/wordpress/README.html</p>
+<p>Author DID in Feeds is a small WordPress plugin that adds a DID field to WordPress user profiles and exposes author DIDs in RSS2 and Atom feeds.</p>
+<p>The plugin is intended for author discovery only. It does not replace RSS or Atom author fields, and it does not sign feed entries.</p>
+<h2 id="what-the-plugin-does">What the plugin does</h2>
+<ul><li>Adds a <strong>DID</strong> field to each WordPress user profile.</li><li>Adds optional feed-level DID settings under <strong>Settings → Reading</strong>.</li><li>Adds author DID links to RSS2 feed items.</li><li>Adds author DID links to Atom feed entries.</li><li>Uses <code>rel="author"</code> links rather than overloading RSS <code>&lt;author&gt;</code>, because RSS <code>&lt;author&gt;</code> is email-oriented.</li></ul>
+<h2 id="example-rss2-output">Example RSS2 output</h2>
+<p>For an RSS2 item, the plugin can output:</p>
+<pre><code class="language-xml">&lt;atom:link rel="author" href="did:web:www.downes.ca" title="Stephen Downes" /&gt;</code></pre>
+<h2 id="example-atom-output">Example Atom output</h2>
+<p>For an Atom entry, the plugin can output:</p>
+<pre><code class="language-xml">&lt;link rel="author" href="did:web:www.downes.ca" title="Stephen Downes" /&gt;</code></pre>
+<h2 id="install-through-wordpress-admin">Install through WordPress admin</h2>
+<p>Use the ZIP file for this plugin.</p>
+<ol><li>Log in to your WordPress dashboard.</li><li>Go to <strong>Plugins → Add New Plugin</strong>.</li><li>Click <strong>Upload Plugin</strong>.</li><li>Choose the plugin ZIP file. Do <strong>not</strong> unzip it first.</li><li>Click <strong>Install Now</strong>.</li><li>Click <strong>Activate Plugin</strong>.</li></ol>
+<p>If you already have an older version of this plugin installed, WordPress may ask whether you want to replace the existing plugin with the uploaded version. Choose the option to replace/update the existing plugin.</p>
+<h2 id="add-your-did-to-your-user-profile">Add your DID to your user profile</h2>
+<p>After activation:</p>
+<ol><li>Go to <strong>Users → Profile</strong>.</li><li>Find the new <strong>DID</strong> field.</li><li>Enter your DID, for example:</li></ol>
+<pre><code class="language-text">did:web:downes.ca</code></pre>
+<p>or:</p>
+<pre><code class="language-text">did:web:www.downes.ca</code></pre>
+<ol start="4"><li>Click <strong>Update Profile</strong>.</li></ol>
+<p>Your RSS and Atom feeds should now include your DID on posts you authored.</p>
+<h2 id="add-a-feed-level-author-did">Add a feed-level author DID</h2>
+<p>The plugin can also add a DID for the feed as a whole.</p>
+<ol><li>Go to <strong>Settings → Reading</strong>.</li><li>Find the <strong>Author DID in Feeds</strong> section.</li><li>Enter a value in <strong>Feed author DID</strong>.</li><li>Optionally enter a value in <strong>Feed author name</strong>.</li><li>Click <strong>Save Changes</strong>.</li></ol>
+<p>This feed-level setting is separate from the DID field on individual user profiles. Use the user profile DID for post authors. Use the feed-level DID only when you want the feed itself to advertise an author DID.</p>
+<h2 id="check-that-it-is-working">Check that it is working</h2>
+<p>After adding your DID, open your RSS feed in a browser or feed validator and search the page source for:</p>
+<pre><code class="language-text">rel="author"</code></pre>
+<p>You should see an author link with your DID, for example:</p>
+<pre><code class="language-xml">&lt;atom:link rel="author" href="did:web:www.downes.ca" title="Stephen Downes" /&gt;</code></pre>
+<p>For Atom feeds, the element is unprefixed:</p>
+<pre><code class="language-xml">&lt;link rel="author" href="did:web:www.downes.ca" title="Stephen Downes" /&gt;</code></pre>
+<h2 id="wordpresscom-note">WordPress.com note</h2>
+<p>If your site is hosted on WordPress.com, plugin upload availability depends on your plan and account permissions. If you do not see <strong>Upload Plugin</strong>, then your account may not permit custom plugin uploads, or you may not have administrator access.</p>
+<h2 id="safety-note">Safety note</h2>
+<p>Version 0.1.2 keeps the profile DID field simple and avoids hooking directly into user-meta saving. The DID is sanitized before feed output, but profile saving is left to WordPress' normal user-contact-method handling.</p>
+<h2 id="version-history">Version history</h2>
+<h3 id="012">0.1.2</h3>
+<ul><li>Changed the plugin URL to <code>https://clist.mooc.ca/wordpress/README.html</code>.</li><li>Expanded this README with full WordPress installation and configuration instructions.</li></ul>
+<h3 id="011">0.1.1</h3>
+<ul><li>Removed the user-meta sanitizer hook used in 0.1.0, which could cause a critical error during user profile updates on some WordPress installations.</li><li>Kept DID sanitization before feed output.</li></ul>
+<h3 id="010">0.1.0</h3>
+<ul><li>Initial version.</li></ul>
+</div>
+</body>
+</html>
