@@ -1,5 +1,7 @@
 # CList
 
+[First Principles for a Learning Environment](docs/first-principles-for-learning.md)
+
 Developers and AI agents: shared JavaScript shapes are documented in
 [js/clist-types.js](js/clist-types.js). See
 [data contract maintenance](docs/data-contracts.md) before changing those shapes.
