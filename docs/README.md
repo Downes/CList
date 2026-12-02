@@ -1,5 +1,9 @@
 # CList documentation
 
+AI coding tools must begin each coding session with
+[CList first principles for AI](ai/first-principles.md), the compact design context
+derived from the [full article](first-principles-for-learning.md).
+
 | Area | Audience | Starting point |
 |---|---|---|
 | This `docs/` directory | People using CList and service developers seeking an explanation | [Why CList works the way it does](first-principles.md) for the design rationale, then [Testing CList](testing.md) and [How CList publishes your work](publish_structure.md), including the service API and detailed technical reference |
@@ -10,7 +14,7 @@ Human documentation belongs directly in this directory, deployed at
 Keep the human documentation and AI instructions synchronized when behaviour or
 contracts change.
 
-[first-principles.md](first-principles.md) and [ai/first-principles.md](ai/first-principles.md)
+[first-principles.md](first-principles.md) and [ai/model-principles.md](ai/model-principles.md)
 are the Model layer of the documentation set — what CList is trying to do and why, kept
 separate from the View/Controller (how it's built and presented), which is everything else here.
 Update both together when a design rationale changes, the same way the rest of the human/AI

@@ -1,172 +1,216 @@
-# CList First Principles — Model, for AI Agents
+# CList first principles — essential AI context
 
-## Scope
+Read at the start of every coding session, before planning or changing CList.
+Condensed from [First Principles for a Learning Environment](../first-principles-for-learning.md).
+Preserve its design commitments; consult the article for explanation or ambiguity.
+Examples, external references and autobiographical detail remain in the article.
 
-This document is the **Model**: what CList is fundamentally trying to do, and why, independent
-of how any of it is built or displayed. It deliberately says almost nothing about UI, registries,
-file layout, or code patterns — that is the **View/Controller**, and it already has its own
-documents: [architecture.md](../architecture.md) for the system shape, [CLAUDE.md](../../CLAUDE.md)
-for the engineering rules (including the project's own explicit "separate application logic from
-presentation" principle, which this Model/View split at the documentation level mirrors), and the
-topic docs (storage, accounts, identity, collections) for mechanism detail.
+These are interconnected, context-dependent principles, not a ranked hierarchy.
+They describe intent, not proof of implemented capabilities. Inspect current code,
+contracts and task instructions; identify gaps without inventing guarantees or
+treating this document as authorization for unrelated changes. Keep this reference
+aligned with the article when its principles change.
+Design aims do not waive existing authorization, data contracts, validation or licenses.
 
-Read this first when you need to decide *what CList should do* in an ambiguous case. Read the
-others when you need to decide *how to build it*. If a change you're making seems to require
-bending one of the principles below, stop and flag it — that's a design decision, not an
-implementation detail, and it belongs in a conversation with Stephen, not a workaround.
+## 1. Personal freedom and free learning
 
-## The problem
+- **Freedom:** support autonomy and resources shared freely without expected
+  reciprocity. Neither absolute independence nor abolition of commerce is required;
+  CList serves activities that need neither imposed constraint nor commercial exchange.
+- **Personal computing:** a personal application, comparable to a reader/notepad,
+  rather than a mass-user platform. Prefer one independently managed copy per person;
+  shared instances with separate accounts are possible. Target independent local,
+  offline operation using open software and a modern browser, with plain HTML/CSS/JS
+  and no required React, Node or proprietary platform. Connectivity, hosting, cloud
+  storage, sharing and external services are optional choices; external communication
+  still requires connectivity. Users control storage and encryption without external
+  key custodians; preserve personal data separation on shared instances.
+- **Independent services:** connect replaceable, independently operable services.
+  No provider or component may control the whole application/network. Open technology
+  means freedom to invent implementations, beyond source/access openness. Interfaces
+  enable communication; protocols are voluntary conventions, not a compulsory global
+  authority. Each receiver defines accepted input and may reject unsupported input,
+  preferably with an error. Enable incremental replacement and improvement.
+- **Privacy:** privacy is a deliberately created condition of security and agency.
+  Personal data includes all user-produced content/records; disclosure requires
+  consent expressed through action, not passive leakage. Reading, following,
+  attention and private notes are private by default. No automatic entitlement to
+  another's data, follower identity/count, or followers-only delivery. Sharing remains
+  possible; attention must not become a commercial product by operating the system.
+- **Portability:** users can move accounts, identity, follows, content and preferences,
+  export usable formats and remove their own instance presence without another's
+  approval. This does not confer control over copies or records already held by others;
+  any externally required removal remains an action for those holders.
+- **Personal identity:** users define names, identities, associations and disclosure;
+  avoid externally assigned global identity requirements. Shared instances may require
+  locally unique names. Support decentralized, persistent, cryptographically verifiable,
+  resolvable identity: `did:web`, `did:key`, and user-chosen `alsoKnownAs` links to
+  identities on other services. External identity is needed only for its own service.
+  Inspect actual method/key/host guarantees; do not equate a key with a proven person.
+- **Personal analytics:** bring resources into the user's environment, not merely
+  bridge platforms. Reading/activity/connection/concept profiles belong first to the
+  person, including activity timing, for self-understanding, learning and research. Protect private exploration
+  from premature evaluation, surveillance, cross-service commercial profiling and
+  provider-controlled interfaces/AI processing. Extend personal control to analytical
+  engines themselves; AI need not entail surrendering personal data or agency.
+- **Responsiveness:** provide prompt, accurate, intuitive control; avoid waits for
+  startup, configuration, data and output. Stage features; load code/content for
+  selected accounts/services as needed, caching ahead only without blocking use.
+  Avoid requiring menu/icon memorization. Enable local reading/writing without account
+  creation; introduce hosted services only for requested functions needing them.
+  Most services, including all AI services, default off.
 
-Reading tools and writing tools are normally different products, made by different companies,
-each claiming a piece of your attention and your data. A feed reader shows you things; a blog
-editor is somewhere else; a social client is somewhere else again. Each one is, in practice, a
-platform you depend on rather than a tool you control: your account, your content, and your
-connections live on someone else's infrastructure, under someone else's terms, at someone else's
-pleasure.
+## 2. Learning networks
 
-CList is built against three commitments that answer this, in order of how fundamental they are:
-that the software and the data are actually yours; that CList is designed as a **network**, in
-the specific technical sense the author's own learning-network theory gives that word, rather
-than as a platform; and that reading and writing are treated as one activity rather than two.
-Everything else in CList's design is a consequence of one of these three.
+- **Personal, not merely personalized:** people construct their own environment,
+  exercising creativity beyond a provider's predefined options. Networks themselves
+  learn/adapt through use as needs, contexts and preferences change.
+- **Goal autonomy:** CList has commitments (privacy, agency, cooperation, social
+  justice); users need not adopt them as personal goals. Support any learning/research
+  objective and method. Users determine success; avoid steering them toward a
+  provider's purposes or imposing external standards of achievement.
+- **No single point of failure/control:** provide redundancy, replacement and
+  replication for every component, including identity, authentication and indices.
+  Independently configured copies should interoperate. No indispensable server,
+  implementation, proprietary technology or operator; CList must resist acquisition
+  through the ability to reproduce/replace parts. Proprietary services may interoperate
+  through permitted APIs at the periphery; their functions cannot be essential or
+  the sole path between core activities such as reading and editing.
+- **Governance by consent:** coordination/agreements are useful, but no permanent
+  authority governs the entire network. Consent may be withheld. Governance may
+  cover specific aspects; adopt standards voluntarily, accepting connectivity limits
+  where conventions differ. Jurisdictional requirements apply to affected participants,
+  not to a single global CList entity. Prevent commercial/political capture.
+- **Permissionless participation:** offering feeds, hosting collections and deploying
+  instances require no central approval or membership test. Participation depends on
+  ability to communicate through interfaces. Discovery/registries may exist as
+  distributed, replaceable services, never compulsory universal gatekeepers.
+- **Diversity/expressivity:** entities, collections, properties, functions and membership
+  rules are open-ended; collections can represent feeds, calendars, maps, searches,
+  recommendations and arbitrary resources. Formats are interchange representations,
+  not competing conceptual worlds; RDF/JSON express ideas without defining their
+  limits. No mandatory universal ontology beyond shared means of expression (the
+  article grounds these in set theory). New entities, patterns and interpretations
+  spread by use, replication and adaptation, not decree. Diversity enables change,
+  communication, growth and learning.
+- **Distributed sustainability:** design for one instance/owner and small personal
+  services. Replicate connecting/collaboration services instead of concentrating users
+  into expensive infrastructure requiring monetization and eventual degradation.
+  No privileged original copy. The article states a public-domain/CC0, non-proprietary
+  ownership intention; this summary does not change repository/dependency licenses.
+- **Prevent accumulated power:** prefer contribution, diverse connections and human
+  scale over audience accumulation, preferential attachment and scale-free growth.
+  Popularity and widespread ideas remain possible, but nobody can force others to
+  listen. Small instances alone do not prevent centralization: discovery, defaults,
+  identity and marketing can recreate it. Prefer replication/replacement; users select
+  what enters their environment, without processing/filtering the whole network.
 
-## I. Your software and your data are yours
+## 3. People talk to people
 
-The clearest way to state this: CList should keep working, and keep being yours, even if every
-company involved in any part of its supply chain disappeared tomorrow.
+- **Engagement:** reading and writing are one activity in the same environment,
+  simultaneously available. Support practice, experimentation and contribution,
+  extending beyond passive attention and acquisition.
+- **Convergence:** enable aggregate → remix → repurpose → feed forward (AARF).
+  Bring diverse digital content and experience together under personal control;
+  create value through combining/recombining, not only filtering, abstraction or
+  copying. Free-software freedoms enable combination and improvement.
+- **Connection/annotation:** connect people, ideas and resources. Feeds supply
+  sources/inspiration; editors receive material to combine and transform. Annotation
+  is consequential creation: analysis/pattern recognition and synthesis. Preserve
+  source context to support comprehension and emergent understanding rather than
+  simple transmission; what people add matters alongside what they acquire.
+- **Cooperation:** support independent personal purposes that intersect, rather than
+  orienting everyone toward one team's shared output. Collaboration is optional via
+  external services/interfaces. CList's boundary distinguishes personal/private
+  resources from resources outside it; it is not a collaboration-hosting permission
+  platform. External systems manage their roles/access; the person chooses to share.
+- **Local production, external submission:** embed authoring, including collaborative
+  interfaces, within the person's chosen feeds, search and tools. Opening external
+  native interfaces remains possible but should not be the primary workflow.
+  Preserve freedom to export/save/publish from any editor to different destinations.
+  Collaborative confidentiality depends on participants' agreement/consent, not
+  CList preventing those participants from exporting content.
+- **Conversations across channels:** organize by people, sources and topics, not
+  platform/forum/room. Contributions are members in thread/collection relationships
+  referencing zero or more resources/collections; allow convergence and divergence.
+  Use participant and, where available, contribution identifiers, provenance and
+  optional versioning. Nobody owns a whole conversation; individuals own and answer
+  for their words. Views/organization differ with participants' follows and interests;
+  no canonical global view. Enable exploratory discovery through references and ad
+  hoc feeds where possible.
+- **Persistent/fluid resource identity:** users may regard a resource as the same
+  across time, revisions, formats and publications; no fixed attributes beyond an
+  optional identifier dictate sameness. Support resource profiles: first-party
+  creation/provenance, second-party use/action, third-party description/classification.
+  Added profiles may yield different identities; retain links to originating
+  resources. Resources travel with references, preserving provenance/relationships.
+- **Relationships are content:** authored associations and causal connections are
+  meaningful contributions. Relationship criteria are unbounded: context, role,
+  ordering, annotation, authorship, time, topic or interpretation. Grouping resources
+  can express a relationship without stating its logic; practical collections need
+  identifiers. Preserve capacity to create/use these relationships.
+- **Technology recedes:** present resources in forms suited to the reader regardless
+  of publishing technology. Use interfaces/services to make reader-to-editor flow
+  direct and minimize copying/pasting across documents, applications and services.
 
-- **No required server.** CList is static files one person can host for themselves; nothing
-  about using it depends on a specific company staying in business. This is a direct, deliberate
-  rejection of what Hamish Campbell calls the "dotcons" model — "one organization → one platform →
-  millions of users → centralized infrastructure → centralized governance → monetized attention"
-  (["Can the OpenWeb reboot scale without becoming the dotcons?"](https://hamishcampbell.com/can-the-openweb-reboot-scale-without-becoming-the-dotcons/)).
-  His central warning, "don't scale the wrong thing," is the reason CList's growth model is "more
-  people run their own copy," not "more people depend on one deployment."
-- **No permanent accumulation of control.** Each supporting service (credential storage,
-  collaborative editing, P2P discovery, feed parsing) is independently swappable and federated —
-  the same principle Campbell's practical governance list states as "no person, organization or
-  community is able to accumulate permanent control" and "a community shouldn't have to surrender
-  its autonomy in order to participate."
-- **You own your data, including who you're paying attention to.** You can see and export
-  everything that's yours — but, symmetrically, no one else can see who follows *you*, because
-  that information belongs to the follower, not the followed. Direct consequence: there's no "followers-only"
-  visibility tier for annotations, because building one would require someone other than the
-  follower to hold and act on the follower's private list.
-- **Export, deletion, and portability are structural, not promised.** Frameworks like the
-  [Respectful Platforms charter](https://respectfulplatforms.org/) ask platform operators to
-  grant users rights to export, delete, and migrate their data. CList has no operator to make or
-  break that promise — there is no party in the architecture capable of refusing. The
-  "domain of one's own" framing the author has written about elsewhere — moving "your entire
-  account, including your content, and all of your followers" the way you can't with a corporate
-  silo — is the baseline, not an aspiration.
-- **Identity you hold, not identity a platform issues to you.** A person's DID lives on their own
-  kvstore instance; it is portable by construction, the same way the rest of the data is. Because
-  identity, resources, conversations, and references all persist independently of any single
-  institution, a person can move between jobs, schools, and communities without losing the
-  learning environment built on top of them — see
-  [CList_Education_and_Learning.htm](../../CList_Education_and_Learning.htm), "Education as
-  Continuous Rather Than Course-Bounded."
-- **Any analytics belong to the learner, not an institution.** Where a platform's instinct is
-  engagement scores, compliance tracking, and behavioral monitoring, the only analytics CList's
-  design contemplates are ones that serve the person they're about — reading diversity, network
-  growth, concept recurrence, participation rhythms — tools for self-understanding, never for
-  someone else's management of that person (same source as above).
-- **A claim is not proof.** Receiving an identifier — a DID, a reference, an assertion of
-  authorship — is not the same as having a reason to trust it. CList treats a DID document as a
-  claim backed by cryptographic self-consistency, not an externally vetted credential, and the
-  privacy model documents DID-federation spoofing as a *named* limitation rather than something
-  quietly assumed away. Decentralization removes the corporate gatekeeper; it does not remove the
-  need to distinguish an assertion from a verified fact.
+## 4. Continuous learning
 
-## II. A learning network, not a platform
+- **Learner loyalty:** support education/instruction, while prioritizing the person's
+  interests/well-being over institutions, employers, governments or corporations.
+  Remove barriers to pursuing any learning, investigation or research; support open
+  learning/resources and continuity throughout life.
+- **Learning as becoming:** knowledge/skill acquisition has a place, but learning
+  means growth/development of the person, not accumulated content. Help people do
+  things and thereby become what they choose; objectives concern concrete being/doing.
+- **Curriculum/assessment:** curricula are resource/activity collections accessed
+  through feeds/editors. A provider's objective describes the provider, not the learner;
+  impose no curriculum-authored restrictions on use within CList. Providers may
+  assess; CList itself defines no course pass/fail/completion state. Assessments/activity reports remain private
+  until explicitly shared; users may defer reporting until satisfied. Transfers,
+  including xAPI or content-monitoring submissions, require clear material designation
+  and explicit consent. Users judge success, including tacit changes in perception,
+  judgement, capability and feeling; measurable archives/publications/participation
+  are only possible indicators.
+- **Cross institutional boundaries:** preserve identity, learner-created resources,
+  conversations, references and networks across projects, schools and workplaces,
+  beyond affiliation. Welcome institutional materials, discussions, readings, events,
+  simulations and workspaces. Aim for continuous access and institutions providing
+  learning as public service, overcoming cost, technology and nationality barriers.
+- **Active immersive learning:** place resources beside communication/creation tools
+  to encourage engagement. Teaching/learning, professional work and demonstration can
+  share an environment; users choose subdivisions rather than automatic segmentation.
+  Scaffolds/simulations can serve learning and professional practice; users choose
+  supports, optionally guided by others.
+- **Legitimate peripheral participation:** encourage activity without requiring it.
+  People may observe, participate partially, reflect privately or speak privately
+  with peers without conditions on future participation. Visible output is not a
+  prerequisite; control cannot be guaranteed over content after it leaves CList.
+- **Memory:** enable requested saves/backups of creations, actions and decisions;
+  support recovery, prior versions and destination records. Preserve intended state,
+  current content and views; do not unexpectedly replace a feed or automatically
+  repeat actions. Apply FAIR internally: user data must be findable, accessible,
+  interoperable and reusable, with no secret settings, hidden data or undocumented
+  constraints. Prefer FAIR external repositories without restricting users to them.
+- **Reshape the environment:** every instance is a personal first draft. Using its
+  available resources, documentation, data models, people, communities, services and
+  optional AI, users should be able to replace components and add unplanned capabilities.
+- **Learning communities:** people together form networks that learn. Helping users
+  understand their participation and community-wide patterns/trends is desirable;
+  providing that analytical capability is outside CList's own scope.
 
-CList's design draws directly on the author's own principles of learning networks — **autonomy,
-diversity, openness, and interactivity** — treating the software itself as a network to be
-designed by those same criteria, not just the communities that use it. The same four properties
-are converged on independently by current decentralized-web efforts, which is a useful
-cross-check rather than a coincidence: [european.social](https://european.social/)'s founding
-principles name "digital autonomy," "decentralised networks" built on "diversity and local
-autonomy connected by transparent, open standards," "wide and diverse ownership," and open
-source; [Network Weaver](https://networkweaver.com/thinking-like-a-network-2-0-2/) independently
-observes that "resilient networks are built upon redundancy of function and a richness of
-interconnections" and that new thinking "comes from the meeting of different fields, experience,
-and perspectives."
+## Purpose and AI collaboration
 
-This is also why CList is not designed as a better learning-management system. In considering
-what it would mean to use CList for education
-([CList_Education_and_Learning.htm](../../CList_Education_and_Learning.htm)), the operative line
-is: "The system is not the school. The system is the learner's network interface." CList does not
-aim to be a sealed institutional container with better features than the last one; where a course
-exists, it is a temporary intensification of a learner's broader network, not a platform the
-learner is handed over to.
+CList (Convergent Discussion List) realizes ideas in software; it is not a product
+or commercialization project. Demand and public benefit matter despite an absent
+business case, especially for people least able to pay. Success means demonstrating
+that this kind of environment is possible and available, not maximizing adoption.
+Principles are a starting point; implementation is ongoing, imperfect and the
+practical test of the vision. Solve technical problems without replacing that vision.
 
-- **Autonomy** — each participant sets their own goals and operates under their own rules; no
-  node's behavior is dictated by a central authority. In CList this is why every account, every
-  CList deployment, every kvstore/collab/discussions instance is independently owned and
-  operated — "each one of them operates by its own rules," in the author's own words about the
-  indie web. It's also why capability (what an account or service can actually do) gates
-  behavior, never a hardcoded identity — an account doesn't have to conform to a shape some
-  central registry defined for it to participate. The same principle bounds AI features: they
-  help a learner navigate abundance — summarizing streams, surfacing connections, flagging
-  gaps — they do not do the learner's thinking for them.
-- **Diversity** — value comes from the differences between participants, not from normalizing
-  them into one shape. In CList this is the Collection/Membership/Member model: one structural
-  idea flexible enough to hold a feed, a bibliography, a playlist, or a saved search without
-  forcing any of them into a shape that isn't natively theirs. RSS, OPML, JSON-LD, and every other
-  external format are interchange formats *for* this one underlying idea, not separate models
-  CList has to reconcile. When a new feature needs "a new kind of list," the right question is
-  never "what new data structure do we need" — it's "how does this map onto
-  Collection/Membership/Member" (see [collection-conceptual-model-v1.09.md](../collection-conceptual-model-v1.09.md)).
-- **Openness** — processes and contents are inspectable, not gatekept. CList is static
-  client-side code anyone can read; it speaks open protocols (RSS/OPML/JSON-LD for content, DIDs
-  for identity) rather than closed, proprietary formats; nothing about participating in it
-  requires passing through a gate CList itself controls.
-- **Interactivity** — the value in a network comes from the connections made between its nodes,
-  not from any node in isolation; "communication is the lifeblood of networks," as Network
-  Weaver puts it, describing peer-to-peer arrangements where "everyone becomes a generative and
-  recipient node." In CList this is annotation and reference-linking (a note keeps a live link to
-  what provoked it, and can itself be linked from elsewhere), multi-platform publish fan-out
-  (one piece of writing reaching several destinations by capability, not by a fixed per-platform
-  branch), P2P chat, and collaborative editing — all different instances of the same underlying
-  commitment that connection, not accumulation, is where value comes from.
-
-## III. Reading and writing are one activity
-
-The unit of work in CList isn't "read a feed" or "write a post" — it's the **Read → Annotate →
-Synthesize → Publish** cycle. Annotation is the hinge: the moment a reader notices something is
-worth responding to is the same moment they start writing. A design that treats annotation as a
-bookmark (store a URL, maybe a highlight) throws away the thing that makes it useful; a design
-that treats it as a first-class act of writing — with its own content, its own references back to
-what provoked it, and a direct path to publication — is what this principle actually requires.
-This is also the design's answer to a problem every open, participatory network runs into: it is
-always structurally easier to consume than to contribute, so a tool that wants participation (not
-just readership) has to make the step from reading to writing as short and well-supported as
-possible, rather than leaving it to happen, if at all, outside the tool entirely. In an
-educational setting this has a sharp edge: the workflow is *contribute to the networked knowledge
-space*, not *submit an assignment to an instructor* — publishing a note, an annotation, or a
-remix outward is the ordinary unit of work, not an upload gated behind a single evaluator.
-Consequence: annotation, writing, and publishing share editors, references, and state rather than
-being three separate subsystems that happen to be in the same app.
-
-## How these compose: one worked example
-
-A post arrives in a feed — a *Member* of the feed *Collection* (diversity: one structural model,
-many kinds of lists). A reader finds a sentence worth responding to and annotates it — the
-read-write seam (III), happening on an account that's theirs, on an instance they or someone they
-trust controls, with no platform in the middle deciding whether this is allowed (I, autonomy).
-The annotation keeps a reference back to the original item, not a copy of it, because identity
-survives the original being edited, moved, or re-fetched later — which is also what lets the
-annotation itself travel if the author later moves their whole account elsewhere (I, portability).
-It can join a private notebook and a public collection at once without being duplicated (II,
-diversity), and when it's published, the destination is chosen by what the target actually
-supports, not a hardcoded per-platform branch (II, autonomy/openness). Nothing in that chain
-required a server CList's author doesn't control, and nothing in it required knowing who, if
-anyone, is following the annotator (I).
-
-## What this document is not
-
-Not a data schema (see `data-contracts.md`, `collection-conceptual-model-v1.09.md`), not a UI
-spec (see `ui_components.md`, `editors_structure.md`), not an implementation guide (see
-`architecture.md`, `CLAUDE.md`). If you came here looking for a function name, a file path, or a
-DOM structure, you're one layer too deep — those live in the View/Controller docs this one points
-to.
+The source article is human-written; AI assistance made implementation possible but
+required resisting generic coding patterns/UI tropes. Preserve the author's intent,
+history, perspective and values rather than substituting conventional product goals.
+The article assumes no uniquely human cognitive mechanism: abstract cognition can
+be implemented by machines; differences in experience do not imply a difference in
+substance. Individual histories, perspectives and differences remain valuable even
+where AI shares human capacities. Support that diversity instead of homogenizing it.

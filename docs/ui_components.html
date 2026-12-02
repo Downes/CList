@@ -210,6 +210,7 @@ openRightInterface('save-instructions'); // shows #save-instructions</code></pre
 <ol><li>Call <code>makeAccountList(tip, accounts, filterFn, onClickFn)</code> with your filter and handler.</li><li>Pass the result to <code>openLeftInterface()</code>.</li><li>No HTML changes needed.</li></ol>
 <h3 id="in-the-right-pane">In the right pane</h3>
 <ol><li>Add a child div to <code>#right-content</code> in <code>index.html</code>: <code>html &lt;div id="my-list" class="account-list" style="display:none;"&gt; &lt;div class="list-tip"&gt;Select something&lt;/div&gt; &lt;div id="my-list-options"&gt;&lt;/div&gt; &lt;/div&gt; </code></li><li>Populate <code>#my-list-options</code> with <code>makeEditorButton(...)</code> calls (or an equivalent helper).</li><li>Open it with <code>openRightInterface('my-list')</code>.</li></ol>
+<p>Compact action sizing is centralized in css/interface.css: <code>.btn-small</code> shares <code>.btn</code> display, colors, padding, radius, margins and states, with 0.8rem text. It works without also adding <code>.btn</code>. Use <code>.btn-small btn-secondary</code> for compact secondary actions. Transfer-confirmation rows and slide controls use this variant. Do not shrink action buttons with container selectors or inline font/padding rules. Container styles may arrange controls; icon artwork and interactive thumbnail frames retain their own geometry. Third-party editor widgets are not restyled.</p>
 </div>
 </body>
 </html>

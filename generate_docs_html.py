@@ -66,6 +66,7 @@ DOC_SECTIONS = [
     ]),
     ("AI agent instructions", [
         "docs/ai/first-principles.md",
+        "docs/ai/model-principles.md",
         "docs/ai/publishing.md",
         "docs/ai/testing.md",
     ]),

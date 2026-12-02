@@ -25,6 +25,8 @@ p { padding: 4px 10px; }
 <h1 id="clist-srvwwwclistmoocca">CList — /srv/www/clist.mooc.ca</h1>
 <p>CList is a personal learning and communications application: a 100% client-side browser app for reading feeds, writing content, and publishing to social platforms.</p>
 <p>See <a href="README.html">README.md</a> for full architecture, kvstore/CORS details, and file structure.</p>
+<h2 id="essential-context">Essential context</h2>
+<p>At the start of every coding session, before planning or changing code, read <a href="docs/ai/first-principles.html">CList first principles for AI</a>. Preserve this design intent; distinguish principles from implemented guarantees.</p>
 <h2 id="architecture">Architecture</h2>
 <ul><li><strong>No server-side logic</strong> — all files are static HTML/CSS/JS served by Caddy</li><li><strong>External services</strong>: kvstore (credential storage), opml2json (feed parsing), social platform APIs</li><li><strong>Credential storage</strong>: encrypted client-side via PBKDF2 + AES-GCM; server stores only ciphertext</li><li>kvstore URL is at <code>window.CList.config.flaskSiteUrl</code> (initialized in <code>index.html</code>)</li></ul>
 <h2 id="core-design-principles">Core Design Principles</h2>
