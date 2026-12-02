@@ -23,7 +23,6 @@ DOC_SECTIONS = [
     ("Start here", [
         "README.md",
         "docs/README.md",
-        "docs/first-principles.md",
         "CLAUDE.md",
         "AGENTS.md",
     ]),
