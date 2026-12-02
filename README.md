@@ -2,6 +2,9 @@
 
 [First Principles for a Learning Environment](docs/first-principles-for-learning.md)
 
+AI coding tools: read [CList first principles for AI](docs/ai/first-principles.md)
+at the start of every coding session.
+
 Developers and AI agents: shared JavaScript shapes are documented in
 [js/clist-types.js](js/clist-types.js). See
 [data contract maintenance](docs/data-contracts.md) before changing those shapes.

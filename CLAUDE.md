@@ -5,6 +5,12 @@ reading feeds, writing content, and publishing to social platforms.
 
 See [README.md](README.md) for full architecture, kvstore/CORS details, and file structure.
 
+## Essential context
+
+At the start of every coding session, before planning or changing code, read
+[CList first principles for AI](docs/ai/first-principles.md). Preserve this design
+intent; distinguish principles from implemented guarantees.
+
 ## Architecture
 
 - **No server-side logic** — all files are static HTML/CSS/JS served by Caddy

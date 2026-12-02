@@ -1,5 +1,9 @@
 # CList documentation
 
+AI coding tools must begin each coding session with
+[CList first principles for AI](ai/first-principles.md), the compact design context
+derived from the [full article](first-principles-for-learning.md).
+
 | Area | Audience | Starting point |
 |---|---|---|
 | This `docs/` directory | People using CList and service developers seeking an explanation | [Testing CList](testing.md) and [How CList publishes your work](publish_structure.md), including the service API and detailed technical reference |
