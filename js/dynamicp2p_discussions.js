@@ -1,4 +1,31 @@
 /// <reference path="./clist-types.js" />
+
+// Account schema — lets users configure a custom discussions/room-listing server via kvstore
+window.CList.schemas = window.CList.schemas || {}
+window.CList.schemas['Discussions'] = {
+    type: 'Discussions',
+    instanceFromKey: true,
+    kvKey: { label: 'Discussions URL', placeholder: 'https://discussions.mooc.ca' },
+    fields: [
+        { key: 'title',       label: 'Server name', editable: true, inputType: 'text', placeholder: 'My Discussions Server', default: '' },
+        { key: 'permissions', label: 'Permissions', editable: true, inputType: 'text', placeholder: 'd',                     default: 'd' },
+    ]
+}
+
+// --- Account config: resolve room-listing server URL from kvstore ---
+async function getDiscussionsUrl() {
+    try {
+        const accts = (Array.isArray(window.CList.accounts) && window.CList.accounts.length)
+            ? window.CList.accounts
+            : await getAccounts(window.CList.config.flaskSiteUrl)
+        const found = findAccountByType('Discussions', { accounts: accts })
+        if (found && found.parsedValue.instance) return found.parsedValue.instance
+    } catch (e) {
+        console.warn('Could not look up Discussions account, using default server:', e)
+    }
+    return window.CList.defaults.DISCUSSIONS
+}
+
 function createP2pDiscussionsController(deps, view) {
     let version = 0, source = '', disposed = false, abort = null, items = [], phase = 'empty';
     const pending = new Set(), accepted = new Set();
@@ -30,12 +57,12 @@ function createP2pDiscussionsController(deps, view) {
         alive: live,
         async refresh() {
             if (!live()) return;
-            const id = ++version; abort?.abort(); abort = new AbortController();
+            const id = ++version; abort?.abort(); const myAbort = abort = new AbortController();
             source = deps.source(); items = []; pending.clear(); accepted.clear(); phase = 'loading';
             view.loading(); publish();
             try {
-                const request = deps.capture();
-                const result = await deps.read(request, abort.signal);
+                const request = await deps.capture();
+                const result = await deps.read(request, myAbort.signal);
                 if (!current(id)) return;
                 items = result.items.map(item => ({ ...item }));
                 phase = result.kind === 'login' ? 'login' : items.length ? 'ready' : 'empty';
@@ -58,9 +85,10 @@ function refreshP2pDiscussions() {
         _p2pDiscussionsController?.dispose();
         const controller = createP2pDiscussionsController({
             source: () => JSON.stringify([p2pSessionSource(), window.CList.defaults.DISCUSSIONS]),
-            capture() {
+            async capture() {
                 const url = window.CList.config.flaskSiteUrl;
-                return { url: window.CList.defaults.DISCUSSIONS + '/api/discussions',
+                const discussionsUrl = await getDiscussionsUrl();
+                return { url: discussionsUrl + '/api/discussions',
                     token: getSiteSpecificCookie(url, window.CList.keys.ACCESS_TOKEN) };
             },
             read: (request, signal) => fetchP2pDiscussions(request, { fetch, signal }),

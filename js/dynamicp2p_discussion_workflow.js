@@ -1,7 +1,7 @@
 // Explicit directory writes. HTTP acceptance is independent of response bodies/local effects.
 async function writeP2pDiscussion(operation, { fetch }) {
     const body = operation.kind === 'create'
-        ? { name: operation.name, peerId: operation.peerId, public: operation.public }
+        ? { name: operation.name, application: 'p2p-chat', joinInfo: { peerId: operation.peerId }, public: operation.public }
         : { name: operation.name };
     let response;
     try {

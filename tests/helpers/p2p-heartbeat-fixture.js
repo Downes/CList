@@ -34,7 +34,7 @@ const p2pHeartbeatCases = [
         check(f.callbacks[0].delay === 60000 && f.calls.length === 0, 'one-minute timer does not send immediately');
         await f.tick(); const call = f.calls[0];
         check(call.url === 'https://captured.invalid/api/discussions' && call.options.headers.Authorization === 'Bearer private-fixture-token', 'captured endpoint and token');
-        check(call.options.method === 'POST' && JSON.parse(call.options.body).name === 'Captured discussion' && JSON.parse(call.options.body).peerId === 'captured-peer', 'captured payload');
+        check(call.options.method === 'POST' && JSON.parse(call.options.body).name === 'Captured discussion' && JSON.parse(call.options.body).joinInfo.peerId === 'captured-peer', 'captured payload');
         check(f.states.at(-1).phase === 'waiting' && !f.states.at(-1).busy, 'accepted response needs no JSON');
         check(!JSON.stringify(f.states).includes('private-fixture-token') && Object.keys(f.states.at(-1)).length === 2, 'public state contains no target or credentials'); f.stop();
     }],

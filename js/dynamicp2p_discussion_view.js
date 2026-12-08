@@ -17,7 +17,7 @@ function createP2pDiscussionActionView(doc = document) {
             status.innerHTML = '';
             const text = doc.createElement('p'); text.className = ['rejected', 'uncertain', 'effects-error'].includes(state.phase) ? 'error-message' : 'feed-status-message';
             text.textContent = state.message; status.appendChild(text);
-            create.disabled = leave.disabled = ['pending', 'uncertain', 'checking', 'review', 'effects-error'].includes(state.phase);
+            create.disabled = leave.disabled = ['pending', 'capturing', 'uncertain', 'checking', 'review', 'effects-error'].includes(state.phase);
             for (const [key, label] of [['check', 'Check discussion list'], ['retry', 'Retry original request'], ['effects', 'Retry local updates'], ['dismiss', 'Done']]) {
                 if (!callbacks[key]) continue;
                 const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn btn-small';

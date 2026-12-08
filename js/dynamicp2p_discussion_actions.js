@@ -59,12 +59,13 @@ function createP2pDiscussionActionsController(deps, initialView) {
         present: render,
         async begin(kind, origin, capturedValues) {
             if (!current() || !view.alive() || !view.accepts(origin, kind)) return;
-            if (['pending', 'uncertain', 'checking', 'review', 'effects-error'].includes(phase)) { render(); return { status: 'blocked', phase }; }
+            if (['pending', 'capturing', 'uncertain', 'checking', 'review', 'effects-error'].includes(phase)) { render(); return { status: 'blocked', phase }; }
+            const priorPhase = phase; phase = 'capturing'; // locks out concurrent begin() calls while the async capture step is in flight
             let captured;
-            try { captured = deps.capture(kind, capturedValues || view.values()); }
+            try { captured = await deps.capture(kind, capturedValues || view.values()); }
             catch (error) { phase = 'rejected'; message = error.message || String(error); operation = null; console.error('Discussion validation failed:', error); render(); return; }
             if (operation?.receipt === 'accepted' && operation.kind === kind && operation.name === captured.name
-                && (kind === 'leave' || (operation.peerId === captured.peerId && operation.public === captured.public))) { render(); return { status: 'accepted', phase, name: operation.name, kind }; }
+                && (kind === 'leave' || (operation.peerId === captured.peerId && operation.public === captured.public))) { phase = priorPhase; render(); return { status: 'accepted', phase, name: operation.name, kind }; }
             operation = { ...captured, kind, receipt: null }; phase = 'idle'; return dispatch(operation);
         },
         async check() {
