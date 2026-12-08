@@ -17,7 +17,7 @@ function discussionActionFixture(bridge = false) {
     build();
     const fetchMock = async (url, options) => {
         requests.push({ url, options });
-        if (options.method === 'GET') return behavior.read ? behavior.read() : discussionActionResponse(200, [{ name: 'Original', peerId: 'local-peer' }]);
+        if (options.method === 'GET') return behavior.read ? behavior.read() : discussionActionResponse(200, [{ name: 'Original', application: 'p2p-chat', joinInfo: { peerId: 'local-peer' } }]);
         return behavior.write ? behavior.write() : discussionActionResponse(201);
     };
     const session = { isCurrent: () => behavior.session !== false, resources: { peer: { id: 'local-peer' }, connections: channels } };
@@ -62,7 +62,7 @@ const discussionActionCases = [
     ['write transport captures exact Create/Leave payload and accepts empty successful bodies', async check => {
         const f = discussionActionFixture(); await f.begin('create');
         const request = f.writes()[0]; check(request.url === 'https://directory.invalid/api/discussions' && request.options.headers.Authorization === 'Bearer synthetic-token', 'captured destination/credentials');
-        check(request.options.method === 'POST' && request.options.body === JSON.stringify({ name: 'Original', peerId: 'local-peer', public: true }), 'exact create payload');
+        check(request.options.method === 'POST' && request.options.body === JSON.stringify({ name: 'Original', application: 'p2p-chat', joinInfo: { peerId: 'local-peer' }, public: true }), 'exact create payload');
         await f.begin('leave'); check(f.writes()[1].options.method === 'DELETE' && f.writes()[1].options.body === JSON.stringify({ name: 'Original' }), 'delete carries captured name only');
         check(f.state().receipt === 'accepted' && f.applied.length === 2, 'HTTP acceptance independent of JSON');
     }],
@@ -99,7 +99,7 @@ const discussionActionCases = [
     }],
     ['changed conversation and expired source suppress old effects and recovery callbacks', async check => {
         const f = discussionActionFixture(), gate = discussionActionGate(); f.behavior.write = () => gate.promise; const pending = f.begin('leave');
-        f.behavior.owns = false; gate.resolve(discussionActionResponse()); await pending;
+        await Promise.resolve(); f.behavior.owns = false; gate.resolve(discussionActionResponse()); await pending;
         check(f.state().phase === 'stale' && !f.applied.length, 'accepted old result preserves current conversation');
         const dismiss = f.button('Done').onclick; f.source(); dismiss(); check(f.state().phase === 'stale', 'expired callbacks have no state effects');
     }],
@@ -111,7 +111,9 @@ const discussionActionCases = [
     }],
     ['real Leave preserves new channels/discussion introduced during the request', async check => {
         const f = discussionActionFixture(true), old = f.addChannel('old'), gate = discussionActionGate(); f.setActive('Original');
-        f.behavior.write = () => gate.promise; const pending = f.begin('leave'); f.addChannel('new'); f.setActive('New discussion'); gate.resolve(discussionActionResponse()); await pending;
+        let writeStarted; const writeGate = new Promise(resolve => { writeStarted = resolve; });
+        f.behavior.write = () => { writeStarted(); return gate.promise; };
+        const pending = f.begin('leave'); await writeGate; f.addChannel('new'); f.setActive('New discussion'); gate.resolve(discussionActionResponse()); await pending;
         check(old.count === 0 && f.active() === 'New discussion' && f.state().phase === 'stale', 'new activity preserved after accepted original delete');
         check(JSON.parse(f.writes()[0].options.body).name === 'Original', 'remote delete kept original target');
     }],
