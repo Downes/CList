@@ -15,16 +15,18 @@ function getP2pDiscussionActions() {
     const controller = createP2pDiscussionActionsController({
         source: () => JSON.stringify([p2pSessionSource(), window.CList.defaults.DISCUSSIONS]),
         state: state => { if (_p2pDiscussionActions === controller) window.CList.state.chatDiscussionAction = state; },
-        capture(kind, values) {
+        async capture(kind, values) {
             const session = ensureP2pSession();
             if (!session?.isCurrent()) throw Error('Reopen Chat before changing a discussion.');
             const name = kind === 'leave' ? activeDiscussionName || values.name : values.name;
             if (!name) throw Error('Please enter a discussion name.');
             if (kind === 'create' && !session.resources.peer?.id) throw Error('Peer ID not available yet. Wait for the connection to establish.');
+            const before = activeDiscussionName, channels = { ...session.resources.connections }, peerId = session.resources.peer?.id;
             const url = window.CList.config.flaskSiteUrl;
-            return { name, public: values.public, peerId: session.resources.peer?.id, session,
-                before: activeDiscussionName, channels: { ...session.resources.connections }, effects: {},
-                url: window.CList.defaults.DISCUSSIONS + '/api/discussions', token: getSiteSpecificCookie(url, window.CList.keys.ACCESS_TOKEN) };
+            const discussionsUrl = await getDiscussionsUrl();
+            return { name, public: values.public, peerId, session,
+                before, channels, effects: {},
+                url: discussionsUrl + '/api/discussions', token: getSiteSpecificCookie(url, window.CList.keys.ACCESS_TOKEN) };
         },
         owns: ownsP2pDiscussionAction,
         write(op) {

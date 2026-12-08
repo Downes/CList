@@ -4,7 +4,7 @@ let previousDiscussionsFixture = null;
 function discussionsFixture(bridge = false) {
     previousDiscussionsFixture?.dispose();
     const root = document.createElement('ul'); root.id = 'discussion-list'; document.body.appendChild(root);
-    const items = [{ name: '<b>Literal discussion</b>', peerId: 'captured-peer' }], requests = [], joins = [], states = [], behavior = {};
+    const items = [{ name: '<b>Literal discussion</b>', application: 'p2p-chat', joinInfo: { peerId: 'captured-peer' } }], requests = [], joins = [], states = [], behavior = {};
     let source = 'synthetic-token', controller;
     const fetchMock = async (url, options) => { requests.push({ url, options }); return behavior.read ? behavior.read(url, options) : discussionsResponse(items); };
     Object.assign(globalThis, {
@@ -47,9 +47,9 @@ const p2pDiscussionsCases = [
     ['superseded and expired reads cannot replace a newer directory', async check => {
         const f = discussionsFixture(), first = discussionsGate(), second = discussionsGate(); let count = 0;
         f.behavior.read = () => ++count === 1 ? first.promise : second.promise;
-        const old = f.refresh(), next = f.refresh(); check(f.requests[0].options.signal.aborted, 'superseded GET is aborted');
-        second.resolve(discussionsResponse([{ name: 'New', peerId: 'new' }])); await next;
-        first.resolve(discussionsResponse([{ name: 'Old', peerId: 'old' }])); await old;
+        const old = f.refresh(), next = f.refresh(); await Promise.resolve(); check(f.requests[0].options.signal.aborted, 'superseded GET is aborted');
+        second.resolve(discussionsResponse([{ name: 'New', application: 'p2p-chat', joinInfo: { peerId: 'new' } }])); await next;
+        first.resolve(discussionsResponse([{ name: 'Old', application: 'p2p-chat', joinInfo: { peerId: 'old' } }])); await old;
         check(f.buttons()[0].textContent === 'Join New', 'late old result ignored');
         const pending = discussionsGate(); f.behavior.read = () => pending.promise; const expired = f.refresh(); f.source(); pending.reject(Error('late failure')); await expired;
         check(!f.root.textContent.includes('late failure') && f.state().phase === 'loading', 'expired failure has no newer-state effects');
@@ -73,7 +73,7 @@ const p2pDiscussionsCases = [
         check(f.root.textContent.includes('invalid JSON'), 'JSON read failure visible');
     }],
     ['pending duplicate rows are locked together and failure requires explicit Join retry', async check => {
-        const f = discussionsFixture(), gate = discussionsGate(); f.items.push({ name: 'Same peer', peerId: 'captured-peer' }); await f.refresh();
+        const f = discussionsFixture(), gate = discussionsGate(); f.items.push({ name: 'Same peer', application: 'p2p-chat', joinInfo: { peerId: 'captured-peer' } }); await f.refresh();
         f.behavior.join = () => gate.promise; const joining = f.click(0); await f.click(1);
         check(f.joins.length === 1 && f.buttons().every(button => button.disabled) && f.state().joiningCount === 1, 'one pending action per peer');
         gate.reject(Error('synthetic connection failure')); await joining;

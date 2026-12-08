@@ -51,10 +51,11 @@ function getP2pHeartbeat() {
     }, createP2pHeartbeatView());
     return _p2pHeartbeat;
 }
-function startP2pHeartbeat(target = {}) {
+async function startP2pHeartbeat(target = {}) {
     if (!activeDiscussionName || !peer?.id) return;
     const service = window.CList.defaults.DISCUSSIONS;
+    const url = target.url || (await getDiscussionsUrl()) + '/api/discussions';
     getP2pHeartbeat().start({ current: captureP2pSessionGuard(), owner: peer, peerId: peer.id,
-        name: activeDiscussionName, service, url: target.url || service + '/api/discussions',
+        name: activeDiscussionName, service, url,
         token: target.token ?? getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.ACCESS_TOKEN) });
 }
