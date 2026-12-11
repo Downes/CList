@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8"><title>Public feed reading demand loading</title>
+<h1>Public feed reading demand loading</h1>
+<p>Production graph/loader and actual common/public reading scripts. HTTP, common delivery and reader rendering/context mocked; no live services or writes.</p>
+<pre id="result">Checking…</pre>
+<script>window.readManifest=window.fetch.bind(window);</script>
+<script src="../js/feature-plan.js?v=2026-12-10.46"></script>
+<script src="../js/feature-loader.js?v=2026-12-10.46"></script>
+<script src="helpers/public-feed-reading-demand-fixture.js?v=2026-12-10.46"></script>
+<script>
+function deliverPublicFeedReadingScript(url){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='../'+url;script.onload=resolve;script.onerror=()=>reject(Error('Public reader script failed'));document.head.appendChild(script);});}
+(async()=>{let count=0;try{const response=await readManifest('../index.html?v=2026-12-10.46');if(!response.ok)throw Error('Manifest unavailable');const source=new DOMParser().parseFromString(await response.text(),'text/html');window.publicFeedReadingDemandGroups=JSON.parse(source.getElementById('app-feature-scripts').textContent);await runPublicFeedReadingDemandChecks((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

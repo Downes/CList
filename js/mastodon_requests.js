@@ -6,7 +6,9 @@ function mastodonRequestTarget(account, path) {
     if (url.origin !== new URL(base).origin || !/^https?:$/.test(url.protocol)) throw new Error('Mastodon returned an invalid pagination destination.');
     return url.href;
 }
-async function requestMastodon(account, path, { signal, method = 'GET', fetcher = fetch } = {}) {
+async function requestMastodon(account, path, { signal, method = 'GET', fetcher = fetch, assertCurrent } = {}) {
+    window.CList.serviceAccess?.capture('Mastodon').assert();
+    assertCurrent?.();
     let response;
     try { response = await fetcher(mastodonRequestTarget(account, path), {
         method, signal, headers: { Authorization: 'Bearer ' + account.id, 'Content-Type': 'application/json' },
@@ -25,6 +27,10 @@ async function requestMastodon(account, path, { signal, method = 'GET', fetcher 
     return { data, next };
 }
 async function readMastodonPage(account, selection, pageUrl = null, options = {}) {
+    const serviceUse = window.CList.serviceAccess?.capture('Mastodon'), callerAssert = options.assertCurrent;
+    const assertCurrent = () => { serviceUse?.assert(); callerAssert?.(); };
+    assertCurrent();
+    options = { ...options, assertCurrent };
     if (pageUrl) {
         const page = await requestMastodon(account, pageUrl, options);
         if (!Array.isArray(page.data)) throw new Error('Mastodon returned an invalid feed.');

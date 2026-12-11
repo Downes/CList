@@ -1,5 +1,127 @@
 # Adding a Service to CList
 
+## S09f9e Annotate service control - user validation pending (2026-12-08)
+
+Implemented the approved complete native Annotate policy using existing shared service
+preferences, encrypted storage, settings view, account filtering and generation guards.
+One Annotate control governs native configured/federated/peer/typeless stores, reads,
+counts, health/registration and writes. Filter discovery at consumption, including
+cached records; keep other providers and shared DID/follow discovery independent.
+Unknown/failed preferences follow the existing audited-type fail-closed behavior.
+
+Local Annotate editor, quotes, Alt+A, drafts, native files and references remain common.
+Disabling immediately removes tracked native rows and native count contributions;
+independent rows/counts remain. Re-enable does not resurrect stale rows/counts or start
+native reads/writes. Shared Send choices refresh without changing draft/body/references
+or privacy. Original capture guards stop expired sends, including disable/re-enable
+during body preparation. Accepted/uncertain results and registration receipts remain;
+no automatic write/registration replay. Native reads retain original service/session
+ownership; provenance/guards stay private in WeakMaps, outside serialized records.
+
+Setup uses shared accountSetupDependencies serviceType support and captured compatibility
+operations. Health/direct registration and raw publication transport also enforce policy.
+Post-login reads current preferences when needed, omits disabled native defaults and
+captures service use per step; accepted registration recovery saves the account without
+registering again. Login and independent default setup continue. No stored data-shape
+change, new preference engine, service-specific toggle UI or server logic.
+
+358 distinct focused Node tests pass across integration and existing service profiles
+(183 integration checks across focused runs; 175 prior service/profile checks). All
+262,144 production profiles retain order: 383 total scripts /15 foundation /297 common;
+six optional Annotate files. Scope includes cached/peer sources, raw boundaries, delayed
+readiness/HTTP/body, mixed provider completion, setup/default recovery, Send privacy and
+acceptance, active row/count updates, publication, local editor/navigation and startup.
+These are mocked/in-process checks; browser, real registration and live Send remain
+separate evidence. No agent-run browser tests.
+
+User fixture: https://localhost:51888/tests/annotate-enablement.browser.html?v=2026-12-08.1
+Expected PASS: 31 checks. Uses real shared settings/policy and annotation workflows/view
+availability with mocked KV/crypto/session/delivery/HTTP/row rendering; no live writes.
+
+Normal local CList: confirm one Annotate control in Options. Disable it: native Annotate
+must disappear from New Account, publication/Send destinations and discovered sources;
+loaded native rows/count contributions disappear. Saved account management records and
+local editor/draft/citations/Alt+A/Write about this remain. Independent Hypothesis/
+gRSShopper choices/results follow their own controls; shared annotation reading controls
+may remain available. Re-enable restores choices; explicitly request reading to refresh
+native results. No Send or registration required. Report live reads separately.
+
+S09f9e awaits user fixture and normal-app confirmation. After confirmation, scope S10
+children for independent editor/search/Chat/accountless loading before changing runtime.
+See the [original policy audit](ai/annotate-service-policy-audit.md) for the consumer map.
+
+## S09f9a Annotate account setup - user validation pending (2026-12-07)
+
+S09f8 is complete: user reported PASS: 26 loading checks, Collab New Account works,
+and Collab, Slides and LaTeX editors work. These are user-reported normal-app checks,
+not evidence of live registration or WebSocket synchronization.
+
+Split Annotate account setup from the shared annotation/editor path. The existing
+four setup files (workflow, controller, view, factory) form annotate-setup with
+accountType Annotate. Existing startup/account reconciliation/picker readiness loads
+these once for configured/selected accounts. Guests and unconfigured startup omit
+them. Moved annotationSetupAccount default metadata into common post-login.js so
+new-user default registration remains independent of account setup UI loading.
+Flat script order, saved account data and registration receipts are unchanged.
+
+This is S09f9a, not completion of the whole Annotate integration. The five shared
+annotation service files and eight editor files remain common because navigation,
+quote insertion, discovery, readers and other annotation providers use them. No
+Annotate switch was added. Preserve local drafts, native files, references, body
+fallback and shared publication workflows. Next S09f9b: map/extract shared editor
+and cross-provider helpers before making remaining native service code optional.
+Do not make navigation force-load the optional account setup group.
+
+314 focused Node tests pass: 139 annotation/setup/post-login/accounts/navigation/
+startup tests and 175 previous service-loading/profile tests. Production ordering
+passes all 262,144 combinations of 18 account types; 381 scripts total, 15 foundation,
+297 common. Actual shared/editor script evaluation registers the local annotation
+handler without setup code or network requests; late setup evaluation registers the
+existing account factory. Delivery, credentials, storage and service effects are
+mocked. Corrected an older annotation-file test's missing ensureTinyMCE stub; its
+existing readiness/fallback checks now run against the declared editor dependency.
+
+User fixture: https://localhost:51888/tests/annotate-loading.browser.html?v=2026-12-07.26
+Expected PASS: 26 checks. This tests shared startup/picker delivery behavior with
+mocks; it does not test live annotation service requests or registration.
+Normal local CList: open Annotate New Account without saving; confirm Annotate editor
+opens, accepts a citation/quote and retains editable draft text. Confirm normal
+reading/editor choices remain available. No Send/publication or account write needed.
+S09f9a awaits user confirmation before S09f9b.
+
+## S09f8 Collab account setup - user validation pending (2026-12-07)
+
+S09f7 completed: user reported PASS: 22 checks and normal Calendar functions worked.
+Disabling Calendar removed subscriptions while retaining local Calendar reading and
+Event editor, as intended. This is separate user evidence from the Node checks.
+
+Collab's three account setup/controller/view/factory scripts now have accountType
+Collab in the existing startup manifest. Configured accounts load them once; a first
+account uses shared picker readiness; guests/unconfigured startup omit them.
+Moved collabSetupAccount default metadata to common post-login.js, preserving new
+registration/default-account setup without eager account UI. The registration data
+workflow remains common in its original order. Full flat script order is unchanged.
+No account data shape or registration receipt/recovery behavior changed.
+
+This is an account-setup loading boundary, not a Collab enable/disable policy.
+No Collab switch was added. Common editor/local document/shared link/LaTeX features
+remain available independently. Their service-use policy belongs to the later S10
+feature-readiness work; omitting those files now would break independent entry paths.
+
+224 focused Node tests pass: 56 setup/loading/post-login/accounts/startup tests and
+168 earlier service profile tests. Production order checked across all 131,072
+combinations of 17 service types; 381 total scripts, 15 foundation, 301 common.
+Actual late evaluation registers the existing Collab account factory without network
+requests; shared startup/picker tests mock delivery and service effects.
+
+User fixture: https://localhost:51888/tests/collab-loading.browser.html?v=2026-12-07.25
+Expected PASS: 26 checks. Script delivery, account/session data and service effects
+are mocked; this does not test live WebSocket collaboration or registration.
+Normal local CList: confirm Collab remains in New Account and its setup form opens
+without saving; confirm the Collab editor, an existing document/shared link if
+available, and LaTeX still open normally. Report actual live collaboration separately.
+S09f8 awaits user confirmation; next is S09f9 Annotate editor/service boundary.
+
 This guide explains how to integrate a new service with CList's registry system. It covers account schemas, reader, save, and load handlers, and how to wire a script into the page.
 
 For publishing services, start with the [human guide and service API reference](publish_structure.md).
@@ -24,7 +146,20 @@ CList uses a set of global registries under `window.CList` that services populat
 
 The `window.CList` namespace is declared in an inline `<script>` in `index.html` before deferred scripts load. Check initialization for the registry you extend; optional registries such as `accountFlows` and `accountHooks` are initialized by their service modules before registration.
 
-Feature scripts are listed in the `app-feature-scripts` JSON manifest in `index.html`. Add service modules there in dependency order, not as eager script tags. The startup coordinator loads them after the shell and session controls paint. `interface.js` is last in the separate core shell list. See [Startup sequence](startup.md).
+Feature scripts are listed in the grouped `app-feature-scripts` JSON manifest in
+`index.html`. Add modules to a group's `scripts` array and declare registration
+prerequisites in `requires`. Preserve all-groups ordering; avoid making optional
+action cross-calls unconditional dependencies. S03 still requests every group after
+shell/session paint. `interface.js` remains last in the shell list. See [Startup sequence](startup.md).
+
+Account recognition is now independent of runtime schemas. Add a type/label/icon
+descriptor to `js/service-catalog.js` for a built-in integration. Trusted extensions
+may call `CList.serviceCatalog.registerAccountType({type, label, icon})` before
+account discovery; duplicate registrations throw. Schema-only custom integrations
+must add this metadata registration. Reader-only keys/search providers are not
+automatically account types. Catalogue metadata does not enable a service or
+provide its runtime handler; schemas, hooks and existing registry dispatch remain
+the execution/form contracts. S03 retains eager loading of every existing module.
 
 ---
 
@@ -704,3 +839,148 @@ The schema form/controller now captures the original session and raw draft lifet
 Preserve the pending lock across form rebuilds; do not recapture values after awaits
 or display a stale helper failure over a newer form. Mastodon/Dropbox implement
 this contract; hooks ignoring the guard retain responsibility for their own effects.
+
+## Selective-loading pilot metadata
+
+S06/S07 mark Mastodon core/setup and Bluesky with trusted `accountType` identifiers
+in the manifest. Do not mark more service groups optional without their planned dependency/
+action audit and tests. Catalogue recognition remains independent of evaluation.
+Account-driven callers use `startup.ensureAccountTypes(capturedTypes, current)`
+before resolving hooks/handlers; account reconciliation supplies candidate types,
+not merely the old installed registry. `ensureGroups(null)` follows configured types.
+Unknown/corrupt discovery stays conservative. Never derive URLs from stored records.
+Retain setup/callback, guest/accountless and shared action paths when expanding this.
+
+### Reuse selective loading and service settings
+
+Account-based groups opt into the existing trusted manifest `accountType` tag.
+After auditing all direct/network/setup entry points, add an audited type to
+`servicePreferenceTypes()`; core settings, persistence, action filtering, startup
+policy and operation generations then apply. Do not implement a per-service policy
+engine or duplicate encryption/recovery. Boundary hooks call the shared guard and
+carry caller assertions across awaits; accepted writes retain their result.
+Shared custom account setup can opt into `accountSetupDependencies(..., {serviceType})`
+and use `isSourceCurrent()` to renew a factory's expired controller. Setup itself
+must not start publication-time authorization. Test one full service pass before
+advancing, with user-run fixtures and normal-app evidence recorded separately.
+
+Shared OAuthClient startup schedules callback pickup even if no provider group was
+loaded. Register handlers through onCallback as before; never rely on an eager
+provider to start pickup. The validated controller requests trusted type readiness
+before handler lookup. Typed operational lookup honors disabled flags; explicit
+management may request includeDisabled without authorizing network actions.
+
+## LocalRSS selective loading checkpoint (2026-12-07)
+
+Personal LOCALRSS joins the shared service-preference list and thirteen-file optional
+manifest group. PublicFeed remains independent: both use policy-neutral
+`localrss_shared.js` for auth headers, without loading personal LocalRSS modules.
+Shared core filtering/guards control availability; service code captures those guards
+for local/hosted resolution, rows, Options, OPML and shared collection operations.
+Disabled personal subscriptions are omitted from collection choices; existing account
+management remains available. Public metadata requests remain independent.
+
+Accepted OPML/database and partial membership receipts stay private to operations;
+expired operations cannot reconcile into replacement UI or automatically replay writes.
+No stored account shape changes. This does not cancel already dispatched requests.
+Manifest380/foundation15, common325; all128 seven-service profile/order combinations
+pass Node. See [testing](testing.md) for separate automated and pending user evidence.
+
+## Hypothesis optional service and discovered reads (2026-12-07)
+
+The existing two-file Hypothesis group is account-aware and uses the shared Services
+policy/controller. Unconfigured/disabled startup omits it. Followed identities can
+supply transient Hypothesis pseudo-accounts without a saved account; explicit annotation
+reads/count checks use `ensureAnnotationReadService` and the existing startup loader
+for that independent reason. It captures original service/session/caller ownership,
+checks before/after loading and rejects disabled/expired reads. No new loader/cache.
+
+Combined annotation-source choices filter configured and discovered Hypothesis sources
+through shared policy; native sources remain available. Raw profile, own/followed-user
+DID discovery, search/feed/count and Create boundaries capture policy before requests.
+Read inputs/credentials are detached before awaits, with original lifetime checks before
+new requests and before returning data. Expiry propagates to existing callers; accepted
+Create results retain private permissions and receipts without a post-write rejection.
+The existing convergent annotation workflow retains its original service guard across
+targets, preserving accepted targets and stopping later writes.
+
+Shared native/identity discovery remains independent of Hypothesis's runtime module;
+no dispatched request is cancelled. No stored account/reference/publication shape change,
+new reader registry handler, automatic write retry, live authentication or performance
+guarantee. Current manifest381/foundation15/common314,1024 profile combinations checked.
+See testing documents for541 focused Node tests and pending38-check user fixture.
+
+## AI loading and permission-based capabilities (2026-12-07)
+
+The common `ai-entry` group retains chatgpt.js schema, loader metadata and lazy entry
+functions. Four template request/form/view modules are account-aware in ai-assistant;
+configured AI accounts load them at startup, while explicit generation can load them
+through shared ensureGroups even when a legacy permission-bearing account has another
+type. No parallel script loader. The explicit entry captures its original source/
+service lifetime before loading; template generation/form ownership also carries it.
+
+Core AI Services policy blocks template, summary and translation requests. Permission
+letters g/z/t retain their separate selection meanings; disabled audited account types
+are excluded from shared permission lookup. Existing account/flag defaults are retained;
+loading code does not send content. All requests require their existing invocation.
+Summary/translation modules remain common because reader controls depend on their
+entry functions and permission-bearing accounts need not have type AI. Their later
+code-omission boundary belongs to S10, not a misleading account-only group tag.
+
+Original service guards stop template continuations, summary delivery and translation
+follow-up requests after disable/re-enable; old form/output callbacks do not revive.
+The translation preference is independent and retained. Already dispatched requests
+may still complete/bill remotely; no automatic replay/cancellation claim. No account
+shape, credential storage format, AI prompt/model or persisted preference migration.
+Manifest381/foundation15/common310;2048 profiles checked. See testing for591 focused
+Node results and pending28-check browser fixture; no live provider calls performed.
+
+## Independent bin groups and JSONBin policy (2026-12-07)
+
+Former bins group is split into jsonbin/gist/zero-bin/clistbin, each retaining its
+existing storage-account-data prerequisite and script order. Only jsonbin currently
+has accountType metadata; other providers remain eager until individually audited.
+JSONBin uses the shared Services switch, account filtering and access generations.
+Direct create/update/delete assert policy before HTTP; accepted results are not
+rejected solely because policy changes after dispatch.
+
+Collection workflows now apply their existing original captureService guards to bin
+adapters as well as social publishers before writes after flattening. Standalone page
+controller captures the original destination policy before asynchronous content/key/
+choice stages and supplies it to the DOM-free workflow through optional captureService.
+CListWebPageDependencies documents that transient dependency; no stored data changes.
+Accepted publication and metadata failure remain separate outcomes.
+
+My Pages deletion captures the original service lifetime before target validation and
+asserts it before remote deletion. Definite rejections do not set uncertain-write locks.
+Accepted-delete metadata-only recovery remains possible without repeating remote delete.
+Saved public URL reads/listing remain independent; disabling credentialed service use
+does not erase existing pages/accounts. No dispatched HTTP cancellation or automatic
+write retry. Manifest381/foundation15/common309;4096 profiles checked. See testing for
+679 focused Node results and pending24-check user fixture, not live-service evidence.
+
+## CListBin default metadata and optional transport (2026-12-07)
+
+CListBin's one-file group is account-aware and uses the shared Services policy,
+filtering and original bin-workflow guards. Its default account descriptor factory
+moves to common post-login.js: login can prepare existing default record metadata
+before optional adapter evaluation. The descriptor shape and add-if-absent setup
+protocol remain unchanged; preparing metadata does not contact a CListBin endpoint.
+
+Raw create/update/delete assert policy before HTTP and retain accepted results.
+Local-entry publishing captures its original CListBin lifetime before asynchronous
+account/key/blob reads and passes it into the shared page workflow. Catalogue fallback
+selection respects disabled CListBin policy, and collection completion carries its
+original catalogue guard instead of adopting a re-enabled session later.
+
+CListBin catalogue transport and private last-operation receipt move from collections.js
+into clistbin.js; the group explicitly depends on collections for shared OPML/AP
+serializers. Capture original policy/account before reads, assert between OPML,
+ActivityPub and encrypted metadata writes, retain accepted per-resource results before
+later checks, and attach catalogReceipt on errors. This is a transient last-operation
+receipt, not durable recovery or cancellation of already dispatched writes. Existing
+catalogue concurrency/remote comparison behavior is unchanged; no automatic retry added.
+Saved public URL listing/reads and accepted-delete metadata-only recovery remain
+independent of new credentialed writes. No persisted shape changes. All bin providers
+now have independent account-aware groups. Current381/foundation15/common306;
+32768 profiles checked. See testing for separate Node/user/live evidence.

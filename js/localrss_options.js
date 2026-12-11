@@ -3,12 +3,14 @@
 let _localrssOptionsTarget = null;
 function localrssOptionsOverlay(context = _readerContext) {
     if (!context?.isCurrent() || context.account.type !== 'LOCALRSS' || readerState().status !== 'ready') return;
+    const serviceUse = window.CList.serviceAccess?.capture('LOCALRSS');
     const target = {
         account: structuredClone(localrssCurrentAccount), accountKey: context.accountKey,
         headers: { ..._localrssAuthHeaders() }, filter: localrssReadState().filter,
         root: null, closed: false, pending: false, statsId: 0,
     };
     target.current = () => _localrssOptionsTarget === target && !target.closed
+        && (!serviceUse || serviceUse.current())
         && context.isAccountCurrent() && !!target.root?.isConnected;
     target.close = () => { target.closed = true; target.disposePresentation?.(); };
     target.show = filter => {

@@ -52,7 +52,7 @@ function fixture() {
         } },
     };
 
-    const ctx = vm.createContext({ console: { error() {} },
+    const ctx = vm.createContext({ structuredClone, console: { error() {} },
         window: { CList, openEventEditor: (owner, event) => openEventEditorCalls.push([owner, event]) },
         beginCollectionSession(options = {}) {
             return { username: CList.state.username, storeUrl: CList.config.flaskSiteUrl, token: options.token || token, encKey: options.encKey };

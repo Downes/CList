@@ -2,6 +2,7 @@ function annotateSetupGate() { let resolve; const promise = new Promise(yes => {
 function annotateSetupFixture(initial = {}) {
     const account = oauthAccountFixture(), root = document.createElement('div'); document.body.appendChild(root);
     window.CList.schemas.Annotate = {}; window.CList.defaults = { ANNOTATIONS: initial.defaultServer || 'https://annotations.invalid' };
+    publishServicePreferencePolicy(createServiceTypePreferences(), () => true);
     const calls = [], effects = [], behavior = { ...initial }; let finished = 0;
     globalThis.fetch = async (url, options) => {
         calls.push([url, options]);

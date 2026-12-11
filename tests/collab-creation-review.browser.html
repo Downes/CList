@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Start document content review</title>
+<h1>Start document content review</h1>
+<p>Actual review controller/view and shared dialog builder. Synthetic editor/session/Save handoff; no document changes or external requests.</p>
+<pre id="result">Checking…</pre>
+<script>window.CList={ui:{},state:{}};</script>
+<script src="../js/ui.js?v=2026-12-10.46"></script>
+<script>function showModal(body){document.getElementById('generic-modal')?.remove();const root=document.createElement('div');root.id='generic-modal';root.appendChild(body);document.body.appendChild(root);}</script>
+<script src="../js/collab_creation_view.js?v=2026-12-10.46"></script>
+<script src="../js/collab_creation.js?v=2026-12-10.46"></script>
+<script src="helpers/collab-creation-review-fixture.js?v=2026-12-10.46"></script>
+<script>
+(async()=>{let count=0;try{await runCollabCreationReviewChecks((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

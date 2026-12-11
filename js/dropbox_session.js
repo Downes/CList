@@ -12,11 +12,13 @@ function captureDropboxSession(found, permission = null) {
         token: getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN),
         key: found.account.key, expectedValue: found.account.value,
         data: structuredClone(found.parsedValue), permission };
+    capture.serviceUse = window.CList.serviceAccess?.capture('Dropbox');
     assertDropboxSession(capture);
     return capture;
 }
 /** @param {CListDropboxSession} capture */
 function assertDropboxSession(capture) {
+    capture.serviceUse?.assert();
     if (!capture.username || !capture.token || capture.username !== window.CList.state.username
         || capture.storeUrl !== window.CList.config.flaskSiteUrl
         || capture.token !== getSiteSpecificCookie(capture.storeUrl, window.CList.keys.ACCESS_TOKEN)) {

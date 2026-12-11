@@ -4,6 +4,16 @@ AI coding tools must begin each coding session with
 [CList first principles for AI](ai/first-principles.md), the compact design context
 derived from the [full article](first-principles-for-learning.md).
 
+Account-aware JavaScript loading is planned in the
+[AI implementation plan and progress map](ai/selective-loading-plan.md).
+Current startup behaviour remains documented in [Startup sequence](startup.md).
+The [S01 findings and baseline protocol](selective-loading.md) and
+[complete script snapshot](ai/selective-loading-inventory.md) record the initial audit.
+
+Future service requests and confirmed letter categories are tracked in the
+[Planned services support list](planned-services.md).
+Broader planned work, including additional proxy servers, is in the [roadmap](roadmap.md).
+
 | Area | Audience | Starting point |
 |---|---|---|
 | This `docs/` directory | People using CList and service developers seeking an explanation | [Testing CList](testing.md) and [How CList publishes your work](publish_structure.md), including the service API and detailed technical reference |

@@ -2,7 +2,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const { menuShellDocument } = require('./helpers/menu-shell-dom.cjs');
 const document = menuShellDocument();
 const context = vm.createContext({ document, structuredClone, URL, console: { error() {} }, window: { CList: { state: {}, config: {} }, addEventListener() {} } });
-for (const name of ['account-state', 'ui', 'oauth_account_workflow', 'oauth_account', 'oauth_account_view', 'oauth-client', 'account-setup', 'account-setup-view', 'mastodon_setup', 'mastodon_setup_view']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
+for (const name of ['service-catalog', 'service-preferences-state','service-preferences-workflow','account-state', 'ui', 'oauth_account_workflow', 'oauth_account', 'oauth_account_view', 'oauth-client', 'account-setup', 'account-setup-view', 'mastodon_setup', 'mastodon_setup_view']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
 context.buildDialogModal = context.window.CList.ui.buildDialogModal;
 vm.runInContext('OAuthClient.onCallback = () => {};', context);
 for (const name of ['mastodon', 'mastodon_account']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);

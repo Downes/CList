@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>LocalRSS selective loading and enablement</title>
+<link rel="stylesheet" href="../css/interface.css">
+<h1>LocalRSS selective loading and enablement</h1>
+<p>Version 2026-12-07.8. Production core loading/settings/guards, LocalRSS requests,
+resolution, row actions, OPML and shared collection operations. Delivery, KV, crypto,
+sessions, HTTP and relevant views are mocked. No real probe, feed changes, import,
+database creation or file writes. PublicFeed remains independent.</p>
+<pre id="result">Checking...</pre>
+<script>window.CList={state:{},config:{},ui:{},readers:{},defaults:{LOCALRSS:'https://public.invalid'}};window.fetch=()=>Promise.reject(Error('Unexpected external request'));</script>
+<script src="../js/utilities.js?v=2026-12-07.23"></script>
+<script src="../js/feature-plan.js?v=2026-12-08.4"></script>
+<script src="../js/feature-loader.js?v=2026-12-07.8"></script>
+<script src="../js/app-startup.js?v=2026-12-08.4"></script>
+<script src="../js/service-catalog.js?v=2026-12-10.11"></script>
+<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
+<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
+<script src="../js/account-state.js?v=2026-12-07.23"></script>
+<script src="../js/session-lifecycle-workflow.js?v=2026-12-07.8"></script>
+<script src="../js/session-lifecycle.js?v=2026-12-07.8"></script>
+<script src="../js/service-preferences.js?v=2026-12-08.1"></script>
+<script src="../js/service-preferences-view.js?v=2026-12-07.23"></script>
+<script src="../js/localrss_shared.js?v=2026-12-07.8"></script>
+<script src="../js/localrss.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_requests.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_view.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_row_view.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_reader.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_actions.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_options_view.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_options.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_feeds_view.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_feeds.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_opml_requests.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_opml_view.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_opml.js?v=2026-12-07.8"></script>
+<script src="../js/public-feeds.js?v=2026-12-10.39"></script>
+<script src="../js/public-feed-requests.js?v=2026-12-07.8"></script>
+<script src="../js/public-feed-editor.js?v=2026-12-10.37"></script>
+<script src="../js/collection-browser.js?v=2026-12-07.8"></script>
+<script src="helpers/startup-foundation-fixture.js?v=2026-12-07.8"></script>
+<script src="helpers/service-settings-fixture.js?v=2026-12-07.8"></script>
+<script src="helpers/discord-loading-fixture.js?v=2026-12-07.8"></script>
+<script src="helpers/localrss-enablement-fixture.js?v=2026-12-07.8"></script>
+<script>
+(async()=>{
+    const result=document.getElementById('result');let count=0;
+    try{
+        for(const [name,run] of localrssEnablementCases){
+            result.textContent='Checking: '+name;let timer;
+            try{await Promise.race([run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;}),
+                new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),4000);})]);}
+            finally{clearTimeout(timer);}
+        }
+        result.textContent='PASS: '+count+' checks';
+    }catch(error){console.error(error);result.textContent='FAIL: '+error.message;}
+})();
+</script>

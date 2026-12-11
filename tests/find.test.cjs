@@ -10,6 +10,7 @@ function fixture(){
  const ctx=vm.createContext({window:{CList},structuredClone,AbortController,URL,URLSearchParams,console:{log(){},error(){}},
   escapeHtml:value=>String(value),document:{getElementById:id=>root.querySelector('#'+id),createElement:tag=>new Element(tag)},
   openLeftInterface:panel=>{left.innerHTML='';left.appendChild(panel);},
+  buildDialogModal:(title,body,specs)=>{const old=root.querySelector('#generic-modal');old?.remove();const modal=new Element();modal.id='generic-modal';modal.appendChild(body);root.appendChild(modal);const close=()=>modal.remove();const buttons=specs.map(spec=>{const button=new Element('button');button.textContent=spec.label;button.onclick=()=>spec.onClick(close);modal.appendChild(button);return button;});return{close,buttons};},
   getSiteSpecificCookie:()=>token,showErrorModal:message=>errors.push(message),showServiceError:(container,title,message)=>serviceErrors.push({container,title,message}),
   createFeedHeader:title=>{const el=new Element('h2');el.textContent=title;return el;},
   makeListing:item=>{const el=new Element('div');el.className='result';el.textContent=item.title;return el;},
@@ -36,7 +37,7 @@ test('Find filters providers, validates empty query, captures input events and i
  const f=fixture(),calls=[];
  f.CList.readers.test={label:'Test',supportsFindContext:true,search:async(query,context)=>calls.push({query,context})};
  f.CList.readers.hidden={label:'Hidden',hidden:true,search(){throw Error('Hidden');}};f.ctx.playFind();
- await f.button('Test').onclick();assert.deepEqual(f.errors,['Please enter a search term.']);assert.equal(calls.length,0);
+ await f.button('Test').onclick();assert.deepEqual(f.errors,[]);assert.ok(f.root.querySelector('#generic-modal'));assert.equal(calls.length,0);
  assert.equal(f.left.textContent.includes('Hidden'),false);f.type(' captured & title ');f.input().value='DOM tampering';await f.button('Test').onclick();
  assert.equal(calls[0].query,'captured & title');assert.equal(f.CList.state.find.requestQuery,'captured & title');
  assert.equal(JSON.stringify(f.CList.state.find).includes('private-token'),false);
@@ -245,3 +246,19 @@ test('OpenAlex and Commons registry bindings keep captured row actions across pa
   f.type('Replacement');await f.button(key==='openalex'?'OpenAlex':'Wikimedia Commons').onclick();await open.click();assert.equal(calls.length,2);
  }
 });
+
+ test('empty Find opens a query dialog; Enter submits to the selected provider and synchronizes the input',async()=>{
+ const f=fixture(),calls=[];f.CList.readers.test={label:'Test',supportsFindContext:true,search:async query=>calls.push(query)};
+ f.ctx.playFind();await f.button('Test').onclick();const modal=f.root.querySelector('#generic-modal'),input=modal.querySelector('input'),form=modal.querySelector('form');
+ input.value='   ';form.listeners.submit({preventDefault(){}});assert.equal(calls.length,0);assert.ok(f.root.querySelector('#generic-modal'));
+ input.value=' Dialog query ';form.listeners.submit({preventDefault(){}});await Promise.resolve();
+ assert.deepEqual(calls,['Dialog query']);assert.equal(f.input().value,'Dialog query');assert.equal(f.CList.state.find.query,'Dialog query');assert.equal(f.root.querySelector('#generic-modal'),null);
+ });
+ test('Find dialog Cancel and stale panel/session submissions do not search',async()=>{
+ for(const action of ['cancel','session','panel']){const f=fixture(),calls=[];f.CList.readers.test={label:'Test',supportsFindContext:true,search:async query=>calls.push(query)};
+ f.ctx.playFind();await f.button('Test').onclick();const modal=f.root.querySelector('#generic-modal'),form=modal.querySelector('form');modal.querySelector('input').value='Old';
+ if(action==='cancel')await modal.querySelectorAll('button').find(button=>button.textContent==='Cancel').onclick();
+ if(action==='session')f.CList.state.username='other';if(action==='panel')f.ctx.invalidateFindPanel();
+ form.listeners.submit({preventDefault(){}});await Promise.resolve();assert.equal(calls.length,0,action);assert.equal(f.CList.state.find.query,'',action);
+ }
+ });

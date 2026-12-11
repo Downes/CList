@@ -117,6 +117,7 @@ function togglePublishSelection(key) {
 
 // Compatibility entry point used by account refresh and the Post action.
 function populatePostOptions(accounts) {
+    if (typeof availableServiceAccounts === 'function') accounts = availableServiceAccounts(accounts);
     const selectedKeys = reconcilePublishSelection(accounts);
     window.CList.ui.publishing.mount(accounts, {
         selectedKeys, busy: window.CList.state.publishing.busy,
@@ -176,8 +177,19 @@ async function postAll() {
     try {
         view.setBusy(true);
         const annotationSession = typeof captureAnnotationSession === 'function' ? captureAnnotationSession() : undefined;
+        // Capture before editor APIs or account refresh can wait. Never revive old work.
+        const access = window.CList.serviceAccess, serviceUses = new Map();
+        if (access) for (const key of publishing.selectedAccountKeys) {
+            const record = window.CList.accounts.find(account => account.key === key);
+            const data = record && parseAccountValue(record);
+            if (data) serviceUses.set(data.type, access.capture(data.type));
+        }
         const request = await capturePublicationRequest();
-        if (request) return await _postAllSelected(request, annotationSession, completion);
+        if (request) return await _postAllSelected(request, annotationSession, completion, access ? type => {
+            const guard = serviceUses.get(type);
+            if (!guard) throw new Error('The selected publishing account changed. Review destinations before publishing.');
+            return guard;
+        } : undefined);
         publishing.operation = { ...publishing.operation, status: 'cancelled' };
         return null;
     } catch (error) {
@@ -197,7 +209,7 @@ async function postAll() {
  * @param {CListPublicationRequest} request
  * @returns {Promise<CListPublishingOutcome>}
  */
-async function _postAllSelected(request, annotationSession, completion) {
+async function _postAllSelected(request, annotationSession, completion, captureService) {
     const view = window.CList.ui.publishing;
     const publishing = window.CList.state.publishing;
     view.begin();
@@ -206,6 +218,7 @@ async function _postAllSelected(request, annotationSession, completion) {
     const accounts = structuredClone(loaded);
     const outcome = await runPublishingWorkflow(request, {
         accounts, publishers: window.CList.publishers, parseAccount: parseAccountValue, annotationSession,
+        captureService,
         toText: html => removeHtml(html),
         onUpdate: update => {
             publishing.operation = applyPublishingUpdate(publishing.operation || {

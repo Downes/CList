@@ -5,6 +5,13 @@ const accountReauthorizationPrefix = window.CList.keys.OAUTH_STATE_PREFIX;
 function accountReauthorizationGate() { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; }
 function accountReauthorizationFixture(type = 'Mastodon') {
     const account = oauthAccountFixture(), behavior = {}, redirects = [], calls = [], requests = [], state = new Map([['unrelated', 'keep']]);
+    // This form fixture begins after startup. Supply explicit ready policy;
+    // restoration/failure behaviour is exercised by preference-restoration tests.
+    window.CList.serviceAccess = createServiceAccessController({
+        policy: () => ({phase:'ready',preferences:createServiceTypePreferences()}),
+        captureOwner: () => { const source=captureOAuthIssuerSource(); return () => currentOAuthIssuerSource(source); },
+        types:['Mastodon','Bluesky'],
+    });
     const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
     window.CList.keys.OAUTH_STATE_PREFIX = accountReauthorizationPrefix;
     Object.assign(window.CList.schemas, accountReauthorizationSchemas); Object.assign(window.CList.accountHooks, accountReauthorizationHooks);

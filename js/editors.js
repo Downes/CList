@@ -18,12 +18,12 @@ const EDITOR_TEST_VERSION = '2026-11-23.17';
 // Name of the current editor
 let currentEditor = 'texteditor'; // Default editor is plain text
 
-// The specific account (raw kvstore entry) backing the current editor, if any —
+// The specific account (raw kvstore entry) backing the current editor, if any â€”
 // e.g. which Etherpad account is active. null for built-in, non-account-backed editors.
 let currentEditorAccount = null;
 
 // Content waiting to be loaded into the next editor that is initialized.
-// Shape: { type: string, value: string } — set by switchToEditor() when carrying content, consumed by loadPredefinedContent().
+// Shape: { type: string, value: string } â€” set by switchToEditor() when carrying content, consumed by loadPredefinedContent().
 let pendingContent = null;
 
 // The My Pages row currently represented by the editor's content, or null. Set by
@@ -40,40 +40,40 @@ let currentLoadedPage = null;
 //   label         {string}   Human-readable name shown in the editor picker UI.
 //   icon          {string}   Material Icons name shown beside the label (e.g. 'edit').
 //   contentTypes  {string[]} MIME types this editor's loadContent() can genuinely accept
-//                            (e.g. ['text/html']). Empty array means none — the editor
+//                            (e.g. ['text/html']). Empty array means none â€” the editor
 //                            doesn't support loading generic file/page content at all
 //                            (e.g. collection, whose items load via a separate, structured
-//                            path) — it is never treated as "accepts anything".
+//                            path) â€” it is never treated as "accepts anything".
 //   requiresAccount {bool}   true if this editor needs a kvstore account with permission 'e'
 //                            and a matching type field (e.g. Etherpad). false for built-ins.
 //   isActive()     {function, optional} requiresAccount editors only: returns true if there's
 //                            already a live connection to resume even without a matching saved
-//                            account (e.g. an active guest Etherpad session) — lets the switcher
+//                            account (e.g. an active guest Etherpad session) â€” lets the switcher
 //                            offer a way back in without requiring a saved account.
 //   initialize()             Set currentEditor, create/show DOM, call loadPredefinedContent().
 //                            Must be idempotent: if the editor's DOM/connection already exists
-//                            and represents what's being asked for, just show it — don't rebuild
+//                            and represents what's being asked for, just show it â€” don't rebuild
 //                            or reset state. This is what lets editors "stay open": switching
 //                            away and back resumes exactly where you left off.
 //   getContent()             Return current editor content as a string.
 //   loadContent({type,value}, itemId?)
 //                            Insert/append content at cursor. type is a MIME type string.
 //   setContent(value)        {function, optional} Replace the entire editor body (no cursor
-//                            semantics). Local editors only (texteditor, tinymce) — omit it for
+//                            semantics). Local editors only (texteditor, tinymce) â€” omit it for
 //                            account-backed/collaborative editors (collab, etherpad, collection)
 //                            rather than attempting collaborative-doc replace. Used by
 //                            loadSavedPage()'s New/Replace options.
 //   insertLink({content, entryUrl, feedTitle, reference})  {function, optional} "Direct"
-//                            placement from a feed entry — arrow-click (selection or entry
+//                            placement from a feed entry â€” arrow-click (selection or entry
 //                            summary), a drag straight out of an entry, or a drag out of a
 //                            window opened via openInBrowser (where content is THAT window's
 //                            own selection, not the entry's). content is {type, value}, same
 //                            shape as loadContent's first argument. reference is the full
 //                            reference object to push (pass to pushAndDisplayReference, or the
-//                            editor's own equivalent) — not an itemId, since the source may have
+//                            editor's own equivalent) â€” not an itemId, since the source may have
 //                            no backing DOM element.
 //   insertLinkVia({content, linkedUrl, linkedTitle, entryUrl, authorOrFeedTitle, reference})
-//                            {function, optional} "Indirect" placement — content dragged out of
+//                            {function, optional} "Indirect" placement â€” content dragged out of
 //                            a window opened via openDescriptionLink (a link found INSIDE a feed
 //                            entry, distinct from the entry's own URL). linkedUrl/linkedTitle
 //                            identify the dragged-from page; entryUrl/authorOrFeedTitle
@@ -86,7 +86,7 @@ let currentLoadedPage = null;
 //           label: 'My Editor',
 //           contentTypes: ['text/html'],
 //           requiresAccount: false,
-//           initialize: () => { currentEditor = 'myeditor'; /* … */ loadPredefinedContent('myeditor'); },
+//           initialize: () => { currentEditor = 'myeditor'; /* â€¦ */ loadPredefinedContent('myeditor'); },
 //           getContent: () => { /* return content string */ },
 //           loadContent: ({ type, value }, itemId) => { /* insert value into editor */ }
 //       };
@@ -113,7 +113,7 @@ function _insertIntoTextarea(text) {
 //
 // Each entry in editorHandlers may optionally define:
 //     editorFunctions:  A set of functions the editor supports, rendered as buttons in the
-//                        shared #editor-menu bar — the editor-side equivalent of a reader's
+//                        shared #editor-menu bar â€” the editor-side equivalent of a reader's
 //                        feedFunctions (reader.js), rendered by setupFeedButtons (interface.js).
 //                        { 'Funcname': function() { } }  // label shown on the button
 //                    Populated automatically by setupEditorButtons() (below), called from
@@ -132,8 +132,6 @@ const editorHandlers = {
 
             currentEditor = 'texteditor';
             // alert(window.CList.config.flaskSiteUrl);
-            etherpadUsername = getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.USERNAME);
-            if (!etherpadUsername) { etherpadUsername = 'user' + Math.floor(Math.random() * 1000); }
             // closeAllEditors();
 
             // Check whether textEditorDiv exists; if it doesn't, create it
@@ -181,7 +179,7 @@ const editorHandlers = {
             return textarea.value.trim();
         },
         loadContent: ({ type, value }, itemId) => {
-            // Strip HTML tags when receiving HTML content — the text editor works in plain text
+            // Strip HTML tags when receiving HTML content â€” the text editor works in plain text
             const itemContent = (type === 'text/html') ? cleanHTMLContent(value) : value;
             _insertIntoTextarea(itemContent);
 
@@ -253,7 +251,7 @@ function closeAllEditors() {
 }
 
 // Load content into the active editor.
-// content must be { type: string, value: string } — e.g. { type: 'text/html', value: '<p>…</p>' }
+// content must be { type: string, value: string } â€” e.g. { type: 'text/html', value: '<p>â€¦</p>' }
 function loadContent(content, itemId) {
     const handler = editorHandlers[currentEditor];
     if (handler && typeof handler.loadContent === 'function') {

@@ -195,7 +195,7 @@ function advertiseDiscussion(origin) { return getP2pDiscussionActions().begin('c
  * Starts an interval that periodically sends a heartbeat to keep the discussion active.
  */
 function startHeartbeat(target = {}) { return startP2pHeartbeat(target); }
-function stopHeartbeat() { return getP2pHeartbeat().stop(); }
+function stopHeartbeat() { return stopP2pHeartbeat(); }
 
 /**
  * refreshDiscussions()
@@ -243,3 +243,6 @@ function findEtherpadLink(content, sender) {
 function loadIdentityKey(isCurrent = captureP2pSessionGuard()) { return getP2pIdentity().key(isCurrent); }
 function signMessage(message) { return getP2pIdentity().sign(message); }
 function verifySignature(message, signature, peerId) { return getP2pIdentity().verify(message, signature, peerId); }
+
+// Register only after the ordered Chat implementation has evaluated.
+window.CList.chatEntryHandlers={open:playChat,share:captured=>getP2pShare().enqueue(captured.itemId,captured)};

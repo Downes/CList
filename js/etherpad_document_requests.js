@@ -1,5 +1,7 @@
 // Explicit Etherpad transport. No DOM, feedback or mutable account reads.
 async function requestEtherpadDocument(target, method, params, deps) {
+    if (typeof window !== 'undefined') window.CList?.serviceAccess?.capture('Etherpad').assert();
+
     const writing = !['getHTML', 'getText'].includes(method);
     let response, result;
     try {
@@ -15,6 +17,7 @@ async function requestEtherpadDocument(target, method, params, deps) {
         if (writing && error.uncertain === undefined) error.uncertain = true;
         throw error;
     }
+
     if (!result || typeof result !== 'object') { const error = new Error('Etherpad returned an invalid response.'); error.uncertain = writing; throw error; }
     if (result.error) { const error = new Error(String(result.error)); error.uncertain = writing; throw error; }
     // Code 1 alone is not proof that a pad exists (it also denotes invalid arguments).
@@ -24,15 +27,18 @@ async function requestEtherpadDocument(target, method, params, deps) {
     return method === 'createPad' ? { created: true } : (result.data ?? result);
 }
 async function readEtherpadGuestDocument(target, deps) {
+
     const url = target.webBase + '/p/' + encodeURIComponent(target.pad) + '/export/html';
     const response = await deps.fetch(target.proxy + '?url=' + encodeURIComponent(url), { headers: target.headers });
     if (!response.ok) throw new Error('Etherpad export failed (HTTP ' + response.status + ').');
     const text = await response.text();
+
     let result; try { result = JSON.parse(text); } catch { return text; }
     if (result?.error) throw new Error(String(result.error));
     return text;
 }
 async function writeEtherpadGuestDocument(target, html, deps) {
+
     const form = new FormData(); form.append('url', target.webBase + '/p/' + encodeURIComponent(target.pad) + '/import');
     form.append('file', new Blob([html], { type: 'text/html' }), 'content.html');
     try {

@@ -14,6 +14,7 @@ function editorControlsOption(option, fallbackIcon) {
     return button;
 }
 window.CList.ui.editorControls = {
+    isOpen() { const panel=document.getElementById('load-instructions'); return !!panel?.isConnected && panel.style.display !== 'none'; },
     sources(options) {
         const root = window.CList.ui.view.loadOptions;
         if (!root) return;

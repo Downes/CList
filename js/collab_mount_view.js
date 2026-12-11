@@ -3,7 +3,7 @@ function ensureCollabMountStyles(doc = document) {
         const s = doc.createElement('style')
         s.id = 'collab-styles'
         s.textContent = `
-            #collabDiv { display: flex; flex-direction: column; height: 100%; position: relative; }
+            #collabDiv { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; position: relative; }
             #collab-share-post-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
                 z-index: 20; display: flex; flex-direction: column;
                 padding: 12px; border: 1px solid; border-radius: 4px; }
@@ -21,7 +21,7 @@ function ensureCollabMountStyles(doc = document) {
             #collab-who { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; flex: 1; padding: 0 4px; }
             .collab-user { font-size: 0.75em; white-space: nowrap; }
             #collab-status { font-size: 0.75em; }
-            #collab-editor-container { flex: 1; overflow-y: auto; border: 1px solid;
+            #collab-editor-container { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; border: 1px solid;
                                        border-radius: 4px; }
             #tiptap-editor .ProseMirror { outline: none; min-height: 200px; padding: 10px; }
             #tiptap-editor .ProseMirror p { margin: 0.5em 0; }
@@ -55,7 +55,7 @@ function createCollabMountView(pane, doc = document) {
                 zone.appendChild(element); root.appendChild(zone); pane.appendChild(root);
             } else { zone = root.querySelector('#collab-editor-container'); element = root.querySelector('#tiptap-editor'); }
             if (!zone || !element) throw Error('The collaboration editor surface is incomplete.');
-            root.style.display = 'block';
+            root.style.display = 'flex';
         },
         alive: () => !!pane?.isConnected && !!root && doc.getElementById('collabDiv') === root &&
             doc.getElementById('collab-editor-container') === zone && doc.getElementById('tiptap-editor') === element && pane.contains(root),

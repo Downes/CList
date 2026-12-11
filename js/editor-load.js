@@ -59,6 +59,9 @@ function cancelEditorLoad(operation, review = false) {
     } catch (error) { window.CList.ui.editorLoad.error(error); }
 }
 function editorLoadCapabilities() {
+    if (typeof editorFeatureCandidates === 'function') {
+        return editorFeatureCandidates(editorHandlers, typeof isRegistered === 'function' && isRegistered(), true);
+    }
     return Object.entries(editorHandlers).filter(([, handler]) => typeof handler.initialize === 'function'
         && !handler.requiresAccount && !(typeof handler.visible === 'function' && !handler.visible()))
         .map(([key, handler]) => ({ key, label: handler.label || key, icon: handler.icon,
@@ -125,8 +128,12 @@ function editorCollectionOwnerCurrent(operation) {
 async function selectEditorRepresentation(operation, key, choices) {
     if (!currentEditorLoad(operation)) return;
     const representations = choices || editorLoadRepresentations(operation.content, operation.page, editorLoadCapabilities());
-    const selected = representations[key], handler = editorHandlers[key];
-    if (!selected || !handler || !editorLoadCapabilities().some(capability => capability.key === key)) throw new Error('No local editor is available for this content type.');
+    const selected = representations[key];
+    if (!selected || !editorLoadCapabilities().some(capability => capability.key === key)) throw new Error('No local editor is available for this content type.');
+    if (!editorHandlers[key] && typeof ensureEditorImplementation === 'function' && !await ensureEditorImplementation(key, () => currentEditorLoad(operation))) return;
+    if (!currentEditorLoad(operation)) return;
+    const handler = editorHandlers[key];
+    if (!handler) throw new Error('No local editor is available for this content type.');
     operation.content = structuredClone(selected); operation.key = key; operation.handler = handler;
     editorLoadPhase(operation, 'reviewing', key);
     let existing = '';

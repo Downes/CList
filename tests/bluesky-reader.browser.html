@@ -44,10 +44,10 @@ function context(id=generation,selected=account){return{accountKey:selected,sign
  next:async load=>{if(id!==generation||selected!==account)return;return load(context(++generation,selected));},
  navigate:async load=>{if(selected!==account)return;return load(context(++generation,selected));}};}
 </script>
-<script src="../js/bluesky.js"></script>
-<script src="../js/bluesky_requests.js"></script>
+<script src="../js/bluesky.js?v=2026-12-06.12"></script>
+<script src="../js/bluesky_requests.js?v=2026-12-06.12"></script>
 <script src="../js/bluesky_view.js"></script>
-<script src="../js/bluesky_reader.js"></script>
+<script src="../js/bluesky_reader.js?v=2026-12-06.12"></script>
 <script>
 (async()=>{
  let checks=0;const check=(ok,label)=>{if(!ok)throw Error(label);checks++;};const tick=()=>new Promise(resolve=>setTimeout(resolve,0));

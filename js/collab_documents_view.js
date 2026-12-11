@@ -8,12 +8,12 @@ function createCollabDocumentsView(doc = document, ui = window.CList.ui.view) {
         alive,
         loading: () => message('Loading documents…'),
         show(documents, select, title) {
-            message(documents.length ? 'Select a document to open' : 'No documents yet — enter a document ID in the Collab editor to create one.');
+            message(documents.length ? documents.length + ' documents — select one to open' : 'No documents yet — enter a document ID in the Collab editor to create one.');
             const list = doc.createElement('div'); list.className = 'account-list'; root.appendChild(list);
             documents.forEach(record => {
                 const button = doc.createElement('button'); button.className = 'btn-small account-button';
                 const icon = doc.createElement('span'); icon.className = 'material-icons'; icon.textContent = 'article';
-                const name = doc.createElement('span'); name.textContent = record.title || title(record.id); button.append(icon, name);
+                const name = doc.createElement('span'); name.textContent = record.title || 'Untitled document · ' + title(record.id); button.title = record.id; button.append(icon, name);
                 const current = () => alive() && button.isConnected && button.parentNode === list && list.parentNode === root;
                 button.onclick = () => { if (current()) return select(record, current); };
                 list.appendChild(button);

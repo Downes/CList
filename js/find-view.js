@@ -63,6 +63,28 @@
         invalidQuery() {
             showErrorModal('Please enter a search term.', { title: 'Search Term Required' });
         },
+        setQuery(value) {
+            const input=panel?.querySelector('#find-input');if(input)input.value=value;
+        },
+        requestQuery({providerLabel,isCurrent,submit}) {
+            const form=document.createElement('form');
+            const label=document.createElement('label');label.textContent='Search term';
+            const input=document.createElement('input');input.type='search';input.className='find-input';input.required=true;
+            label.appendChild(input);form.appendChild(label);
+            const dialog=buildDialogModal('Search '+providerLabel,form,[
+                {label:'Cancel',secondary:true,onClick:()=>close()},
+                {label:'Search',onClick:()=>send()},
+            ]);
+            const modal=document.getElementById('generic-modal');
+            const close=()=>{if(document.getElementById('generic-modal')===modal)dialog.close();};
+            const send=()=>{if(document.getElementById('generic-modal')!==modal)return;
+                if(!isCurrent()){close();return;}const query=input.value.trim();
+                if(!query){input.focus();return;}submit(query);};
+            form.addEventListener('submit',event=>{event.preventDefault();send();});
+            input.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();close();}});
+            input.focus();
+            return close;
+        },
         render(items, options, isCurrent = () => true) {
             const container = feedContainer();
             if (!container || !isCurrent()) return;

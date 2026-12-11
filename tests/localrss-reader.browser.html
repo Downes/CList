@@ -6,7 +6,7 @@
 <div id="left-pane-body"></div><div id="left-content"></div><div id="selectedAccount"></div>
 <div id="feed-menu"></div><div id="feed-container"></div>
 <script>
-window.CList = { defaults: { LOCALRSS: 'https://rss.invalid' }, schemas: {}, accountHooks: {}, config: { flaskSiteUrl: 'https://fixture.invalid' }, keys: { ACCESS_TOKEN: 'access_token' },
+window.CList = { defaults: { LOCALRSS: 'https://rss.invalid' }, schemas: {}, accountHooks: {}, config: { flaskSiteUrl: 'https://fixture.invalid' }, keys: { SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN: 'access_token' },
  state: { username: 'fixture' }, accounts: [], readers: {} };
 let fixtureToken = 'fixture-token';
 window.getSiteSpecificCookie = () => fixtureToken;
@@ -20,27 +20,31 @@ window.toggleTranslation = () => {};
 window.fetch = () => { throw Error('Unexpected network request'); };
 </script>
 <script src="../js/ui.js"></script>
-<script src="../js/account-state.js"></script>
+<script src="../js/service-catalog.js?v=2026-12-10.11"></script>
+<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
+<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
+<script src="../js/account-state.js?v=2026-12-07.23"></script>
 <script src="../js/reader-state.js"></script>
 <script src="../js/action-menu-view.js?v=2026-11-20.23"></script>
 <script src="../js/action-menu.js?v=2026-11-20.23"></script>
 <script src="../js/menu-shell-view.js?v=2026-11-21.2"></script>
 <script src="../js/menu-shell.js?v=2026-11-21.1"></script>
 <script src="../js/reader-view.js?v=2026-11-21.1"></script>
-<script src="../js/reader.js"></script>
-<script src="../js/localrss.js"></script>
-<script src="../js/localrss_requests.js"></script>
+<script src="../js/reader.js?v=2026-12-06.13"></script>
+<script src="../js/localrss_shared.js?v=2026-12-07.8"></script>
+<script src="../js/localrss.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_requests.js?v=2026-12-07.8"></script>
 <script src="../js/localrss_view.js"></script>
 <script src="../js/localrss_row_view.js?v=2026-11-20.1"></script>
 <script src="../js/localrss_reader.js"></script>
-<script src="../js/localrss_actions.js"></script>
+<script src="../js/localrss_actions.js?v=2026-12-07.8"></script>
 <script src="../js/localrss_options_view.js?v=2026-11-21.2"></script>
-<script src="../js/localrss_options.js?v=2026-11-21.2"></script>
+<script src="../js/localrss_options.js?v=2026-12-07.8"></script>
 <script src="../js/localrss_feeds_view.js"></script>
 <script src="../js/localrss_feeds.js"></script>
-<script src="../js/localrss_opml_requests.js"></script>
-<script src="../js/localrss_opml_view.js"></script>
-<script src="../js/localrss_opml.js"></script>
+<script src="../js/localrss_opml_requests.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_opml_view.js?v=2026-12-07.8"></script>
+<script src="../js/localrss_opml.js?v=2026-12-07.8"></script>
 <script>
 (async () => {
  const check = (value, label) => { if (!value) throw Error(label); };

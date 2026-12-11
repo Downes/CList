@@ -1,5 +1,93 @@
 # CList Account Schema System
 
+## Public-feed editing readiness (2026-12-10)
+
+PublicFeed account schema and Edit Feed Collection hook stay in common public-
+feeds.js. Existing personal import/open/save operations register through
+CList.publicFeedMembership in public-feed-editor.js. Common compatibility functions
+prepare that group through the shared loader when absent, capturing original
+inputs/session/caller and shared service access. Implementation remains eager until
+the next gate. Fixture26/manual existing-personal collection checks user-pending.
+
+## Collab schema ownership (2026-12-10)
+
+collab_account.js registers the Collab generic edit schema and custom setup factory
+together. Account readiness no longer depends on editor evaluation for schema
+availability. The declaration is unchanged; core remains eager pending its separate
+cold-loading validation. Boundary fixture21 and normal edit-form check user-pending.
+
+## S09f9a Annotate account setup - user validation pending (2026-12-07)
+
+S09f8 is complete: user reported PASS: 26 loading checks, Collab New Account works,
+and Collab, Slides and LaTeX editors work. These are user-reported normal-app checks,
+not evidence of live registration or WebSocket synchronization.
+
+Split Annotate account setup from the shared annotation/editor path. The existing
+four setup files (workflow, controller, view, factory) form annotate-setup with
+accountType Annotate. Existing startup/account reconciliation/picker readiness loads
+these once for configured/selected accounts. Guests and unconfigured startup omit
+them. Moved annotationSetupAccount default metadata into common post-login.js so
+new-user default registration remains independent of account setup UI loading.
+Flat script order, saved account data and registration receipts are unchanged.
+
+This is S09f9a, not completion of the whole Annotate integration. The five shared
+annotation service files and eight editor files remain common because navigation,
+quote insertion, discovery, readers and other annotation providers use them. No
+Annotate switch was added. Preserve local drafts, native files, references, body
+fallback and shared publication workflows. Next S09f9b: map/extract shared editor
+and cross-provider helpers before making remaining native service code optional.
+Do not make navigation force-load the optional account setup group.
+
+314 focused Node tests pass: 139 annotation/setup/post-login/accounts/navigation/
+startup tests and 175 previous service-loading/profile tests. Production ordering
+passes all 262,144 combinations of 18 account types; 381 scripts total, 15 foundation,
+297 common. Actual shared/editor script evaluation registers the local annotation
+handler without setup code or network requests; late setup evaluation registers the
+existing account factory. Delivery, credentials, storage and service effects are
+mocked. Corrected an older annotation-file test's missing ensureTinyMCE stub; its
+existing readiness/fallback checks now run against the declared editor dependency.
+
+User fixture: https://localhost:51888/tests/annotate-loading.browser.html?v=2026-12-07.26
+Expected PASS: 26 checks. This tests shared startup/picker delivery behavior with
+mocks; it does not test live annotation service requests or registration.
+Normal local CList: open Annotate New Account without saving; confirm Annotate editor
+opens, accepts a citation/quote and retains editable draft text. Confirm normal
+reading/editor choices remain available. No Send/publication or account write needed.
+S09f9a awaits user confirmation before S09f9b.
+
+## S09f8 Collab account setup - user validation pending (2026-12-07)
+
+S09f7 completed: user reported PASS: 22 checks and normal Calendar functions worked.
+Disabling Calendar removed subscriptions while retaining local Calendar reading and
+Event editor, as intended. This is separate user evidence from the Node checks.
+
+Collab's three account setup/controller/view/factory scripts now have accountType
+Collab in the existing startup manifest. Configured accounts load them once; a first
+account uses shared picker readiness; guests/unconfigured startup omit them.
+Moved collabSetupAccount default metadata to common post-login.js, preserving new
+registration/default-account setup without eager account UI. The registration data
+workflow remains common in its original order. Full flat script order is unchanged.
+No account data shape or registration receipt/recovery behavior changed.
+
+This is an account-setup loading boundary, not a Collab enable/disable policy.
+No Collab switch was added. Common editor/local document/shared link/LaTeX features
+remain available independently. Their service-use policy belongs to the later S10
+feature-readiness work; omitting those files now would break independent entry paths.
+
+224 focused Node tests pass: 56 setup/loading/post-login/accounts/startup tests and
+168 earlier service profile tests. Production order checked across all 131,072
+combinations of 17 service types; 381 total scripts, 15 foundation, 301 common.
+Actual late evaluation registers the existing Collab account factory without network
+requests; shared startup/picker tests mock delivery and service effects.
+
+User fixture: https://localhost:51888/tests/collab-loading.browser.html?v=2026-12-07.25
+Expected PASS: 26 checks. Script delivery, account/session data and service effects
+are mocked; this does not test live WebSocket collaboration or registration.
+Normal local CList: confirm Collab remains in New Account and its setup form opens
+without saving; confirm the Collab editor, an existing document/shared link if
+available, and LaTeX still open normally. Report actual live collaboration separately.
+S09f8 awaits user confirmation; next is S09f9 Annotate editor/service boundary.
+
 Accounts are credentials stored in the kvstore (encrypted). Each account has a **type** (Mastodon, Bluesky, PublicFeed, LOCALRSS, etc.) and a set of fields defined by that type's schema. The schema drives the Manage Accounts form in `js/account-form.js` and the JSON saved through the selected local or remote account store.
 
 ---
@@ -51,6 +139,22 @@ The `permissions` string is checked with `includes()`, so a single account can c
 | `b`  | `collections.js`, `publish.js` | Marks a bin/publish account; shown in the publish-to selector of the collection editor and any other "publish page" UI |
 
 ---
+
+## Account recognition
+
+`js/service-catalog.js` owns trusted account-type recognition metadata, separately
+from schemas and service execution. `loadAccountRecords()` uses
+`CList.serviceCatalog.getAccountType(type)` before its existing normalization.
+The 20 existing types are registered even when their runtime schema is absent.
+Unknown types and non-account KV records are excluded from the account view but
+left unchanged in storage; unreadable records retain the existing `bad` diagnostics.
+A missing catalogue propagates an infrastructure error before the account read.
+
+Custom integrations must register catalogue metadata as well as a form schema;
+schema registration alone no longer admits a type as an account. Registration is
+a trusted code operation, never derived from imported record metadata. Catalogue
+descriptors contain only type, label and icon, not credentials, endpoints, handlers,
+permissions or enablement policy. Existing form schemas/hooks remain unchanged.
 
 ## Schema definition
 
@@ -176,14 +280,21 @@ This class (defined in `reader.css`) adds margin, padding, a light border, and r
 
 ## Adding a new account type
 
-1. In the service's `.js` file, register a schema:
+1. Add recognition metadata to `js/service-catalog.js`, or explicitly register a
+   trusted extension before account discovery:
+   ```js
+   window.CList.serviceCatalog.registerAccountType({
+       type: 'MyType', label: 'My service', icon: 'extension'
+   });
+   ```
+2. In the service's `.js` file, register a schema:
    ```js
    window.CList.schemas = window.CList.schemas || {};
    window.CList.schemas['MyType'] = { type, instanceFromKey, kvKey, fields };
    ```
-2. Add a button for the new type to the type list in `showTypePicker()` in `js/account-panel.js`.
-3. Implement the service handler and register it in `window.CList.readers['MyType']` if it supports reading.
-4. Register `window.CList.publishers['MyType']` if it supports writing.
+3. Add a button for the new type to the type list in `showTypePicker()` in `js/account-panel.js`.
+4. Implement the service handler and register it in `window.CList.readers['MyType']` if it supports reading.
+5. Register `window.CList.publishers['MyType']` if it supports writing.
 
 The form, save, and load are handled automatically by the schema — no service branches in `account-form.js` or `account-state.js` are needed. Use the optional account hooks for custom behaviour.
 
@@ -252,3 +363,97 @@ discards them. Unknown account properties and hidden credentials survive edits.
 Authentication, identity/DID controls, app settings, and custom service add-flow
 controllers still retain legacy UI coupling. See `adding-a-service.md` for the
 extension contract; this patch does not claim a complete UI/state migration.
+
+## Code readiness for account forms (S05b)
+
+When the application startup API is present, the panel waits for
+`startup.ensureGroups(null, current)` before resolving Edit schemas/decorations or
+Add Account factories/schemas. null remains eager-all readiness. Pending selection
+is tied to its original panel, navigation generation, auth identity and draft;
+navigation, replacement, session changes or newer input prevent installation.
+Factories remain synchronous `accountFlows[type]` factories with existing contexts.
+Standalone consumers without the startup API keep their direct-registration path.
+
+`saveAccount` detaches its input before waiting and resolves prepareSave only after
+readiness, checking the captured session/optional `isCurrent` before hooks, encryption
+and writing. The generic panel supplies a private form/panel/auth owner predicate
+and retains its pending lock. Current failures remain visible with the draft intact;
+old setup errors are suppressed. An accepted write is still distinct from refresh
+failure, and no retry automatically repeats a write. These guards do not cancel
+custom flow internals or dispatched writes. OAuth readiness and shared account
+reconciliation are separate S05 children; no account storage shape changes.
+
+### OAuth readiness (S05c)
+
+Callback pickup validates receipt identity, lifetime and original issuer/session
+before asking for code readiness. It resolves the provider handler afterward and
+rechecks receipt/result identity and time before consuming either. Download failure
+keeps both for explicit retry; changed sessions during readiness do not dispatch
+or show old errors. Existing one-shot exchange/save and receipt recovery remain
+separate. No service URL or imported type supplies script URLs.
+
+Existing-account reauthorization captures the form/session first, retains its
+pending lock during readiness, and resolves the captured type's registered hook
+only after ownership checks. Failures use the existing inline feedback; newer input,
+closed/replaced forms and session changes cannot invoke old authorization. All code
+still loads eagerly. These guards do not cancel authorization already dispatched or
+change accepted/uncertain account-write handling.
+
+## Shared account reconciliation (S05e)
+
+`reconcileAccountRecords(read, install, isCurrent)` captures the current auth/server/
+adapter and account registry (identity plus values), reads a detached record list,
+awaits `startup.ensureGroups(null, current)`, then rechecks ownership and invokes the
+caller's synchronous install callback. It returns false on supersession; current
+errors propagate to caller feedback. An error after installation starts still
+propagates even if installation changed the registry. Reads never retry writes.
+
+Startup captures registry ownership before its account discovery read, keeping the
+S04 discovery/runtime handshake intact. Generic account panels, post-login, OAuth/
+shared setup, Discord, import and LocalRSS account refresh use the same boundary.
+Panels retain their original auth owner. Their immediate accepted Save/Delete
+updates only publish while the private list still owns the current registry;
+otherwise they preserve the newer registry and reread. Owned accepted-write refresh
+failures/supersession retain receipts with explicit refresh-only recovery. UI owners
+that expired do not publish old feedback or navigate.
+
+Private registry ownership metadata is kept in a WeakMap, not stored account data.
+`ensureAccountsLoaded` shares same-source pending reads, reuses owned empty/nonempty
+lists and reloads changed/untracked registries. In-place metadata edits and array
+replacement invalidate pending reconciliation/cache ownership. `getAccounts` remains
+a data read and retains its original server/session across key loading. No storage
+shape or credentials change; all groups remain eager. These checks do not provide
+remote record concurrency control or cancel dispatched writes.
+
+## Preference metadata during discovery (S08b)
+
+Account reads now validate `CList.keys.SERVICE_TYPE_PREFERENCES` from their same KV
+snapshot before decoding the remaining records. The reserved row is excluded even
+if its extensions contain `type: 'Mastodon'`; invalid/future/duplicate/colliding
+metadata propagates its error instead of becoming an unreadable account or getting
+overwritten. Missing preferences alone mean default-enabled. Account records and
+permissions are otherwise unchanged; disabled accounts remain in the full list.
+
+A private source-scoped ready/failed/unknown cache supplies default/candidate loading
+policy, not account credentials or public state. Explicit management loading does
+not change policy; dispatch enforcement and controls remain S08c/d. See
+[service preferences](service-preferences.md) for recovery and scope details.
+
+## Discussions directory account discovery
+
+The generic Discussions account schema and existing getDiscussionsUrl resolver
+live in common js/discussions-account.js, independently of P2P presentation and
+transport. The Chat group explicitly depends on it; no room request or PeerJS
+connection occurs merely by registering this schema. Stored fields and permission
+d are unchanged. Asynchronous ownership at Chat callers is separate planned work.
+
+The Room directory display label maps to internal account type `Discussions`;
+stored records and permission `d` remain unchanged. Find it under Accounts > Add
+New Account > Room directory. Its URL configures directory discovery; the Live chat
+category can include future text/voice/video services without implying Jitsi support.
+
+The Room directory wire format uses application-specific `application` and `joinInfo`.
+Current P2P listing recognizes only `p2p-chat` with a usable string `joinInfo.peerId`,
+projecting it to private detached name/peerId entries. Other application records are
+not rewritten or treated as P2P targets. Future Live chat adapters must define their
+own create/join handling; directory recognition alone does not implement a provider.

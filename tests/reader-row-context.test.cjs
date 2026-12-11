@@ -14,7 +14,7 @@ function fixture(){
  const ctx=vm.createContext({window:{CList},SafeHtml,summaryLimit:200,createUniqueIdFromUrl:()=> 'original-row',_he:value=>String(value),
   getVideoEmbedUrl:()=>null,document:{createElement:tag=>new RowElement(tag),createTextNode:text=>{const el=new RowElement('text');el.textContent=text;return el;}},
   linkifyBareUrls:text=>{const el=new RowElement('span');el.textContent=text;return el;},showStatusMessage:message=>calls.push(['error',message]),
-  collectItem:id=>calls.push(['collect',id]),shareToChat:id=>calls.push(['share',id]),clistAnnotate:id=>calls.push(['annotate',id]),
+  collectItem:id=>calls.push(['collect',id]),shareItemToChat:id=>calls.push(['share',id]),clistAnnotate:id=>calls.push(['annotate',id]),
   console:{error(){}},toggleEntryExpanded:id=>calls.push(['expand',id]),openInBrowser:url=>calls.push(['browser',url]),
  });
  const source=fs.readFileSync('js/ui.js','utf8'),start=source.indexOf('window.CList.ui.listing ='),end=source.indexOf('// ── feedHeader',start);

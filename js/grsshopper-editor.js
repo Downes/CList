@@ -215,7 +215,8 @@ async function _grsshopperRenderEditPane(container) {
     dynamicSection.appendChild(accountSection);
 
     const accounts = (await ensureAccountsLoaded().catch(() => [])) || [];
-    const writeAccts = accounts.map(parseAccountValue).filter(d =>
+    const enabledAccounts = typeof availableServiceAccounts === 'function' ? availableServiceAccounts(accounts) : accounts;
+    const writeAccts = enabledAccounts.map(parseAccountValue).filter(d =>
         d && d.type === 'gRSShopper' && (d.permissions || 'rw').includes('w')
     );
 
@@ -292,28 +293,33 @@ function _grsshopperStageUpload(selection, statusEl) {
 // api_clist_upload_for_post). Called both from the Upload pane (post already existed) and from
 // the Publish pane right after a successful save (post didn't exist until now).
 const _grsshopperUploadsPending = new WeakSet();
+const _grsshopperUploadReceipts = new WeakMap();
 async function _grsshopperSendPendingUpload(statusEl) {
     const pending = _grsshopperPendingUpload;
-    if (!pending || !_grsshopperPost.id || _grsshopperUploadsPending.has(pending)) return;
+    if (!pending || !_grsshopperPost.id || _grsshopperUploadsPending.has(pending) || _grsshopperUploadReceipts.has(pending)) return;
+    const serviceUse = window.CList.serviceAccess?.capture('gRSShopper');
     const account = _grsshopperSelectedAccount();
     if (!account) return;
     const post = _grsshopperPost, postId = post.id, source = captureOAuthIssuerSource();
     const editor = currentEditor, accountJson = JSON.stringify(account);
-    const current = () => currentOAuthIssuerSource(source) && currentEditor === editor
+    const current = () => serviceUse?.current() !== false && currentOAuthIssuerSource(source) && currentEditor === editor
         && _grsshopperPost === post && post.id === postId && _grsshopperPendingUpload === pending
         && JSON.stringify(_grsshopperSelectedAccount()) === accountJson;
     _grsshopperUploadsPending.add(pending);
     const label = pending.file ? pending.file.name : pending.sourceUrl;
     if (statusEl) statusEl.textContent = `Uploading "${label}" to gRSShopper…`;
     try {
+        serviceUse?.assert();
         const result = await window.CList.uploaders.gRSShopper.uploadForPost(structuredClone(account), {
             postId, sourceUrl: pending.sourceUrl, file: pending.file,
-        });
+        }, { assertCurrent: () => { serviceUse?.assert(); if (!current()) throw new Error('The upload target changed. Select it again.'); } });
+        _grsshopperUploadReceipts.set(pending, { accepted: true, result: structuredClone(result) });
         if (!current()) return;
         _grsshopperPendingUpload = null;
         showStatusMessage(`Uploaded "${label}" to gRSShopper.`);
         if (statusEl) statusEl.textContent = `Uploaded: ${result.url}`;
     } catch (error) {
+        if (error.outcome === 'uncertain') _grsshopperUploadReceipts.set(pending, { uncertain: true });
         console.error('[grsshopper-editor] upload failed', error);
         if (current()) {
             showErrorModal(error.message, { title: 'Upload failed' });
@@ -432,6 +438,7 @@ function _grsshopperRenderUploadPane(container) {
 }
 
 function _grsshopperRenderPublishPane(container) {
+    const serviceUse = window.CList.serviceAccess?.capture('gRSShopper');
     const viewId = ++_grsshopperPublishView;
     container.innerHTML = '';
 
@@ -452,7 +459,7 @@ function _grsshopperRenderPublishPane(container) {
     container.appendChild(status);
 
     btn.addEventListener('click', async () => {
-        if (_grsshopperPublishPending || viewId !== _grsshopperPublishView || container.style.display === 'none' || btn.parentNode !== container || container.isConnected === false) return;
+        if (serviceUse?.current() === false || _grsshopperPublishPending || viewId !== _grsshopperPublishView || container.style.display === 'none' || btn.parentNode !== container || container.isConnected === false) return;
         if (JSON.stringify(_grsshopperSelectedAccount()) !== JSON.stringify(account)) return;
         if (!_grsshopperPost.title || !_grsshopperPost.link || !_grsshopperGetDescription()) {
             showErrorModal('Fill in Title, Link URL, and Description on the Edit pane first.', { title: 'Missing fields' });
@@ -470,7 +477,7 @@ function _grsshopperRenderPublishPane(container) {
         };
         const post = _grsshopperPost, snapshot = JSON.stringify(post), source = captureOAuthIssuerSource();
         const editor = currentEditor, queuedUpload = _grsshopperPendingUpload;
-        const current = () => currentOAuthIssuerSource(source) && currentEditor === editor
+        const current = () => serviceUse?.current() !== false && currentOAuthIssuerSource(source) && currentEditor === editor
             && _grsshopperPost === post && JSON.stringify(post) === snapshot
             && JSON.stringify(_grsshopperSelectedAccount()) === JSON.stringify(acct)
             && _grsshopperGetDescription() === fields.description
@@ -481,7 +488,7 @@ function _grsshopperRenderPublishPane(container) {
         btn.disabled = true;
         btn.textContent = _grsshopperPost.id ? 'Updating…' : 'Publishing…';
         try {
-            const result = await window.grsshopperSavePost(acct, fields);
+            const result = await window.grsshopperSavePost(acct, fields, { assertCurrent: () => { serviceUse?.assert(); if (!current()) throw new Error('The publication target changed. Reopen Publish.'); } });
             _grsshopperPublicationReceipt = { account: acct, fields, result: structuredClone(result) };
             if (!current()) return;
             _grsshopperPost.id = result.id;
@@ -552,6 +559,7 @@ function _grsshopperClear() {
         },
 
         initialize: async () => {
+            window.CList.serviceAccess?.capture('gRSShopper').assert();
             currentEditor = 'grsshopper-post';
 
             // This editor has its own Title field (on the Edit pane) — hide the shared

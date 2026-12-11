@@ -34,6 +34,14 @@ function personalOptionsFixture(initial = {}) {
 }
 const personalOptionsPayload = () => ({ clistLocalAccountExport: 1, username: '<b>Source</b>', authHashDigest: 'digest', kv: [] });
 const personalOptionsCases = [
+    ['Services stays mounted above account migration in the real Options panel', async check => {
+        const f = personalOptionsFixture(); await oauthAccountFlush();
+        const headings = Array.from(f.root.querySelectorAll('h3')).map(node => node.textContent);
+        check(headings.includes('Services') && headings.indexOf('Services') < headings.indexOf('Migrate Account Data'), 'Services precedes migration');
+        const services = f.root.querySelector('#options-services');
+        check(services && !services.textContent.includes('Web relay:') && Array.from(services.querySelectorAll('button')).filter(node => node.textContent.includes(':')).length === servicePreferenceTypes().length, 'Only audited account service controls are mounted');
+        f.dispose();
+    }],
     ['real panel renders host literally and initializes both toggles without storage writes', async check => {
         const f = personalOptionsFixture();
         check(f.button('current-location').textContent === window.location.host && f.writes.length === 0, 'literal host/no initialization writes');

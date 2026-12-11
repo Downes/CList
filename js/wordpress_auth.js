@@ -5,7 +5,8 @@ function createWordPressAuthController(deps, view) {
             if (pending) return pending;
             if (redirected) return Promise.resolve(false);
             const source = deps.capture(), request = { siteUrl, ...deps.location() };
-            const current = () => deps.current(source) && (!options.isCurrent || options.isCurrent());
+            const serviceUse = deps.captureService?.();
+            const current = () => deps.current(source) && (!serviceUse || serviceUse.current()) && (!options.isCurrent || options.isCurrent());
             const assert = () => { if (!current()) throw new Error('WordPress authorization form or session expired. Reopen Accounts.'); };
             pending = Promise.resolve().then(() => startWordPressAuthorization(request, {
                 assert, issuer: () => deps.issuer(source), random: deps.random, prefix: deps.prefix,
@@ -21,6 +22,7 @@ let _wordPressAuthController;
 function startWordPressAuth(siteUrl, options) {
     _wordPressAuthController ||= createWordPressAuthController({
         capture: captureOAuthIssuerSource, current: currentOAuthIssuerSource, issuer: fingerprintOAuthIssuer,
+        captureService: () => window.CList.serviceAccess?.capture('WordPress'),
         location: () => ({ origin: window.location.origin, mode: OAuthStrategies.detectRuntimeMode(), port: window._launcherConfig?.port }),
         random: () => OAuthClient._randomState(), prefix: window.CList.keys.OAUTH_STATE_PREFIX, now: Date.now,
         write: (key, value) => sessionStorage.setItem(key, value), remove: key => sessionStorage.removeItem(key),

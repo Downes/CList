@@ -1,6 +1,7 @@
 /// <reference path="./clist-types.js" />
 // Generic Save controller. Existing saver methods still own their export/service UI.
 let _savePanel = null;
+let _saveContinuation = null;
 window.CList.savers ||= [];
 function savePanelState() {
     window.CList.state ||= {};
@@ -19,16 +20,41 @@ function savePanelOwnerMatches(panel) {
 function ownsSavePanel(panel) {
     return _savePanel === panel && savePanelState().panelId === panel.id && savePanelOwnerMatches(panel);
 }
-function invalidateSavePanel() { _savePanel = null; }
+function finishSaveContinuation(result = null) {
+    const continuation = _saveContinuation;
+    if (!continuation) return false;
+    _saveContinuation = null;
+    let accepted = false;
+    try { accepted = !!result && continuation.current(); }
+    catch (error) { window.CList.ui.saving.staleError(error); }
+    continuation.resolve(accepted ? result : null);
+    return accepted;
+}
+function invalidateSavePanel() { _savePanel = null; finishSaveContinuation(); }
+// Wait for an explicit saver receipt; opening the panel is not a completed save.
+function playSaveAndWait(current) {
+    if (!current()) return Promise.resolve(null);
+    if (savePanelState().busy) { showStatusMessage('Wait for the current save to finish.'); return Promise.resolve(null); }
+    finishSaveContinuation();
+    return new Promise(resolve => {
+        const continuation = _saveContinuation = {current, resolve};
+        playSave().then(opened => {
+            if (_saveContinuation === continuation && (opened === false || !_savePanel || !current())) finishSaveContinuation();
+        }).catch(error => {
+            console.error('Could not prepare Save:', error); window.CList.ui.saving.error(error);
+            if (_saveContinuation === continuation) finishSaveContinuation();
+        });
+    });
+}
 async function playSave() {
     try {
-        if (window.CList.state?.collectionPublishing?.busy) { showStatusMessage('Wait for collection publication to finish.'); return; }
+        if (window.CList.state?.collectionPublishing?.busy) { showStatusMessage('Wait for collection publication to finish.'); return false; }
         if (typeof currentEditor !== 'undefined' && currentEditor === 'collection' && typeof window.playCollectionSave === 'function') {
             if (savePanelState().busy) { showStatusMessage('Wait for the current save to finish.'); return; }
             invalidateSavePanel(); await window.playCollectionSave(); return;
         }
-        populateSaveOptions(); window.CList.ui.saving.open();
-    } catch (error) { window.CList.ui.saving.error(error); }
+        populateSaveOptions(); window.CList.ui.saving.open(); return true;
+    } catch (error) { window.CList.ui.saving.error(error); return false; }
 }
 function populateSaveOptions() {
     const state = window.CList.state.saving = openSavePanelState(savePanelState());
@@ -54,7 +80,9 @@ async function selectSaveDestination(panel, handler) {
         const result = await handler.save();
         window.CList.state.saving = finishSaveState(savePanelState(), operation.operationId);
         if (_savePanel && ownsSavePanel(_savePanel)) window.CList.ui.saving.busy(false);
-        if (ownsSavePanel(panel) && !result?.keepOpen) {
+        const confirmed = ['saved','downloaded'].includes(result?.status) && !result.metadataError;
+        const continued = confirmed && savePanelOwnerMatches(panel) && finishSaveContinuation(result);
+        if ((continued || ownsSavePanel(panel)) && (continued || !result?.keepOpen)) {
             invalidateSavePanel(); window.CList.ui.saving.close();
         }
     } catch (error) {

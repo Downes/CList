@@ -37,7 +37,7 @@ async function _fetchReadCollections(token, encKey, accounts) {
 }
 function addCollectionSubscriptions(collections, accounts) {
     const result = structuredClone(collections);
-    for (const account of accounts || []) {
+    for (const account of (typeof availableServiceAccounts === 'function' ? availableServiceAccounts(accounts || []) : accounts || [])) {
         const data = parseAccountValue(account);
         if (!data || typeof window.CList.readers[data.type]?.editCollection !== 'function') continue;
         result.push({ key: account.key, title: data.title || account.key, name: data.title || account.key,
@@ -169,7 +169,7 @@ async function _showCollectionDetail(col, token, encKey) {
             collab: act(async () => {
                 if (typeof window.openCollabWithCollection !== 'function') throw new Error('Collab editor not available.');
                 const flat = await _flattenForExport(collection.items, collection.id, token, encKey);
-                if (current()) window.openCollabWithCollection(collection.name, flat);
+                if (current()) return await window.openCollabWithCollection(collection.name, flat, current);
             }),
             share: act(async () => {
                 const flat = await _flattenForExport(collection.items, collection.id, token, encKey);

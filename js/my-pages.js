@@ -68,6 +68,7 @@ async function runMyPagesAction(owner, selected, kind) {
     }
     const state = myPagesState(); state.busy = kind; state.error = null;
     const page = structuredClone(selected), sourceEditor = currentEditor, sourcePage = currentLoadedPage;
+    const serviceUse = kind === 'delete' && page.service ? window.CList.serviceAccess?.capture(page.service) : null;
     const sourceAccount = typeof currentEditorAccount === 'undefined' ? null : currentEditorAccount;
     const ids = () => ['editorControls', 'editorLoading', 'editorSwitching'].map(key => window.CList.state[key]?.id || 0).join(':');
     const sourceIds = ids();
@@ -98,9 +99,10 @@ async function runMyPagesAction(owner, selected, kind) {
                 const adapter = window.CList.binPublishers?.[page.service];
                 if (!adapter?.delete) throw new Error('The original destination cannot delete this page. Its My Pages record was kept.');
                 deps.deleteRemote = async id => {
-                    deps.assertSession();
+                    deps.assertSession(); serviceUse?.assert();
                     try { await adapter.delete(id, account); }
                     catch (error) {
+                        if (error.definite) throw error;
                         owner.uncertain.add(selected);
                         throw new Error('Remote deletion could not be confirmed. The My Pages record was kept; check the original service before retrying. ' + (error.message || String(error)));
                     }

@@ -717,7 +717,7 @@ window.CList.ui.listing = function makeListing(
         root.appendChild(button);
     };
     actionButton(statusActions, 'Add to collection', 'library_add', () => collectItem(itemID), 'login-only-btn', `collect-btn-${itemID}`);
-    actionButton(statusActions, 'Share to chat', 'chat_bubble_outline', () => shareToChat(itemID), 'chat-only-btn');
+    actionButton(statusActions, 'Share to chat', 'chat_bubble_outline', () => shareItemToChat(itemID), 'chat-only-btn');
     actionButton(clistActions, 'Write about this', 'arrow_forward', () => clistAnnotate(itemID), '', `anno-btn-${itemID}`);
 
     return statusBox;

@@ -23,8 +23,14 @@ function createDiscordSetupController(deps) {
     async function refresh(job) {
         if (!deps.current(job.source)) return false;
         try {
-            const accounts = await deps.reload(); if (!deps.current(job.source)) return false;
-            if (job.target === view && current()) { deps.install(accounts, job.source); if (!await load()) throw new Error('Channel list could not be refreshed.'); await deps.refresh(); }
+            const owned = () => deps.current(job.source) && job.target === view && current();
+            if (deps.reconcile) {
+                if (!await deps.reconcile(() => deps.reload(), accounts => deps.install(accounts, job.source), owned)) {
+                    if (owned()) throw new Error('A newer account list was installed. Refresh accounts to review the subscription.');
+                    return false;
+                }
+            } else { const accounts = await deps.reload(); if (!deps.current(job.source)) return false; if (owned()) deps.install(accounts, job.source); }
+            if (owned()) { if (!await load()) throw new Error('Channel list could not be refreshed.'); await deps.refresh(); }
             outstanding = null; state('ready', false); if (current()) view.message('Subscription change saved.'); return true;
         } catch (error) { deps.log(error); recover(job, error); return false; }
     }

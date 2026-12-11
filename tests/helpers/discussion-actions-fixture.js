@@ -1,3 +1,12 @@
+// Directory resolution is mocked here for both Node and browser controller checks.
+// Real configured-account async ownership is covered separately in S10h1.
+function getDiscussionsUrl(){return Promise.resolve(window.CList.defaults.DISCUSSIONS);}
+// Mock only the shared modal shell; the discussion view builds its real form.
+if(typeof buildDialogModal!=='function')globalThis.buildDialogModal=(title,body,specs)=>{
+ document.getElementById('generic-modal')?.remove();const modal=document.createElement('div');modal.id='generic-modal';
+ const heading=document.createElement('h2');heading.textContent=title;modal.appendChild(heading);modal.appendChild(body);document.body.appendChild(modal);
+ const close=()=>modal.remove(),buttons=specs.map(spec=>{const button=document.createElement('button');button.textContent=spec.label;button.onclick=()=>spec.onClick(close);modal.appendChild(button);return button;});return{close,buttons};
+};
 function discussionActionGate() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 const discussionActionResponse = (status = 200, items = []) => ({ ok: status >= 200 && status < 300, status, json: async () => items });
 let previousDiscussionActions = null;
@@ -9,6 +18,7 @@ function discussionActionFixture(bridge = false) {
         root = document.createElement('div'); root.id = 'chat-section'; document.body.appendChild(root);
         const start = document.createElement('div'); start.id = 'discussion-button-div'; root.appendChild(start);
         const end = document.createElement('div'); end.id = 'end-discussion-div'; root.appendChild(end);
+        const listing=document.createElement('div');listing.id='discussionListDiv';listing.textContent='No discussions available. Why not create one yourself?';root.appendChild(listing);
         const add = (parent, tag, id) => { const node = document.createElement(tag); node.id = id; parent.appendChild(node); return node; };
         input = add(start, 'input', 'discussionNameInput'); input.value = 'Original';
         publicChoice = add(start, 'input', 'discussionPublicCheckbox'); publicChoice.checked = true;
@@ -59,6 +69,48 @@ function discussionActionFixture(bridge = false) {
     previousDiscussionActions = f; return f;
 }
 const discussionActionCases = [
+ ['accepted Create hides directory/status and Leave restores it',async check=>{
+ const f=discussionActionFixture(),gate=discussionActionGate();f.behavior.write=()=>gate.promise;
+ const listing=f.root().querySelector('#discussionListDiv'),pending=f.begin('create');
+ check(listing.style.display!=='none','pending Create keeps directory visible');gate.resolve(discussionActionResponse());await pending;
+ check(listing.style.display==='none','accepted Create hides rows and empty status together');
+ delete f.behavior.write;await f.begin('leave');check(listing.style.display==='block','accepted Leave restores directory surface');
+ const rejected=discussionActionFixture();rejected.behavior.write=()=>discussionActionResponse(403);await rejected.begin('create');
+ check(rejected.root().querySelector('#discussionListDiv').style.display!=='none','rejected Create preserves directory/status');
+ }],
+ ['name dialog Enter and Escape use existing create/cancel semantics',async check=>{
+ for(const action of ['enter','escape']){const f=discussionActionFixture(true);f.input().value='';f.root().querySelector('#discussionPublicCheckbox').checked=false;
+ const pending=f.begin('create'),modal=document.getElementById('generic-modal'),field=modal.querySelector('input');field.value='Private name';
+ const node=action==='enter'?modal.querySelector('form'):field,eventName=action==='enter'?'submit':'keydown';
+ if(node.dispatchEvent)node.dispatchEvent(action==='enter'?new Event('submit',{bubbles:true,cancelable:true}):new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+ else node.listeners[eventName]({key:'Escape',preventDefault(){}});await pending;
+ check(f.writes().length===(action==='enter'?1:0),'keyboard write count: '+action);
+ if(action==='enter')check(JSON.parse(f.writes()[0].options.body).public===false,'private choice preserved');
+ check(!document.getElementById('generic-modal'),'keyboard closes dialog: '+action);
+ }
+ }],
+ ['empty Create opens a name form and submits through captured existing workflow',async check=>{
+ const f=discussionActionFixture(true);f.input().value='';const pending=f.begin('create');const modal=document.getElementById('generic-modal');
+ check(!!modal&&f.writes().length===0,'dialog before any write');const field=modal.querySelector('input'),create=Array.from(modal.querySelectorAll('button')).find(button=>button.textContent==='Create');
+ field.value='   ';await create.click();check(f.writes().length===0&&!!document.getElementById('generic-modal'),'whitespace does not create');
+ field.value=' Named discussion ';await create.click();await pending;
+ check(f.writes().length===1&&JSON.parse(f.writes()[0].options.body).name==='Named discussion','one trimmed-name creation');
+ check(JSON.parse(f.writes()[0].options.body).public===true&&f.input().value==='Named discussion','visibility retained and main field synchronized');
+ check(!document.getElementById('generic-modal')&&f.active()==='Named discussion','dialog closes and existing completion runs');
+ }],
+ ['name dialog Cancel and changed source preserve chat without writes',async check=>{
+ for(const kind of ['cancel','source','input']){const f=discussionActionFixture(true);f.input().value='';const pending=f.begin('create'),modal=document.getElementById('generic-modal');modal.querySelector('input').value='Old';
+ if(kind==='source')f.source();if(kind==='input')f.input().value='Newer input';
+ const label=kind==='cancel'?'Cancel':'Create';await Array.from(modal.querySelectorAll('button')).find(button=>button.textContent===label).click();await pending;
+ check(f.writes().length===0,'cancel or superseded prompt never writes: '+kind);check(f.active()===null,'chat remains inactive: '+kind);
+ if(kind==='input')check(f.input().value==='Newer input'&&f.state().phase==='idle','newer input preserved and lock released');
+ }
+ }],
+ ['name dialog expires with replaced Chat controls',async check=>{
+ const f=discussionActionFixture(true);f.input().value='';const pending=f.begin('create'),modal=document.getElementById('generic-modal');modal.querySelector('input').value='Old';f.rebuild();
+ await Array.from(modal.querySelectorAll('button')).find(button=>button.textContent==='Create').click();await pending;
+ check(f.writes().length===0,'retired dialog cannot create in replacement panel');
+ }],
     ['write transport captures exact Create/Leave payload and accepts empty successful bodies', async check => {
         const f = discussionActionFixture(); await f.begin('create');
         const request = f.writes()[0]; check(request.url === 'https://directory.invalid/api/discussions' && request.options.headers.Authorization === 'Bearer synthetic-token', 'captured destination/credentials');
@@ -137,8 +189,8 @@ const discussionActionCases = [
         check(f.writes().length === 1 && !f.events.includes('start'), 'no automatic delete retry or re-advertisement');
     }],
     ['real bridge keeps pending lock after rebuild and rejects stale origin/source', async check => {
-        const f = discussionActionFixture(true), gate = discussionActionGate(), origin = f.create(); f.behavior.write = () => gate.promise;
-        const pending = f.begin('create'); f.rebuild(); f.input().value = 'New draft'; await f.begin('create', origin); await f.begin('create');
+        const f = discussionActionFixture(true), gate = discussionActionGate(), started = discussionActionGate(), origin = f.create(); f.behavior.write = () => {started.resolve();return gate.promise;};
+        const pending = f.begin('create'); await started.promise; f.rebuild(); f.input().value = 'New draft'; await f.begin('create', origin); await f.begin('create');
         check(f.writes().length === 1 && f.create().disabled, 'rebuilt same-source owner retains pending request');
         f.source(); gate.resolve(discussionActionResponse()); await pending;
         check(f.active() === null && !f.events.includes('start'), 'old source acceptance never activates new chat');

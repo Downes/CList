@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>S08c1b service dispatch guards</title>
+<h1>S08c1b service dispatch guards</h1>
+<p>Version 2026-12-06.12. Production policy, social transport, publishing and OAuth
+controllers with mocked network, storage, crypto, sessions and navigation. No real
+service requests, writes or authorization. Normal application checks are separate.</p>
+<pre id="result">Checking...</pre>
+<script>
+(async()=>{
+    const result=document.getElementById('result');let count=0;
+    try{
+        // Evaluate real sources against a private mock window. Never replace the
+        // browser's location, native storage, crypto or fetch with test doubles.
+        const files=['js/service-preferences-state.js?v=2026-12-08.1
+            ...['mastodon_publish','mastodon_requests','bluesky','bluesky_publish','bluesky_requests',
+            'publishing-workflow','collection-publishing-workflow','oauth_callback','oauth_start_workflow','oauth-client'].map(name=>'js/'+name+'.js?v=2026-12-06.12'),
+            'tests/helpers/service-dispatch-fixture.js?v=2026-12-06.12'];
+        const sources=await Promise.all(files.map(async path=>{const response=await fetch('../'+path);if(!response.ok)throw Error('Cannot load '+path);return response.text();}));
+        const cases=new Function('window',
+            'let fetch,sessionStorage,localStorage,OAuthProviders,OAuthStrategies,getSiteSpecificCookie;'+
+            'const removeHtml=value=>value,extractBaseUrl=value=>value;'+sources.join('\n')+'\nreturn serviceDispatchCases;')({CList:{schemas:{},publishers:{}}});
+        for(const [name,run] of cases){
+            result.textContent='Checking: '+name;let timer;
+            try{await Promise.race([run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;}),
+                new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),3000);})]);}
+            finally{clearTimeout(timer);}
+        }
+        result.textContent='PASS: '+count+' checks';
+    }catch(error){console.error(error);result.textContent='FAIL: '+error.message;}
+})();
+</script>

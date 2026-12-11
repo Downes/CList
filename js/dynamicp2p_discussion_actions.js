@@ -62,7 +62,24 @@ function createP2pDiscussionActionsController(deps, initialView) {
             if (['pending', 'capturing', 'uncertain', 'checking', 'review', 'effects-error'].includes(phase)) { render(); return { status: 'blocked', phase }; }
             const priorPhase = phase; phase = 'capturing'; // locks out concurrent begin() calls while the async capture step is in flight
             let captured;
-            try { captured = await deps.capture(kind, capturedValues || view.values()); }
+            try {
+                const owner=view, values={...(capturedValues || view.values())};
+                if(kind==='create'&&!values.name?.trim()&&view.requestName){
+                    const ownsPrompt=deps.captureNamePrompt?.() || (()=>true);
+                    const name=await owner.requestName({isCurrent:()=>current()&&view===owner&&owner.alive()&&ownsPrompt()});
+                    if(!current()||view!==owner||!owner.alive()||!ownsPrompt()){
+                        if(current()){phase=priorPhase;render();}return;
+                    }
+                    if(name===null){phase=priorPhase;render();return;}
+                    const latest=owner.values();
+                    if(latest.name!==values.name||latest.public!==values.public){phase=priorPhase;render();return;}
+                    values.name=name;owner.setName(name);
+                }
+                const captureCurrent=()=>current()&&view===owner&&owner.alive()&&owner.accepts(origin,kind)
+                    &&(!!capturedValues||(owner.values().name===values.name&&owner.values().public===values.public));
+                captured = await deps.capture(kind, values, captureCurrent);
+                if(!captureCurrent()||!captured){if(current()){phase=priorPhase;render();}return;}
+            }
             catch (error) { phase = 'rejected'; message = error.message || String(error); operation = null; console.error('Discussion validation failed:', error); render(); return; }
             if (operation?.receipt === 'accepted' && operation.kind === kind && operation.name === captured.name
                 && (kind === 'leave' || (operation.peerId === captured.peerId && operation.public === captured.public))) { phase = priorPhase; render(); return { status: 'accepted', phase, name: operation.name, kind }; }

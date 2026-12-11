@@ -1,3 +1,4 @@
+/// <reference path="./clist-types.js" />
 //  public-feeds.js  -  public, no-login RSS collections served by localrss_reader
 //  Part of CList, the next generation of learning and connecting with your community
 //
@@ -32,8 +33,9 @@
         name: 'PublicFeed', display: 'Feeds', icon: 'public',
         description: 'Read public, curated RSS collections',
         type: 'feed',
-        initialize: async accountData => {
-            await loadPublicFeed(accountData.collectionSlug, accountData.title, accountData.serviceUrl, accountData.database);
+        supportsRequestContext: true,
+        initialize: async (accountData, context) => {
+            await loadPublicFeed(accountData.collectionSlug, accountData.title, accountData.serviceUrl, accountData.database, context);
         },
         feedFunctions: {},
         editCollection: async (key, account) => {
@@ -108,3 +110,118 @@ function _publicFeedPlainText(html) {
     d.innerHTML = html || '';
     return d.textContent || '';
 }
+
+// Common compatibility entry; implementation owns existing operations after handoff.
+function callPublicFeedMembership(method, args, callerCurrent = () => true) {
+    const C = window.CList;
+    if (!callerCurrent()) return Promise.reject(Error('The feed collection request expired. Reopen it to continue.'));
+    const ready = C.publicFeedMembership;
+    if (typeof ready?.[method] === 'function') return ready[method].apply(ready, args);
+    const captured = args.slice();
+    if (method === 'save') { captured[0] = structuredClone(args[0]); captured[2] = structuredClone(args[2]); }
+    else captured[1] = structuredClone(args[1]);
+    const source = () => JSON.stringify([C.config?.flaskSiteUrl, C.state?.username, C.state?.authEpoch || 0,
+        typeof readerSession === 'function' ? readerSession() : null, C.accounts || [], C.isLocalMode?.(),
+        typeof currentEditor === 'undefined' ? null : currentEditor, typeof currentEditorAccount === 'undefined' ? null : currentEditorAccount,
+        C.state?.editorSwitching?.id, C.state?.editorLoading?.id, window._launcherConfig?.proxyBase]);
+    const original = source(), type = (method === 'save' ? captured[0] : captured[1])?.type;
+    const access = type ? C.serviceAccess?.capture(type) : null;
+    const current = () => window.CList === C && callerCurrent() && source() === original && (!access || access.current());
+    const assert = () => { if (!current()) throw Error('The feed collection request expired. Reopen it to continue.'); access?.assert(); };
+    return Promise.resolve().then(async () => {
+        assert();
+        if (!C.startup?.ensureGroups) throw Error('Feed collection editing could not be prepared. Try again.');
+        if (!await C.startup.ensureGroups(['public-feed-membership'], current)) { assert(); throw Error('Feed collection editing could not be prepared. Try again.'); }
+        assert();
+        const handler = C.publicFeedMembership;
+        if (typeof handler?.[method] !== 'function') throw Error('Feed collection editing could not be prepared. Try again.');
+        return handler[method].apply(handler, captured);
+    });
+}
+/** @param {string} key @param {CListAccountData} account */
+async function ensurePersonalPublicFeedAccount(key, account, current) { return callPublicFeedMembership('ensure', [key, account], current); }
+/** @param {string} key @param {CListAccountData} account */
+async function openPublicFeedCollection(key, account, requestBase, assertOwner) {
+    return callPublicFeedMembership('open', [key, account, requestBase, assertOwner], () => { assertOwner?.(); return true; });
+}
+/** @param {string} name @param {CListCollectionMember[]} items */
+async function savePublicFeedCollection(binding, name, items, id, token, encKey) {
+    return callPublicFeedMembership('save', [binding, name, items, id, token, encKey]);
+}
+
+window.CList.accountHooks = window.CList.accountHooks || {};
+window.CList.accountHooks.PublicFeed = {
+    /** @param {CListAccountFormContext} context */
+    decorateForm(context) {
+        if (context.mode !== 'edit') return;
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = 'btn btn-small';
+        button.textContent = 'Edit Feed Collection';
+        const status = document.createElement('div'); context.container.append(button, status);
+        button.onclick = async () => {
+            const C = window.CList, session = typeof readerSession === 'function' ? JSON.stringify(readerSession()) : null;
+            const owned = () => window.CList === C && button.parentNode === context.container && context.container.isConnected !== false && context.root.isConnected !== false && (typeof readerSession !== 'function' || JSON.stringify(readerSession()) === session);
+            if (!owned()) return;
+            if (context.isDirty()) {
+                showErrorModal('Save your account changes before editing feeds.', { title: 'Unsaved account changes' }); return;
+            }
+            revealEditorPane(); button.disabled = true; status.textContent = 'Preparing your feed collection.';
+            try {
+                const account = await ensurePersonalPublicFeedAccount(context.key, context.data, () => owned() && !context.isDirty());
+                if (!owned() || context.isDirty()) return;
+                Object.assign(context.data, account); context.updateAccount(account);
+                context.root.querySelector('#databaseInput').value = account.database;
+                await openPublicFeedCollection(context.key, account, undefined, () => { if (!owned()) throw Error('The account form expired.'); }); if (owned()) context.close();
+            } catch (error) {
+                console.error('Could not open feed editor:', error);
+                if (!owned()) { showStatusMessage('An earlier feed collection request failed: ' + error.message); return; }
+                status.innerHTML = '';
+                showServiceError(status, 'Could not edit feeds', error.message);
+            } finally { button.disabled = false; }
+        };
+    },
+};
+
+const _publicFeedLists = new WeakMap();
+async function renderPublicFeedsList(container) {
+    if (!container) return;
+    const session = readerSession(), owner = {}; _publicFeedLists.set(container, owner);
+    let wrap;
+    const current = () => _publicFeedLists.get(container) === owner && container.isConnected !== false && wrap?.isConnected !== false
+        && JSON.stringify(session) === JSON.stringify(readerSession());
+    wrap = mountPublicFeedList(container);
+    const add = (slug, title) => {
+        appendPublicFeedChoice(wrap,title,() => { if (current()) return loadPublicFeed(slug,title); });
+    };
+    add('clist-changelog', 'CList Changelog');
+    try {
+        const response = await fetch(`${PUBLIC_FEEDS_BASE_URL}/api/collections`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const collections = await response.json(); if (!current()) return;
+        for (const entry of Array.isArray(collections) ? collections : []) add(entry.slug,entry.title || entry.slug);
+    } catch (error) { if (current()) { console.error('[public feeds]',error); showServiceError(container,'Could not load public feed collections',error.message); } }
+}
+
+// Preserve a captured reader request before code readiness; implementation owns transport.
+async function loadPublicFeed(slug, title, serviceUrl = PUBLIC_FEEDS_BASE_URL, database = '', context = null) {
+    context ||= captureReaderSurface('public');
+    if (!context.isCurrent()) return;
+    const C = window.CList;
+    const current = () => window.CList === C && context.isCurrent();
+    try {
+        if (!C.publicFeedReading) {
+            if (!C.startup?.ensureGroups) throw Error('Public-feed reading could not be prepared. Try again.');
+            if (!await C.startup.ensureGroups(['public-feeds'], current) || !current()) return;
+        }
+        if (!current()) return;
+        if (typeof C.publicFeedReading?.load !== 'function') throw Error('Public-feed reading could not be prepared. Try again.');
+        return await C.publicFeedReading.load(slug, title, serviceUrl, database, context);
+    } catch (error) {
+        if (current()) {
+            console.error('Could not prepare public-feed reading:', error);
+            context.commit(() => showServiceError('feed-container', 'Could not load feed', error.message));
+        }
+    }
+}
+window.renderPublicFeedsList = renderPublicFeedsList;
+window.loadPublicFeed = loadPublicFeed;

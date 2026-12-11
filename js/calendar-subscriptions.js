@@ -16,26 +16,33 @@ const _icsSubscriptionCache = new Map();
 /**
  * @param {string} accountKey Raw account record key (cache/id namespace).
  * @param {{url: string}} accountData Parsed Calendar fields.
- * @param {{force?: boolean}} [opts]
+ * @param {{force?: boolean,isCurrent?:function():boolean}} [opts]
  * @returns {Promise<Array<Object>>} CListCalendarEvent-shaped objects, each
  *   tagged { sourceType: 'subscription', sourceKey: accountKey, readOnly: true }.
  */
-async function fetchSubscriptionEvents(accountKey, accountData, { force = false } = {}) {
+async function fetchSubscriptionEvents(accountKey, accountData, { force = false, isCurrent = () => true } = {}) {
+
+    const serviceUse = window.CList.serviceAccess?.capture('Calendar');
+    serviceUse?.assert();
+    if (!isCurrent()) throw new Error('This calendar subscription request expired. Refresh its source.');
     const source = captureOAuthIssuerSource(), url = accountData.url, proxy = window.CList.defaults.PROXYP;
     const key = JSON.stringify([source, accountKey, url, proxy]);
     const cached = _icsSubscriptionCache.get(key);
     if (!force && cached?.events) return cached.events;
+
     const ticket = { accountKey };
     _icsSubscriptionCache.set(key, ticket);
     const assertCurrent = () => {
-        if (!currentOAuthIssuerSource(source) || accountData.url !== url || window.CList.defaults.PROXYP !== proxy
+        serviceUse?.assert();
+
+        if (!isCurrent() || !currentOAuthIssuerSource(source) || accountData.url !== url || window.CList.defaults.PROXYP !== proxy
             || _icsSubscriptionCache.get(key) !== ticket) throw new Error('This calendar subscription request expired. Refresh its source.');
     };
 
     // Same proxyp call shape as collections.js's "Load from URL" -- the
     // target feed's CORS policy blocks a raw cross-origin fetch from the
     // browser (see /srv/apps/proxyp/CLAUDE.md).
-    const headers = { ...kvstoreAuthHeader(), ...(await proxypAccessKeyHeader()) };
+    const headers = { ...kvstoreAuthHeader(), ...(await proxypAccessKeyHeader(proxy)) };
     assertCurrent();
     const resp = await fetch(`${proxy}?${new URLSearchParams({ url })}`, { headers });
     assertCurrent();

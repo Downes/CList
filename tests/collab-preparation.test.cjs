@@ -21,7 +21,10 @@ test('real Collab local/remote initialization uses captured preparation before r
         copyToClipboard:async link=>calls.push(['copy',link]),showStatusMessage:message=>calls.push(['status',message]),displayReferences:container=>calls.push(['display-references',container]),pushReference:reference=>calls.push(['reference',reference]),loadContent:(content,itemId)=>calls.push(['load-content',content,itemId]),activeDiscussionName:'Fixture discussion',
         escapeHtml:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'),
         getRealtimeDocShareLink:(server,id,mode)=>server.replace('wss://','https://')+'/doc/'+id.split('/').map(encodeURIComponent).join('/')+'/'+mode,console,URL});
-    for(const name of ['collab_connection_preparation','collab_connection_view','collab_connection','collab_format_view','collab_format','collab_title_requests','collab_title_view','collab_title','collab_share_requests','collab_share_view','collab_share','collab_composer_view','collab_composer','collab_opening_workflow','collab_opening_view','collab_opening','collab_creation_workflow','collab_creation_view','collab_creation','collab_header_view','collab_header','collab_content_workflow','collab_content_view','collab_content','collab_mount_view','collab_mount'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),context);
+    let reviewChoice='Start';
+    context.playSaveAndWait=async()=>{calls.push(['save-controls']);return null;};
+    context.buildDialogModal=(title,body,buttons)=>{calls.push(['creation-review',buttons.map(button=>button.label)]);queueMicrotask(()=>buttons.find(button=>button.label===reviewChoice).onClick());return {close(){}};};
+    for(const name of ['collab_connection_preparation','collab_connection_view','collab_connection','collab_format_view','collab_format','collab_title_requests','collab_title_view','collab_title','collab_share_requests','collab_share_view','collab_share','collab_composer_view','collab_composer','collab_opening_workflow','collab-entry','collab_opening_view','collab_opening','collab_creation_workflow','collab_creation_view','collab_creation','collab_header_view','collab_header','collab_content_workflow','collab_content_view','collab_content','collab_mount_view','collab_mount'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),context);
     let code=fs.readFileSync('js/collab.js','utf8');
     code=code.replace('editorHandlers.collab = collabHandler',`editorHandlers.collab = collabHandler;
         loadDeps=()=>fixtureLoad();getCollabWsUrl=()=>fixtureServer();
@@ -56,6 +59,16 @@ test('real Collab local/remote initialization uses captured preparation before r
     assert.equal(await context.window.openCollabWithCollection('Captured collection',[{url:'https://member.invalid',title:'<Member>'}]),true);
     assert.equal(context.editorHandlers.collab.getDocId(),'namespace/collection-slug');seedTimers.at(-1)();assert.match(calls.filter(call=>call[0]==='seed').at(-1)[1],/https:\/\/member.invalid/);
     assert.match(calls.filter(call=>call[0]==='seed').at(-1)[1],/&lt;Member&gt;/);assert.equal(calls.filter(call=>call[0]==='invite').at(-1)[1].server,'wss://selected.invalid');
+    const reviewProviders=calls.filter(call=>call[0]==='provider').length;
+    reviewChoice='Cancel';assert.equal(await context.window.openCollabFromChat('cancelled','Review'),false);
+    assert.equal(context.editorHandlers.collab.getDocId(),'namespace/collection-slug');assert.equal(calls.filter(call=>call[0]==='provider').length,reviewProviders);
+    reviewChoice='Save';assert.equal(await context.window.openCollabFromChat('save first','Review'),false);
+    assert.equal(calls.filter(call=>call[0]==='save-controls').length,1);assert.equal(calls.filter(call=>call[0]==='provider').length,reviewProviders);
+    context.playSaveAndWait=async()=>({status:'saved'});
+    assert.equal(await context.window.openCollabFromChat('<p>After save</p>','Review'),true);
+    assert.ok(calls.some(call=>call[0]==='status'&&call[1].includes('Document saved. Creating the new document')));
+    assert.match(document.getElementById('collab-creation-notice').textContent,/Document saved. New document created/);
+    reviewChoice='Start';
     assert.equal(await context.window.openCollabFromChat('<p>Captured chat</p>','Fixture discussion'),true);const oldSeed=seedTimers.at(-1),seedCount=calls.filter(call=>call[0]==='seed').length;
     assert.equal(await context.window.openCollabUrl('https://new.invalid/doc/new/read'),true);oldSeed();assert.equal(calls.filter(call=>call[0]==='seed').length,seedCount);assert.equal(context.editorHandlers.collab.getDocId(),'new');
     const incoming=document.createElement('div');incoming.id='incoming-row';incoming.reference={url:'https://source.invalid',title:'Captured source',replyToken:{type:'Mastodon',statusId:'42'}};document.body.appendChild(incoming);

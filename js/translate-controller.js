@@ -18,9 +18,10 @@ function createTranslationController(deps, view) {
             let key, source;
             try { key = deps.key(); source = deps.source(); } catch (error) { view.error('account selection', error); return text; }
             if (!key) return text;
+            const serviceUse = deps.captureUse?.();
             const version = revision; let active = true;
             const current = () => {
-                if (!active || revision !== version || !caller()) return false;
+                if (serviceUse?.current() === false || !active || revision !== version || !caller()) return false;
                 try { return deps.source() === source && deps.key() === key; } catch (_) { return false; }
             };
             const assertCurrent = () => { if (!current()) throw Object.assign(Error('Translation source expired.'), { stale: true }); };
@@ -41,8 +42,9 @@ function createTranslationController(deps, view) {
             try { target = view.form(); source = deps.source(); key = deps.key(); } catch (error) { view.error('form capture', error); return Promise.resolve(false); }
             if (formOperation?.target.output === target.output && formOperation.target.text === target.text && formOperation.source === source && formOperation.key === key && formOperation.revision === revision) return formOperation.promise;
             const op = formOperation = { target, source, key, revision, promise: null };
+            const serviceUse = deps.captureUse?.();
             const current = () => {
-                try { return formOperation === op && revision === op.revision && target.current() && deps.source() === source && deps.key() === key; } catch (_) { return false; }
+                try { return serviceUse?.current() !== false && formOperation === op && revision === op.revision && target.current() && deps.source() === source && deps.key() === key; } catch (_) { return false; }
             };
             op.promise = controller.run(target.text, false, current).then(result => {
                 if (!current()) return false; target.show(result); return true;

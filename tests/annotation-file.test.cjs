@@ -129,6 +129,7 @@ function switchingFixture() {
     let html='';
     Object.assign(f.ctx,{
         currentEditor:'texteditor',currentEditorAccount:null,pendingContent:null,
+        ensureTinyMCE:async()=>{},
         captureAnnotationSession:()=>({token:null}),parseAccountValue:()=>null,ensureAccountsLoaded:async()=>[],
         _parkCurrentEditorState(){},_restoreEditorState(){},closeReferencesPanel(){},closeRightPane(){},
         updateEditorIndicator(){},populateEditorList:async()=>{},setupEditorButtons(){},registerEditorPanes(){},

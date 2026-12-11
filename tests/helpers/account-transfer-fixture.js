@@ -4,7 +4,7 @@ function accountTransferFixture() {
     let username = 'Destination', token = 'private-token', version = 'key-v1', database = new Map();
     const original = database, attempts = [], accepted = [], downloads = [], messages = [], behavior = {}, calls = [];
     window.CList.state = { username, authEpoch: 1 }; window.CList.config = { flaskSiteUrl: 'https://destination.invalid' };
-    window.CList.keys = { USERNAME: 'username', ACCESS_TOKEN: 'token' };
+    window.CList.keys = { SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', USERNAME: 'username', ACCESS_TOKEN: 'token' };
     Object.assign(globalThis, {
         getSiteSpecificCookie: (server, key) => key === 'username' ? username : token,
         passwordConfirmationSession: () => ({ storedKey: version }),

@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8"><title>Public-feed editing readiness</title>
+<h1>Public-feed editing readiness</h1>
+<p>Actual common module; readiness, service implementation, account/session and access are synthetic. No personal collection import, save, reader mounting or external requests.</p>
+<pre id="result">Checking…</pre>
+<script src="helpers/public-feed-entry-fixture.js?v=2026-12-10.37"></script>
+<script src="../js/public-feeds.js?v=2026-12-10.39"></script>
+<script>
+(async()=>{let count=0;try{await runPublicFeedEntryChecks((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

@@ -140,14 +140,15 @@ test('metadata helpers retain same-author/alias identity and fork another author
 test('legacy file-save callers can use page record helpers without an explicit session', async () => {
     const store = new Map();
     const context = vm.createContext({ structuredClone, crypto: { randomUUID: () => 'legacy' },
-        window: { CList: { config: { flaskSiteUrl: 'https://kv.test' }, keys: { ACCESS_TOKEN: 'access_token' },
+        window: { CList: { config: { flaskSiteUrl: 'https://kv.test' }, keys: { SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN: 'access_token' },
             state: { username: 'stephen' }, storage: { kv: {
                 list: async () => [...store].map(([key, value]) => ({ key, value })),
                 put: async (key, value) => store.set(key, value), update: async (key, value) => store.set(key, value),
             } } } }, getSiteSpecificCookie: () => 'token', getEncKey: async () => 'key',
         encryptWithKey: async (_, value) => value, decryptKVJson: async (_, value) => JSON.parse(value),
     });
-    vm.runInContext(read('account-state.js'), context); vm.runInContext(read('web-page-records.js'), context);
+    vm.runInContext(read('service-catalog.js'), context);
+    vm.runInContext(read('service-preferences-state.js'), context); vm.runInContext(read('service-preferences-workflow.js'), context); vm.runInContext(read('account-state.js'), context); vm.runInContext(read('web-page-records.js'), context);
     const key = await context._saveWebPageRecord({ id: 'urn:uuid:legacy', authorDid: 'did:web:kv.test:users:stephen', title: 'Page' });
     assert.equal(key, 'page:legacy');
     const touched = await context._touchOrForkWebPageRecord(key, 'urn:uuid:legacy', { savedLocally: true });

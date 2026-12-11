@@ -128,7 +128,7 @@ test('Write about this targets the active text/HTML editor after visiting Annota
     f.ctx.switchToEditor = () => { throw Error('Arrow must not switch editors'); };
     // Load the real annotation module; registration does not contact services.
     for(const name of ['annotate_draft_state', 'annotate_draft_view', 'annotate_draft', 'annotate_body_view', 'annotate_body', 'annotate_send_view', 'annotate_send'])vm.runInContext(source(name),f.ctx);
-    vm.runInContext(source('annotate'),f.ctx);
+    vm.runInContext(source('annotation-quotes'),f.ctx);
     f.refs[0].summary = 'Source quote';
     const annotation = {insertLink:()=>{throw Error('Inactive annotation draft must not receive text');}};
     f.handlers['annotate-edit'] = annotation;
@@ -150,7 +150,7 @@ test('Write about this uses any active insertion handler, including Annotations,
     f.ctx.window.innerWidth=1000;
     f.ctx.window.getSelection=()=>({toString:()=> 'Selected quote'});
     for(const name of ['annotate_draft_state', 'annotate_draft_view', 'annotate_draft', 'annotate_body_view', 'annotate_body', 'annotate_send_view', 'annotate_send'])vm.runInContext(source(name),f.ctx);
-    vm.runInContext(source('annotate'),f.ctx);
+    vm.runInContext(source('annotation-quotes'),f.ctx);
     f.ctx.showErrorModal=message=>errors.push(message);
     for (const name of ['annotate-edit','custom']) {
         f.handlers[name]={contentTypes:['text/html'],insertLink:input=>inserted.push({name,input})};

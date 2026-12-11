@@ -72,7 +72,7 @@ function getP2pIdentity() {
             sign: (key, text) => signWithIdentityKey(key, text), verify: (key, text, signature) => verifyIdentitySignature(key, text, signature),
             peerKey: id => session.resources.peerPublicKeyJwks[id],
             install(value) { myDid = value?.did || null; myDidKey = value?.didKey || null; myPublicKeyJwk = value?.publicKeyJwk || null; myIdentityKey = value?.key || null; },
-            announce() { if (typeof getP2pControl === 'function') getP2pControl().setName(myUsername || 'Anonymous'); },
+            announce() { if (typeof getP2pControl === 'function') getP2pControl().setName(myUsername || p2pSessionUsername()); },
             state: state => { if (_p2pIdentity === controller) window.CList.state.chatIdentity = state; }
         }, createP2pIdentityView());
         _p2pIdentity = controller;

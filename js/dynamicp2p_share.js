@@ -49,11 +49,12 @@ function createP2pShareController(deps, view) {
     };
     const controller = {
         sameSource: current,
-        enqueue(itemId) {
+        enqueue(itemId, capturedSource) {
             if (!current()) return;
             if (pending?.running) { view.notice('A share is already pending. Wait before sharing another item.'); return; }
             try {
-                const captured = view.capture(itemId);
+                const captured = capturedSource || view.capture(itemId);
+                if(!captured.current())return;
                 if (pending?.source.key === captured.key) return;
                 const session = deps.session(true);
                 if (!validSession(session)) throw Error('Open Chat before sharing.');

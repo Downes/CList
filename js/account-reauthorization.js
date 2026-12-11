@@ -20,6 +20,8 @@ function createAccountReauthorizationController(deps) {
             view.busy(true); state('authorizing', true);
             pending = Promise.resolve().then(async () => {
                 if (!current()) return false;
+                if (deps.prepare && await deps.prepare(current, view.type) === false) return false;
+                if (!current()) return false;
                 await view.invoke(structuredClone(draft.request), { isCurrent: current, feedback: false });
                 if (!current()) return false;
                 started = { current }; state('redirecting', true); return true;

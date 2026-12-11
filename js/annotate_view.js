@@ -1,6 +1,23 @@
 // Annotation row rendering and feed/thread presentation; no data transport.
 window.CList.ui ||= {};
+const _annotationServiceRows = new Set(), _annotationServiceCounts = new Map(), _annotationServiceThreads = new Set();
 window.CList.ui.annotationReading = {
+    serviceAvailability() {
+        if (window.CList.serviceAccess?.capture('Annotate').current() !== false) return;
+        for (const entry of _annotationServiceRows) {
+            if (!entry.row.parentNode) { _annotationServiceRows.delete(entry); continue; }
+            if (entry.type === 'Annotate') { entry.row.remove(); _annotationServiceRows.delete(entry); }
+        }
+        for (const thread of _annotationServiceThreads) {
+            if (!thread.root.parentNode) { _annotationServiceThreads.delete(thread); continue; }
+            const count = [..._annotationServiceRows].filter(entry => entry.row.parentNode === thread.root).length;
+            thread.label.textContent = count + ' annotations for this item';
+        }
+        for (const [source, entry] of _annotationServiceCounts) {
+            if (!source.parentNode) { _annotationServiceCounts.delete(source); continue; }
+            this.count(source, Math.max(0, entry.total - entry.native), entry.open, 0);
+        }
+    },
     message(root, text, error = false) {
         root.replaceChildren(); const p = document.createElement('p');
         p.className = error ? 'error-message' : 'feed-status-message'; p.textContent = text; root.appendChild(p);
@@ -11,7 +28,11 @@ window.CList.ui.annotationReading = {
         p.textContent = 'Some annotation sources could not be read: ' + warnings.join(' '); root.appendChild(p);
     },
     rows(root, items, options) {
-        for (const annotation of items) root.appendChild(_buildAnnotationItem(annotation, options));
+        for (const annotation of items) {
+            const row = _buildAnnotationItem(annotation, options);
+            _annotationServiceRows.add({ row, type: _annotationRecordTypes.get(annotation) || 'Annotate' });
+            root.appendChild(row);
+        }
     },
     feed(root, { items, warnings, rowOptions, emptyText }) {
         root.replaceChildren(); this.warnings(root, warnings);
@@ -38,12 +59,14 @@ window.CList.ui.annotationReading = {
         const original = source.closest('.status-box');
         if (original) { const copy = original.cloneNode(true); copy.querySelectorAll('.status-actions,.clist-actions').forEach(node => node.remove()); thread.appendChild(copy); }
         if (!count) { const p = document.createElement('p'); p.className = 'feed-status-message'; p.textContent = loggedIn ? 'No annotations from people you follow.' : 'No public annotations found for this item.'; thread.appendChild(p); }
-        root.appendChild(thread); root.scrollTop = 0; return { root: thread, saved };
+        root.appendChild(thread); root.scrollTop = 0; _annotationServiceThreads.add({root:thread,label}); return { root: thread, saved };
     },
     restore(root, saved) { root.replaceChildren(); root.appendChild(saved.fragment); root.scrollTop = saved.scroll; },
-    count(source, count, open) {
+    count(source, count, open, native = 0) {
+        _annotationServiceCounts.set(source, { total: count, native, open });
         const actions = source.parentElement?.querySelector(':scope > .status-actions'); if (!actions) return;
         let button = actions.querySelector('.anno-read-btn');
+        if (button && !count) { button.remove(); return; }
         if (!button && count) {
             button = document.createElement('button'); button.className = 'btn-small clist-action-btn anno-read-btn'; button.title = 'Read annotations'; actions.appendChild(button);
         }

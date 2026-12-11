@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8"><title>Shared panel demand loading</title>
+<h1>Shared panel demand loading</h1>
+<p>Production manifest/loader and actual dispatch script. Common script delivery, resources/session/HTTP/clipboard/Post mocked; no live Share operations.</p>
+<button id="editor-share-button" hidden>Share</button><pre id="result">Checking…</pre>
+<script>window.readManifest=window.fetch.bind(window);</script>
+<script src="../js/feature-plan.js?v=2026-12-10.46"></script>
+<script src="../js/feature-loader.js?v=2026-12-10.46"></script>
+<script src="helpers/editor-sharing-fixture.js?v=2026-12-10.46"></script>
+<script src="../js/collab_share_requests.js?v=2026-12-10.46"></script>
+<script src="../js/collab_share_view.js?v=2026-12-10.46"></script>
+<script src="../js/collab_share.js?v=2026-12-10.46"></script>
+<script src="../js/editor-sharing.js?v=2026-12-10.46"></script>
+<script src="helpers/editor-sharing-demand-fixture.js?v=2026-12-10.46"></script>
+<script>
+function deliverEditorSharingPanel(url){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='../'+url;script.onload=resolve;script.onerror=()=>reject(Error('Could not load panel dispatch'));document.head.appendChild(script);});}
+(async()=>{let count=0;try{const response=await readManifest('../index.html?v=2026-12-10.46');if(!response.ok)throw Error('Could not read manifest');const source=new DOMParser().parseFromString(await response.text(),'text/html');window.editorSharingDemandGroups=JSON.parse(source.getElementById('app-feature-scripts').textContent);await runEditorSharingDemandChecks((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

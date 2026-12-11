@@ -1,12 +1,18 @@
 // The shell restores identity before downloading the feature registry.
 function createAppStartup(deps) {
-    const loaded = new Set(), callbacks = [];
+    const callbacks = [];
+    let loader = null;
     let phase = 'shell', running = null, started = false, featuresResolved = false;
-    let resolveFeatures, resolveIdentity, session;
+    let resolveFeatures, resolveIdentity, resolveFoundation, resolveDiscovery, session;
     const features = new Promise(resolve => { resolveFeatures = resolve; });
     const identity = new Promise(resolve => { resolveIdentity = resolve; });
+    const foundation = new Promise(resolve => { resolveFoundation = resolve; });
+    const discovery = new Promise(resolve => { resolveDiscovery = resolve; });
+    let discoveredTypes = null, discoveredDisabled = [], discoverySettled = false;
+    let deliveryPhase = 'loading-features', lastFailure = null, notifyFailure;
+    let failureSignal = new Promise(resolve => { notifyFailure = resolve; });
     /** @param {CListAppStartupState["phase"]} next */
-    const state = (next, error = null) => { phase = next; deps.state({phase, loaded: loaded.size, total: deps.scripts.length, error}); };
+    const state = (next, error = null) => { phase = next; deps.state({phase, loaded: loader?.loadedCount() || 0, total: loader?.total || 0, error}); };
     const invoke = callback => {
         try { Promise.resolve(callback()).catch(deps.callbackError); }
         catch (error) { deps.callbackError(error); }
@@ -15,23 +21,41 @@ function createAppStartup(deps) {
         if (phase === 'ready') return true;
         if (running) return running;
         running = (async () => {
+            if (lastFailure) failureSignal = new Promise(resolve => { notifyFailure = resolve; });
+            lastFailure = null;
             state('loading-features');
             try {
-                for (const url of deps.scripts) {
-                    if (loaded.has(url)) continue;
-                    await deps.loadScript(url);
-                    loaded.add(url); state('loading-features');
-                    if (loaded.size % 8 === 0) await deps.yield();
+                loader ||= createFeatureLoader(deps.groups || deps.scripts, {
+                    loadScript: deps.loadScript,
+                    async onLoaded(url, count) {
+                        state(phase === 'ready' ? 'ready' : deliveryPhase);
+                        if (count % 8 === 0) await deps.yield();
+                    }
+                });
+                if (loader.foundationCount) {
+                    deliveryPhase = 'loading-foundation'; state(deliveryPhase);
+                    await loader.loadFoundation();
+                    resolveFoundation();
+                    state('discovering-accounts');
+                    // Settled means success, guest, failure or cancellation, not an accepted current snapshot.
+                    await discovery;
                 }
+                deliveryPhase = 'loading-features';
+                state('loading-features');
+                await loader.loadAccountTypes(discoveredTypes, deps.disabledTypes ? deps.disabledTypes() : discoveredDisabled);
+                resolveFoundation(); // Legacy/standalone manifests have no early foundation phase.
                 if (!featuresResolved) { featuresResolved = true; resolveFeatures(); }
                 state('loading-accounts');
-                await session;
+                // A superseded request may never return; only the latest restore gates the UI.
+                if (deps.settleSession) await deps.settleSession();
+                else await session;
                 deps.unlock();
                 state('ready'); deps.mark('featuresReady');
                 for (const callback of callbacks.splice(0)) invoke(callback);
                 deps.complete();
                 return true;
             } catch (error) {
+                lastFailure = error; notifyFailure(error);
                 state('failed', error.message);
                 deps.failure(error, error.reloadRequired ? null : () => loadFeatures());
                 return false;
@@ -40,8 +64,35 @@ function createAppStartup(deps) {
         return running;
     }
     return {
+        // null follows common/configured roots, excluding independent demand-only roots.
+        // Explicit IDs use the same loader and include their full dependency closure.
+        /** @type {CListEnsureFeatureGroups} */
+        async ensureGroups(ids = null, isCurrent = () => true) {
+            if (!isCurrent()) return false;
+            if (lastFailure) throw lastFailure;
+            const failed = await Promise.race([features.then(() => null), failureSignal]);
+            if (!isCurrent()) return false;
+            if (failed) throw failed;
+            await (ids === null ? loader.loadAccountTypes(deps.accountTypes ? deps.accountTypes() : discoveredTypes, deps.disabledTypes ? deps.disabledTypes() : discoveredDisabled) : loader.loadGroups(ids));
+            return isCurrent();
+        },
+        /** @type {CListEnsureAccountTypes} */
+        async ensureAccountTypes(types, isCurrent = () => true, { configured = false } = {}) {
+            types = Array.isArray(types) ? [...types] : types;
+            if (!isCurrent()) return false;
+            if (lastFailure) throw lastFailure;
+            const failed = await Promise.race([features.then(() => null), failureSignal]);
+            if (!isCurrent()) return false;
+            if (failed) throw failed;
+            await loader.loadAccountTypes(types, configured ? (deps.disabledTypes ? deps.disabledTypes() : discoveredDisabled) : []);
+            return isCurrent();
+        },
         phase: () => phase,
         whenFeaturesReady: () => features,
+        whenFoundationReady: () => foundation,
+        accountDiscoverySettled(types = null, disabledTypes = []) {
+            if (!discoverySettled) { discoverySettled = true; discoveredTypes = types === null ? null : [...types]; discoveredDisabled = disabledTypes === null ? null : [...disabledTypes]; resolveDiscovery(); }
+        },
         sessionKnown: () => resolveIdentity(),
         afterFeatures(callback) { if (phase === 'ready') invoke(callback); else callbacks.push(callback); },
         retry: loadFeatures,
@@ -51,13 +102,13 @@ function createAppStartup(deps) {
             try {
                 session = Promise.resolve(deps.restoreSession());
                 // A failure before the session view can render must not strand startup.
-                session.catch(error => { resolveIdentity(); deps.callbackError(error); });
+                session.catch(error => { resolveIdentity(); resolveDiscovery(); deps.callbackError(error); });
                 await identity;
                 deps.restoreLayout();
                 state('shell-ready'); deps.mark('shellReady');
                 await deps.paint();
                 return await loadFeatures();
-            } catch (error) { state('failed', error.message); deps.failure(error, null); return false; }
+            } catch (error) { lastFailure = error; notifyFailure(error); state('failed', error.message); deps.failure(error, null); return false; }
         }
     };
 }
@@ -94,17 +145,24 @@ function loadStartupScript(url) {
 function installAppStartup() {
     const manifest = document.getElementById('app-feature-scripts');
     if (!manifest) return; // Standalone test pages retain their own initialization.
-    const scripts = JSON.parse(manifest.textContent), disabled = new Map();
+    const disabled = new Map();
     const status = document.getElementById('startup-tools-status');
     const mark = name => performance.mark?.('clist:' + name);
     const startup = createAppStartup({
-        scripts, loadScript: loadStartupScript, mark,
+        // Parse after the shell paints, inside the controller's visible failure path.
+        get groups() {
+            try { return JSON.parse(manifest.textContent); }
+            catch { throw featurePlanError('The feature group manifest could not be read. Reload to try again.'); }
+        },
+        accountTypes: () => accountRecordTypes(window.CList.accounts),
+        disabledTypes: () => serviceTypeDisabledTypes(),
+        loadScript: loadStartupScript, mark,
         state(value) {
             window.CList.state.appStartup = value;
             if (!status) return;
             status.style.display = value.phase === 'ready' ? 'none' : '';
             status.textContent = value.phase === 'ready' ? '' : value.phase === 'failed' ? 'Tools could not load.' :
-                value.phase === 'loading-accounts' ? 'Loading accounts…' : 'Loading tools…';
+                ['loading-accounts','discovering-accounts'].includes(value.phase) ? 'Loading accounts…' : 'Loading tools…';
         },
         lock() {
             for (const control of document.querySelectorAll('#main-container button, #main-container input, #main-container select, #main-container textarea')) {
@@ -114,6 +172,7 @@ function installAppStartup() {
         },
         unlock() { for (const [control, value] of disabled) if (control.isConnected) control.disabled = value; disabled.clear(); },
         restoreSession: () => initializeSessionControls(),
+        settleSession: () => sessionLifecycle().whenRestored(),
         restoreLayout: () => paneController().restore(),
         paint: () => new Promise(resolve => {
             // Two frames allow the resolved session controls to paint before requests begin.

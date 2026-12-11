@@ -1,5 +1,6 @@
 function writableAnnotationEditorAccounts(records,parse){
-    return records.map(record=>({key:record.key,account:parse(record)})).filter(({account})=>account&&['Annotate','Hypothesis','gRSShopper'].includes(account.type)&&(account.permissions||'rw').includes('w'))
+    const accounts=typeof availableServiceAccounts==='function'?availableServiceAccounts(records):records;
+    return accounts.map(record=>({key:record.key,account:parse(record)})).filter(({account})=>account&&['Annotate','Hypothesis','gRSShopper'].includes(account.type)&&(account.permissions||'rw').includes('w'))
         .map(entry=>({...entry,key:entry.key||JSON.stringify([entry.account.type,entry.account.instance,entry.account.username,entry.account.title])}));
 }
 function createAnnotationSendController(deps,view,shared){
@@ -32,6 +33,7 @@ function createAnnotationSendController(deps,view,shared){
         refresh(finished){
             if(!owned())return;view.busy(phase==='loading'||!!shared.pending);
             if(finished&&finished.controller!==controller&&deps.sameSession(finished.snapshot))view.notice('Earlier Send finished. Check its destination before sending again.');
+            if(finished?.outcome&&deps.sameSession(finished.snapshot)&&finished.controller===controller&&(finished.version!==version||!accountCurrent()))view.result(finished.outcome,finished.snapshot.label,finished.snapshot.target.url);
             state();
         },
         send(){
@@ -43,7 +45,7 @@ function createAnnotationSendController(deps,view,shared){
                 snapshot=deps.capture(structuredClone(accounts[index].account),visibility);
                 if(!snapshot.target.url)throw Error('No target URL for this annotation — fill in the URL field above.');
             }catch(error){if(owned())view.error(error);return Promise.resolve(false);}
-            const id=version,job={controller,snapshot,promise:null};shared.pending=job;phase='capturing';receipt='none';view.busy(true);state();
+            const id=version,job={controller,snapshot,version:id,promise:null};shared.pending=job;phase='capturing';receipt='none';view.busy(true);state();
             const current=()=>owned()&&version===id&&accountCurrent();
             job.promise=Promise.resolve().then(async()=>{
                 try{
@@ -51,7 +53,7 @@ function createAnnotationSendController(deps,view,shared){
                     const body=await snapshot.read();
                     if(!current())return false;
                     if(!deps.draftCurrent(snapshot)){view.notice('The annotation draft changed before Send. Press Send again for the updated draft.');return false;}
-                    phase='sending';state();const outcome=await deps.publish(snapshot,body);
+                    phase='sending';state();const outcome=await deps.publish(snapshot,body);job.outcome=outcome;
                     receipt=outcome.uncertain?'uncertain':outcome.created?'accepted':'rejected';phase=outcome.uncertain?'uncertain':'result';
                     if(!current())return !!outcome.created;
                     view.result(outcome,snapshot.label,snapshot.target.url);state();
@@ -83,17 +85,18 @@ function renderAnnotationSendControls(section){
     const view=createAnnotationSendView(section);
     const controller=createAnnotationSendController({
         session,current:()=>currentEditor==='annotate-edit'&&source===annotationSendSource(),
-        accounts:()=>ensureAccountsLoaded(),parse:parseAccountValue,accountStamp:()=>JSON.stringify(window.CList.accounts||[]),
+        accounts:()=>ensureAccountsLoaded(),parse:parseAccountValue,accountStamp:()=>JSON.stringify([window.CList.accounts||[],typeof serviceTypeDisabledTypes==='function'?serviceTypeDisabledTypes():null]),
         preferenceKey:()=>JSON.stringify([session.storeUrl,window.CList.state.username,epoch]),
         sameSession:snapshot=>snapshot.epoch===(window.CList.state.authEpoch||0)&&JSON.stringify(snapshot.session)===JSON.stringify(captureAnnotationSession()),
         capture(account,visibility){
             const draft=_annotateTarget(),handler=editorHandlers['annotate-edit'],tags=structuredClone(window.getWriteTags?.()||[]);
-            return{draft,target:structuredClone(draft),tags,account,visibility,session:structuredClone(session),epoch,
+            return{serviceUse:window.CList.serviceAccess?.capture(account.type),draft,target:structuredClone(draft),tags,account,visibility,session:structuredClone(session),epoch,
                 returnTo:_annotateReturnEditor,handler,read:handler.getContent.bind(handler),label:account.title||account.instance||account.type};
         },
         draftCurrent:snapshot=>snapshot.draft===_annotateTarget()&&JSON.stringify(snapshot.target)===JSON.stringify(_annotateTarget())&&snapshot.handler===editorHandlers['annotate-edit']&&
             snapshot.returnTo===_annotateReturnEditor&&JSON.stringify(snapshot.tags)===JSON.stringify(window.getWriteTags?.()||[]),
         publish(snapshot,body){
+            snapshot.serviceUse?.assert();
             const target=snapshot.target;
             const request=captureAnnotationRequest({body,references:[{url:target.url,title:target.title,author_name:target.author_name,feed:target.feed}],tags:snapshot.tags,visibility:snapshot.visibility,selectors:true});
             return runAnnotationOperation(snapshot.account,request,snapshot.session);

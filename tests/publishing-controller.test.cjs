@@ -26,6 +26,22 @@ function fixture() {
     return { context, cList, accounts, fields, references, events, failures, notices, records, mentions };
 }
 
+test('service authorization is captured before asynchronous editor export', async () => {
+    const f = fixture(); let release, calls = 0, generation = 0;
+    f.cList.accounts = f.accounts;
+    f.cList.serviceAccess = {capture() { const captured = generation; return {assert() {
+        if (captured !== generation) throw new Error('Original service operation expired.');
+    }}; }};
+    f.context.packagePost = async () => new Promise(resolve => { release = resolve; });
+    f.cList.publishers.Blog.publish = async () => { calls++; return 'https://blog.test/post'; };
+    const pending = f.context.postAll(); generation += 2; release('Captured text');
+    const outcome = await pending;
+    assert.equal(calls, 0);
+    assert.equal(outcome.destinations[0].status, 'failed');
+    assert.match(outcome.destinations[0].error, /expired/);
+    assert.equal(f.records.length, 0);
+});
+
 test('controller awaits content capture, guards duplicate submission, and records against the captured page', async () => {
     const f = fixture(); let release, complete = 0;
     f.context.packagePost = async options => { assert.equal(options.title, 'Original title'); return new Promise(resolve => { release = resolve; }); };

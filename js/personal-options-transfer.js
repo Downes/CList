@@ -5,8 +5,12 @@ function createPersonalOptionsTransfer(current, view, deps = personalOptionsTran
     async function refresh(result, source, owned) {
         if (!owned()) return;
         try {
-            const accounts = await deps.accounts(source); if (!owned()) return;
-            deps.install(accounts, source);
+            if (deps.reconcile) {
+                if (!await deps.reconcile(() => deps.accounts(source), accounts => deps.install(accounts, source), owned)) {
+                    if (owned()) throw new Error('A newer account list was installed. Refresh accounts to review the imported data.');
+                    return;
+                }
+            } else { const accounts = await deps.accounts(source); if (!owned()) return; deps.install(accounts, source); }
             const count = result.imported, skipped = result.skipped || [];
             view.report('Imported ' + count + ' item' + (count === 1 ? '' : 's') + '.' + (skipped.length ? ' Skipped existing keys: ' + skipped.join(', ') : ''));
         } catch (error) {
@@ -63,6 +67,7 @@ function createPersonalOptionsTransfer(current, view, deps = personalOptionsTran
 }
 function personalOptionsTransferDependencies() {
     return {
+        reconcile: reconcileAccountRecords,
         capture: captureOAuthAccountSaveSource, current: currentOAuthAccountSaveSource,
         logged: () => !!window.CList.state.username && window.CList.state.username !== 'none',
         confirm: (...args) => confirmWithPassword(...args), escape: escapeHtml,

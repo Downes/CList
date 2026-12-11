@@ -33,16 +33,37 @@ function editorHasActiveContent(handler) {
         return typeof value === 'string' && value.trim().length > 0;
     } catch { return false; } // Unmounted editors need not have a readable body yet.
 }
-function editorPickerChoice(key, handler, label, account, generation) {
+// Private session/registered-account ownership for code-readiness boundaries.
+function captureEditorReadiness(account = null) {
+    const snapshot = () => JSON.stringify([window.CList.config?.flaskSiteUrl,
+        window.CList.state.authEpoch || 0, window.CList.state.username,
+        !!window.CList.isLocalMode?.(), typeof readerSession === 'function' ? readerSession() : null,
+        typeof getSiteSpecificCookie === 'function' && window.CList.keys?.ACCESS_TOKEN
+            ? getSiteSpecificCookie(window.CList.config?.flaskSiteUrl, window.CList.keys.ACCESS_TOKEN) : null]);
+    const source = snapshot();
+    const accountData = account?.value ? parseAccountValue(account) : account;
+    const serviceUse = accountData?.type ? window.CList.serviceAccess?.capture(accountData.type) : null;
+    const registered = account && (window.CList.accounts || []).some(row => row.key === account.key && row.value === account.value);
+    return () => serviceUse?.current() !== false && source === snapshot() && (!registered || (window.CList.accounts || []).some(row => row.key === account.key && row.value === account.value));
+}
+function editorPickerChoice(key, handler, label, account, generation, icon = handler?.icon) {
     const selected = key === currentEditor && (!account || account.key === currentEditorAccount?.key);
-    return { label: label + (selected ? ' [Selected]' : editorHasActiveContent(handler) ? ' [Active]' : ''),
-        icon: handler.icon, select: () => {
-            if (generation !== _editorPickerGeneration) return;
+    const owned = captureEditorReadiness(account);
+    return { label: label + (selected ? ' [Selected]' : handler && editorHasActiveContent(handler) ? ' [Active]' : ''),
+        icon, select: () => {
+            if (generation !== _editorPickerGeneration || !owned()) return;
             return selected ? closeEditorSwitchOverlay() : _switchToEditorFromPicker(key, account);
         } };
 }
 function _populateBuiltInEditors(generation = _editorPickerGeneration) {
     const options = [];
+    if (typeof editorFeatureCandidates === 'function') {
+        const registered = typeof isRegistered === 'function' && isRegistered();
+        for (const candidate of editorFeatureCandidates(editorHandlers, registered)) {
+            options.push(editorPickerChoice(candidate.key, editorHandlers[candidate.key], candidate.label, null, generation, candidate.icon));
+        }
+        window.CList.ui.editorSwitch.choices(options); return;
+    }
     for (const [key, handler] of Object.entries(editorHandlers)) {
         if (typeof handler.initialize !== 'function' || (handler.visible && !handler.visible())) continue;
         if (handler.requiresAccount && !handler.isActive?.()) continue;
@@ -50,12 +71,27 @@ function _populateBuiltInEditors(generation = _editorPickerGeneration) {
     }
     window.CList.ui.editorSwitch.choices(options);
 }
+// Explicit discovery-to-implementation bridge, through the existing shared loader.
+async function ensureEditorImplementation(key, current) {
+    if (!current()) return false;
+    if (!editorHandlers[key]) {
+        const metadata = window.CList.editorFeatures?.get(key);
+        if (!metadata) throw new Error(`Editor '${key}' is not supported.`);
+        if (metadata.requiresRegistration && !(typeof isRegistered === 'function' && isRegistered())) throw new Error('That editor is unavailable.');
+        if (!window.CList.startup?.ensureGroups || !await window.CList.startup.ensureGroups([metadata.group], current)) return false;
+    }
+    if (!current()) return false;
+    if (typeof editorHandlers[key]?.initialize !== 'function') throw new Error('The editor implementation could not be loaded.');
+    return true;
+}
 async function _populateAccountEditors(generation = _editorPickerGeneration) {
+    const owned = captureEditorReadiness(), current = () => generation === _editorPickerGeneration && owned();
     try {
         if (typeof isRegistered === 'function' && isRegistered()) await ensureAccountsLoaded();
-        if (generation !== _editorPickerGeneration) return;
+        if (!current()) return;
         const options = [];
-        for (const account of window.CList.accounts || []) {
+        const accounts = window.CList.accounts || [];
+        for (const account of (typeof availableServiceAccounts === 'function' ? availableServiceAccounts(accounts) : accounts)) {
             const parsed = parseAccountValue(account);
             if (!parsed || !parsed.permissions?.includes('e')) continue;
             const key = parsed.type?.toLowerCase(), handler = editorHandlers[key];
@@ -64,20 +100,27 @@ async function _populateAccountEditors(generation = _editorPickerGeneration) {
         }
         window.CList.ui.editorSwitch.choices(options, true);
     } catch (error) {
-        if (generation === _editorPickerGeneration) window.CList.ui.editorSwitch.error(error, 'Could Not Load Accounts');
+        if (current()) window.CList.ui.editorSwitch.error(error, 'Could Not Load Accounts');
     }
 }
 async function populateEditorList() {
     const generation = ++_editorPickerGeneration;
-    try { _populateBuiltInEditors(generation); await _populateAccountEditors(generation); }
-    catch (error) { window.CList.ui.editorSwitch.error(error); }
+    const owned = captureEditorReadiness(), current = () => generation === _editorPickerGeneration && owned();
+    try {
+        if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return;
+        if (!current()) return;
+        _populateBuiltInEditors(generation); await _populateAccountEditors(generation);
+    } catch (error) { if (current()) window.CList.ui.editorSwitch.error(error); }
 }
 async function playEditorSwitch() {
     const generation = ++_editorPickerGeneration;
+    const owned = captureEditorReadiness(), current = () => generation === _editorPickerGeneration && owned();
     try {
-        _populateBuiltInEditors(generation); window.CList.ui.editorSwitch.open();
-        await _populateAccountEditors(generation);
-    } catch (error) { window.CList.ui.editorSwitch.error(error); }
+        window.CList.ui.editorSwitch.open();
+        if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return;
+        if (!current()) return;
+        _populateBuiltInEditors(generation); await _populateAccountEditors(generation);
+    } catch (error) { if (current()) window.CList.ui.editorSwitch.error(error); }
 }
 function updateEditorIndicator() {
     if (typeof refreshEditorShareButton === 'function') refreshEditorShareButton();
@@ -91,21 +134,26 @@ function queueEditorMount(editorType, account, carriedContent, switching) {
     invalidateEditorPicker(); _editorDraftGeneration++;
     const capturedAccount = account ? structuredClone(account) : null;
     const capturedContent = carriedContent ? structuredClone(carriedContent) : null;
+    const owned = captureEditorReadiness(capturedAccount);
+    const current = () => editorSwitchState().id === state.id && owned();
     const run = async () => {
-        if (editorSwitchState().id !== state.id) return false;
+        if (!current()) return false;
+        if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return false;
+        if (!current()) return false;
+        if (!editorHandlers[editorType] && !await ensureEditorImplementation(editorType, current)) return false;
         _editorDraftGeneration++;
         _editorContentLoad = null;
         if (switching) { _parkCurrentEditorState(); closeReferencesPanel(); }
         if (capturedContent) { pendingContent = capturedContent; _pendingEditorTarget = target; }
         else if (_pendingEditorTarget && _pendingEditorTarget !== target) { pendingContent = null; _pendingEditorTarget = null; }
         window.CList.state.editorSwitching = transitionEditorSwitch(editorSwitchState(), state.id, 'mounting');
-        const success = await mountEditor(editorType, capturedAccount);
+        const success = await mountEditor(editorType, capturedAccount, current);
         if (success) window.CList.state.editorSwitching = { ...editorSwitchState(),
             active: editorStateKey(currentEditor, currentEditorAccount) };
         // Even a superseded mount must own its restored metadata before the next
         // queued mount parks it. Otherwise the source's references leak to it.
         if (success && switching) _restoreEditorState(currentEditor, currentEditorAccount);
-        if (editorSwitchState().id !== state.id) return false;
+        if (editorSwitchState().id !== state.id || !owned()) return false;
         if (!success) {
             window.CList.state.editorSwitching = transitionEditorSwitch(editorSwitchState(), state.id, 'failed', 'Editor initialization failed.');
             return false;
@@ -114,18 +162,24 @@ function queueEditorMount(editorType, account, carriedContent, switching) {
             window.CList.ui.editorSwitch.close();
             await populateEditorList();
         }
-        if (editorSwitchState().id !== state.id) return false;
+        if (!current()) return false;
         updateEditorIndicator();
         window.refreshWriteTags?.();
         window.CList.state.editorSwitching = transitionEditorSwitch(editorSwitchState(), state.id, 'complete');
         return true;
     };
     const result = _editorMountQueue.then(run).catch(error => {
-        if (editorSwitchState().id === state.id) {
+        if (current()) {
             window.CList.state.editorSwitching = transitionEditorSwitch(editorSwitchState(), state.id, 'failed', error.message);
             window.CList.ui.editorSwitch.error(error);
         }
         return false;
+    }).then(success => {
+        if (!success && editorSwitchState().id === state.id
+            && (editorSwitchState().phase === 'pending' || (!owned() && editorSwitchState().phase === 'mounting'))) {
+            window.CList.state.editorSwitching = transitionEditorSwitch(editorSwitchState(), state.id, 'idle');
+        }
+        return success;
     });
     _editorMountQueue = result;
     return result;
@@ -136,24 +190,27 @@ async function switchToEditor(editorType, carriedContent, account) {
 async function initializeEditor(editorType, account) {
     return queueEditorMount(editorType, account === undefined && editorType === currentEditor ? currentEditorAccount : account, null, false);
 }
-async function mountEditor(editorType, account) {
-    const handler = editorHandlers[editorType];
+async function mountEditor(editorType, account, owner = null) {
+    account = account ? structuredClone(account) : null;
     const previousEditor = currentEditor, previousAccount = currentEditorAccount;
-    let undo;
+    const captured = captureEditorReadiness(account);
+    const current = () => captured() && (!owner || owner()) && currentEditor === previousEditor && currentEditorAccount === previousAccount;
+    let undo, dispatched = false;
     try {
+        if (!current()) return false;
+        if (!owner && window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return false;
+        if (!current()) return false;
+        if (!editorHandlers[editorType] && !await ensureEditorImplementation(editorType, current)) return false;
+        const handler = editorHandlers[editorType];
         if (typeof handler?.initialize !== 'function') throw new Error(`Editor '${editorType}' is not supported.`);
         if (handler.visible && !handler.visible()) throw new Error('That editor is not available. Please register or log in.');
         const parsed = account ? parseAccountValue(account) : null;
         if (account && !parsed) throw new Error('This editor account could not be read.');
         if (handler.loadDependencies) {
-            const session = () => JSON.stringify([window.CList.config.flaskSiteUrl, window.CList.state.authEpoch, window.CList.state.username,
-                typeof readerSession === 'function' ? readerSession() : null]);
-            const sourceSession = session();
-            const owned = () => currentEditor === previousEditor && currentEditorAccount === previousAccount && sourceSession === session();
-            try { await handler.loadDependencies(); }
-            catch (error) { if (!owned()) return false; throw error; }
-            if (!owned()) return false;
+            await handler.loadDependencies();
+            if (!current()) return false;
         }
+        dispatched = true;
         currentEditorAccount = account;
         undo = window.CList.ui.editorSwitch.prepare(handler, editorType);
         const initialized = await handler.initialize(parsed);
@@ -166,6 +223,7 @@ async function mountEditor(editorType, account) {
         }
         return true;
     } catch (error) {
+        if (!dispatched && !current()) return false;
         currentEditor = previousEditor; currentEditorAccount = previousAccount; undo?.();
         window.CList.ui.editorSwitch.error(error, 'Editor Initialization Failed');
         return false;
@@ -180,14 +238,19 @@ async function _switchToEditorFromPicker(editorType, account) {
 }
 async function _offerContentTransfer(targetKey, account) {
     const generation = ++_editorPickerGeneration, sourceKey = currentEditor, sourceAccount = currentEditorAccount;
-    const source = editorHandlers[sourceKey], target = editorHandlers[targetKey];
+    const source = editorHandlers[sourceKey];
+    let target = editorHandlers[targetKey];
     const targetAccount = account ? structuredClone(account) : null;
     const references = structuredClone(getReferences());
-    const sourcePage = currentLoadedPage;
-    const valid = () => generation === _editorPickerGeneration && currentEditor === sourceKey
+    const sourcePage = currentLoadedPage, owned = captureEditorReadiness(targetAccount);
+    const valid = () => owned() && generation === _editorPickerGeneration && currentEditor === sourceKey
         && currentEditorAccount === sourceAccount && currentLoadedPage === sourcePage;
     const value = await source.getContent?.() || '';
     if (!valid()) return;
+    if (!target) {
+        if (!await ensureEditorImplementation(targetKey, valid) || !valid()) return;
+        target = editorHandlers[targetKey];
+    }
     let claimed = false;
     const action = mode => async () => {
         if (claimed || !valid()) return;

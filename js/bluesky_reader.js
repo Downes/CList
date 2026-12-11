@@ -82,6 +82,7 @@ async function showCapturedBlueskyCompose(context, reply = null, rowCurrent = ()
     window.CList.ui.blueskyReader.compose(reply, async (text, feedback) => {
         assertBlueskyOwner(owner); if (!rowCurrent()) throw new Error('The original Bluesky row was replaced.');
         return publishBlueskyRecord(session, text, reply, {
+            assertCurrent: () => { assertBlueskyOwner(owner); if (!rowCurrent()) throw new Error('The original Bluesky row was replaced.'); },
             onWarning: message => { if (current(feedback)) showPostMessage(feedback, message); },
         });
     }, current);
@@ -93,6 +94,7 @@ async function showCapturedBlueskyPanel(context, kind) {
     const view = window.CList.ui.blueskyReader;
     if (kind === 'search') return view.search((query, sort) => navigateCapturedBluesky(context, { kind: 'search', title: 'Search', query, sort }), current);
     const session = await owner.session;
+    if (!context.isAccountCurrent() || !currentBlueskyOwner(owner) || generation !== owner.panelId) return;
     const feeds = await fetchCapturedBlueskyFeeds(session, kind, context.signal);
     if (!context.isAccountCurrent() || !currentBlueskyOwner(owner) || generation !== owner.panelId) return;
     return view.feeds(feeds, feed => navigateCapturedBluesky(context, { kind: 'feed', title: feed.title, uri: feed.uri }), current);

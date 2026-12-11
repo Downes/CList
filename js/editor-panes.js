@@ -36,6 +36,8 @@ function switchEditorPane(editorType, paneId) {
 // cover-image field, …) — used by grsshopper-editor.js's Upload pane, per the "functions
 // an editor can just plug in" goal.
 function renderUploadPane(pane, account, candidates, onUploaded) {
+    const serviceUse = window.CList.serviceAccess?.capture(account.type);
+    const capturedAccount = structuredClone(account);
     const runUpload = async (sourceUrl) => {
         if (!sourceUrl) { showErrorModal('Enter or choose an image URL first.', { title: 'URL required' }); return; }
         const uploader = window.CList.uploaders?.[account.type];
@@ -45,12 +47,15 @@ function renderUploadPane(pane, account, candidates, onUploaded) {
         }
         view.setStatus('Uploading…');
         try {
-            const result = await uploader.uploadFromUrl(account, sourceUrl);
+            serviceUse?.assert();
+            const result = await uploader.uploadFromUrl(capturedAccount, sourceUrl, { assertCurrent: () => serviceUse?.assert() });
+            if (serviceUse?.current() === false) return;
             view.setUrl(result.url);
             view.setStatus('Uploaded ✓');
             onUploaded?.(result);
         } catch (error) {
             console.error('[editors] image upload failed', error);
+            if (serviceUse?.current() === false) return;
             view.setStatus('');
             showErrorModal(error.message, { title: 'Upload failed' });
         }

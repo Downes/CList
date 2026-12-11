@@ -5,7 +5,7 @@
 //             utilities.js (escapeHtml, showStatusMessage, showErrorModal, parseAccountValue,
 //             getSiteSpecificCookie, getAccounts, cleanHTMLContent), kvstore.js, editors.js
 //             (currentEditor, editorHandlers, switchToEditor), tags.js (getWriteTags),
-//             tinymce.js (pushAndDisplayReference), references.js (getReferences, pushReference),
+//             references.js (pushAndDisplayReference, getReferences, pushReference),
 //             annotate_send.js / annotate_send_view.js (captured Send controls using the
 //             shared annotation request/workflow), the global `tinymce`
 //             library object (same script tag tinymce.js uses). annotate_body.js and

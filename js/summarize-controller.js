@@ -37,13 +37,11 @@ function createSummaryController(deps, view) {
     };
 }
 let _summaryPanel = null;
-function summarySource() {
-    return JSON.stringify([readerSession(), readerState().requestId, window.CList.state.authEpoch || 0]);
-}
 function showSummary(input, output, type) {
     if (!_summaryPanel?.controller.owned() || _summaryPanel.input !== input || _summaryPanel.output !== output) {
         _summaryPanel?.controller.dispose(); const source = summarySource();
-        const controller = createSummaryController({ current: () => summarySource() === source,
+        const serviceUse = window.CList.serviceAccess?.capture('AI');
+        const controller = createSummaryController({ current: () => serviceUse?.current() !== false && summarySource() === source,
             account: summaryAccount, request: (text, kind, account) => requestSummary(text, kind, account, { fetch: (...args) => fetch(...args) }),
             load: id => loadContentToEditor(id), state: value => { if (_summaryPanel?.controller === controller) window.CList.state.summarizing = value; }
         }, createSummaryView(input, output));
@@ -51,3 +49,5 @@ function showSummary(input, output, type) {
     }
     return _summaryPanel.controller.start(type);
 }
+
+window.CList.summaryImplementation = {show:showSummary, request:requestSummary};

@@ -22,6 +22,7 @@ function collectionOverwriteTarget(page, targets, formatId, bins, identity) {
 async function runCollectionPublishingWorkflow(request, dependencies) {
     const { publishers, bins, formats, flatten, assertSession, save, touch, now, onUpdate = () => {} } = dependencies;
     const snapshot = structuredClone(request);
+    const serviceUses = new Map(snapshot.targets.map(target => [target.key, dependencies.captureService?.(target.account.type)]));
     const full = [], limited = [];
     snapshot.targets.forEach(target => {
         const limit = parseInt(target.account.maxlength, 10);
@@ -51,6 +52,7 @@ async function runCollectionPublishingWorkflow(request, dependencies) {
             const overwrite = bin && snapshot.overwriteKey === target.key;
             let url, serviceId;
             if (bin) {
+                serviceUses.get(target.key)?.assert();
                 if (overwrite && typeof adapter.update !== 'function') throw new Error('This destination cannot overwrite a publication.');
                 const response = overwrite
                     ? await adapter.update(snapshot.page.serviceId, content, format.mimeType, account)
@@ -58,7 +60,10 @@ async function runCollectionPublishingWorkflow(request, dependencies) {
                 url = response?.url || (overwrite ? snapshot.page.url : null);
                 serviceId = response?.serviceId || (overwrite ? snapshot.page.serviceId : undefined);
             } else {
+                const serviceUse = serviceUses.get(target.key);
+                serviceUse?.assert();
                 url = await adapter.publish(account, snapshot.name, content, [], {
+                    assertCurrent: () => serviceUse?.assert(),
                     onWarning: message => { result.warnings.push(message); onUpdate({ type: 'warning', message }); },
                     onProgress: progress => onUpdate({ type: 'progress', destination: result.destination, progress }),
                 });

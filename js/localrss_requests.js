@@ -6,6 +6,7 @@
  * @param {{fetch: Function, headers: Object, signal?: AbortSignal}} dependencies
  * @returns {Promise<CListLocalrssPage|{hasAudio: boolean}>} */
 async function fetchLocalrssPage(request, { fetch: send, headers, signal }) {
+    if (typeof window !== 'undefined') window.CList?.serviceAccess?.capture('LOCALRSS').assert();
     const snapshot = structuredClone(request);
     const base = snapshot.account._effectiveServiceUrl || snapshot.account.serviceUrl;
     if (!base || !snapshot.account.database) throw new Error('LocalRSS needs a service URL and database.');
@@ -36,6 +37,7 @@ async function fetchLocalrssPage(request, { fetch: send, headers, signal }) {
  * @param {{fetch: Function, headers: Object}} dependencies
  * @returns {Promise<{value: boolean}>} */
 async function toggleLocalrssEntry(request, { fetch: send, headers }) {
+    if (typeof window !== 'undefined') window.CList?.serviceAccess?.capture('LOCALRSS').assert();
     const { account, entryId, action } = structuredClone(request);
     if (!['read', 'bookmark'].includes(action) || entryId == null) throw new Error('Invalid LocalRSS toggle.');
     const base = account._effectiveServiceUrl || account.serviceUrl;
@@ -63,6 +65,7 @@ async function markLocalrssDatabaseRead(account, dependencies) {
     return requestLocalrssDatabase(account, '/api/mark_all_read', 'POST', dependencies);
 }
 async function requestLocalrssDatabase(account, path, method, { fetch: send, headers }, body = {}) {
+    if (typeof window !== 'undefined') window.CList?.serviceAccess?.capture('LOCALRSS').assert();
     const captured = structuredClone(account);
     const base = captured._effectiveServiceUrl || captured.serviceUrl;
     if (!base || !captured.database) throw new Error('LocalRSS needs a service URL and database.');

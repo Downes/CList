@@ -16,6 +16,9 @@ function createAccountForm(root, callbacks) {
     const control = key => root.querySelector('#' + key + 'Input');
     const authorization = createAccountReauthorizationController({
         capture: () => captureOAuthIssuerSource(), current: source => currentOAuthIssuerSource(source),
+        prepare: (current, type) => window.CList.startup?.ensureAccountTypes
+            ? window.CList.startup.ensureAccountTypes([type], current)
+            : window.CList.startup?.ensureGroups?.(null, current) ?? true,
         state: value => { window.CList.state.accountReauthorization = value; }, log: error => console.error('[Account reauthorization]', error),
     });
 
@@ -73,7 +76,12 @@ function createAccountForm(root, callbacks) {
                         }
                         return false;
                     };
-                    const view = { current, invoke: reauthorize,
+                    const accountType = schema.type;
+                    const view = { current, type: accountType, invoke: (request, options) => {
+                        const registered = window.CList.accountHooks?.[accountType]?.reauthorize;
+                        if (typeof registered !== 'function') throw new Error('Account reauthorization is unavailable. Reload to try again.');
+                        return registered(request, options);
+                    },
                         busy: value => { button.disabled = value; },
                         error: error => { if (current()) { feedback.className = 'error-message'; feedback.textContent = error.message; } },
                         capture() {

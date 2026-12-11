@@ -5,7 +5,7 @@ const { Element } = require('./helpers/account-fixture.cjs'), { NavigationElemen
 Element.prototype.matches = NavigationElement.prototype.matches;
 const document = menuShellDocument();
 const context = vm.createContext({ document, structuredClone, URL, URLSearchParams, console: { error() {} }, window: { CList: { state: {}, config: {} }, addEventListener() {} } });
-for (const name of ['account-state', 'ui', 'oauth_account_workflow', 'oauth_account', 'oauth_account_view', 'oauth_callback', 'oauth_callback_view', 'oauth-client', 'wordpress_auth_workflow', 'wordpress_auth', 'wordpress_auth_view', 'wordpress_setup', 'wordpress_setup_view']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
+for (const name of ['service-catalog', 'service-preferences-state','service-preferences-workflow','account-state', 'ui', 'oauth_account_workflow', 'oauth_account', 'oauth_account_view', 'oauth_callback', 'oauth_callback_view', 'oauth-client', 'wordpress_auth_workflow', 'wordpress_auth', 'wordpress_auth_view', 'wordpress_setup', 'wordpress_setup_view']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
 context.buildDialogModal = context.window.CList.ui.buildDialogModal;
 vm.runInContext('let wordPressAuthHandler; OAuthClient.onCallback = (type, handler) => { wordPressAuthHandler = handler; };', context);
 vm.runInContext(fs.readFileSync('js/wordpress.js', 'utf8'), context);

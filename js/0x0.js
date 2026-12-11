@@ -18,6 +18,7 @@ window.CList.schemas['0x0'] = {
         acceptedFormats: null, // any format
 
         async publish(content, mimeType, title, _accountData) {
+            window.CList.serviceAccess?.capture('0x0').assert();
             const blob = new Blob([content], { type: mimeType });
             const form = new FormData();
             form.append('file', blob, (title || 'clist-export').replace(/\s+/g, '-'));
@@ -29,11 +30,13 @@ window.CList.schemas['0x0'] = {
         },
 
         async update(_serviceId, _content, _mimeType, _accountData) {
-            throw new Error('0x0.st does not support updating existing uploads.');
+            window.CList.serviceAccess?.capture('0x0').assert();
+            throw Object.assign(new Error('0x0.st does not support updating existing uploads.'), { definite: true });
         },
 
         async delete(_serviceId, _accountData) {
-            throw new Error('0x0.st does not support deleting uploads.');
+            window.CList.serviceAccess?.capture('0x0').assert();
+            throw Object.assign(new Error('0x0.st does not support deleting uploads.'), { definite: true });
         },
     };
 })();

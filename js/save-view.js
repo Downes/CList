@@ -2,6 +2,7 @@
 let _saveDestinationButtons = [];
 let _saveDestinationList = null;
 window.CList.ui.saving = {
+    isOpen() { const panel=document.getElementById('save-instructions'); return !!panel?.isConnected && panel.style.display !== 'none'; },
     mount(options, busy) {
         const root = document.getElementById('save-options');
         if (!root) throw new Error('Save destinations are unavailable.');

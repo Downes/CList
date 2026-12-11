@@ -24,12 +24,26 @@ window.CList.schemas['AI'] = {
 
 
 async function generateNewTemplateFromChatGPT(templateType, outputFormat, current = () => true) {
-    return getChatGptTemplateRequests().generate(templateType, outputFormat, current);
+    const use = window.CList.serviceAccess?.capture('AI');
+    use?.assert();
+    const source = typeof captureEditorReadiness === 'function' ? captureEditorReadiness() : () => true;
+    const owned = () => source() && current() && use?.current() !== false;
+    if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(['ai-assistant'], owned)) { use?.assert(); throw new Error('Template loading expired.'); }
+    use?.assert();
+    if (!owned()) throw new Error('Template request expired.');
+    return getChatGptTemplateRequests().generate(templateType, outputFormat, owned);
 }
 
 // Generate a template using ChatGPT. Shows a form in #load-options and resolves
 // with the generated content once the user submits.
-async function generateTemplateContent() { return openTemplateForm(); }
+async function generateTemplateContent() {
+    const use = window.CList.serviceAccess?.capture('AI'); use?.assert();
+    const current = typeof captureEditorReadiness === 'function' ? captureEditorReadiness() : () => true;
+    const owned = () => current() && use?.current() !== false;
+    if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(['ai-assistant'], owned)) { use?.assert(); throw new Error('Template loading expired.'); }
+    use?.assert(); if (!owned()) return null;
+    return openTemplateForm();
+}
 
 function extractCodeContent(template) {
     const regex = /```(?:\w*\n)?([\s\S]*?)```/;

@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>S08a service preference model and storage</title>
+<h1>S08a service preference model and storage</h1>
+<p>Version 2026-12-06.9. Real policy and encrypted-storage workflows with mocked
+encryption, original-session guards and in-memory KV. No network requests,
+real storage writes, live disabling or runtime preference integration.</p>
+<pre id="result">Checking...</pre>
+<script>
+window.CList={keys:{SERVICE_TYPE_PREFERENCES:'fixture-service-type-preferences',UNRELATED_TEST_RECORD:'fixture-unrelated-record'}};
+window.fetch=()=>{throw Error('Unexpected network request');};
+</script>
+<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
+<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
+<script src="helpers/service-preferences-fixture.js?v=2026-12-06.10"></script>
+<script>
+(async()=>{
+    const result=document.getElementById('result');let count=0;
+    try{
+        for(const [name,run] of servicePreferenceCases){
+            result.textContent='Checking: '+name;let timer;
+            try{await Promise.race([run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;}),
+                new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),3000);})]);}
+            finally{clearTimeout(timer);}
+        }
+        result.textContent='PASS: '+count+' checks';
+    }catch(error){console.error(error);result.textContent='FAIL: '+error.message;}
+})();
+</script>

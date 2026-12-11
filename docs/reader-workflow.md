@@ -404,3 +404,54 @@ storage, reader surfaces, sharing and Flow publication were mocked; no external
 requests or writes. This supersedes the pending annotation rerun above and
 completes browser validation for this small stage. It is separate from the
 recorded **607/607 Node** result and does not establish live-service behavior.
+
+## S05a code readiness
+
+With the application startup API present, reader selection starts an owned loading
+request before waiting on `startup.ensureGroups(null, context.isCurrent)`. Handler
+lookup and initial feed choice happen after readiness; changed account records,
+sessions, selections or navigation suppress dispatch and old errors. Feed actions
+retain their existing captured handler/context conventions. The shared eager-all
+boundary is transitional; service-independent dispatch has no service-name branches.
+Standalone fixtures without startup retain direct registry dispatch. This does not
+cancel legacy service writes or add selective group omission. See the reader-readiness
+fixture and current focused commands in [testing guide](testing.md).
+
+## S08c1a reader operation guards
+
+The private `CList.serviceAccess` controller tracks Mastodon/Bluesky policy
+transitions and captured authenticated-store ownership. Account-read cache
+publication refreshes generations on ready and failed results. Reader selection
+captures a guard before readiness; request, pagination and migrated row contexts
+retain it. Disable/re-enable cannot revive an earlier selection. Blocked fresh
+selections report through the reader view; old completions remain suppressed.
+Other services retain their existing dispatch contract. Explicit account management
+and stored account records are preserved. No settings controls yet: publishing,
+authorization and direct adapter enforcement precede exposing live switches.
+
+163 focused Node tests pass; user fixture (32 checks) and normal-app results pending.
+No live-service, complete disable, remote cancellation or JS unloading claim.
+
+## Hypothesis optional service and discovered reads (2026-12-07)
+
+The existing two-file Hypothesis group is account-aware and uses the shared Services
+policy/controller. Unconfigured/disabled startup omits it. Followed identities can
+supply transient Hypothesis pseudo-accounts without a saved account; explicit annotation
+reads/count checks use `ensureAnnotationReadService` and the existing startup loader
+for that independent reason. It captures original service/session/caller ownership,
+checks before/after loading and rejects disabled/expired reads. No new loader/cache.
+
+Combined annotation-source choices filter configured and discovered Hypothesis sources
+through shared policy; native sources remain available. Raw profile, own/followed-user
+DID discovery, search/feed/count and Create boundaries capture policy before requests.
+Read inputs/credentials are detached before awaits, with original lifetime checks before
+new requests and before returning data. Expiry propagates to existing callers; accepted
+Create results retain private permissions and receipts without a post-write rejection.
+The existing convergent annotation workflow retains its original service guard across
+targets, preserving accepted targets and stopping later writes.
+
+Shared native/identity discovery remains independent of Hypothesis's runtime module;
+no dispatched request is cancelled. No stored account/reference/publication shape change,
+new reader registry handler, automatic write retry, live authentication or performance
+guarantee. Current manifest381/foundation15/common314,1024 profile combinations checked.
+See testing documents for541 focused Node tests and pending38-check user fixture.

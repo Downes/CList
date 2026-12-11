@@ -12,16 +12,18 @@ function annotateSetupRequest(values) {
     return { key, data: { type: 'Annotate', instance: key, title, permissions: values.permissions.trim() || 'rw' } };
 }
 async function checkAnnotateSetupServer(url, deps) {
-    deps.assert(); const response = await deps.fetch(url + '/health'); deps.assert();
+    const use = window.CList.serviceAccess?.capture('Annotate');
+    use?.assert(); deps.assert(); const response = await deps.fetch(url + '/health'); use?.assert(); deps.assert();
     if (!response.ok) throw new Error('Server not reachable (HTTP ' + response.status + ')');
 }
 async function requestAnnotateRegistration(request, deps) {
-    deps.assert(); deps.dispatched();
+    const use = window.CList.serviceAccess?.capture('Annotate');
+    use?.assert(); deps.assert(); deps.dispatched();
     const response = await deps.fetch(request.url + '/api/register', { method: 'POST', headers: { Authorization: 'Bearer ' + request.token, 'Content-Type': 'application/json' } });
     if (!response.ok) {
         if (response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) deps.rejected();
         let detail; try { detail = await response.json(); } catch (_) { detail = null; }
         throw new Error('Registration failed: ' + (typeof detail?.detail === 'string' ? detail.detail : 'HTTP ' + response.status));
     }
-    deps.accepted(); deps.assert();
+    deps.accepted(); use?.assert(); deps.assert();
 }

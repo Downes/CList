@@ -2,10 +2,11 @@
 let _localrssAccountCreationQueue = Promise.resolve();
 // OPML controllers retain receipts; account writes reuse the generic account operations.
 function captureLocalrssOpmlSession(owned) {
+    const serviceUse = window.CList.serviceAccess?.capture('LOCALRSS');
     const storeUrl = window.CList.config.flaskSiteUrl;
     const token = getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN);
     const username = window.CList.state.username;
-    return { storeUrl, token, isCurrent: () => owned()
+    return { storeUrl, token, isCurrent: () => owned() && (!serviceUse || serviceUse.current())
         && window.CList.config.flaskSiteUrl === storeUrl && window.CList.state.username === username
         && getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN) === token };
 }
@@ -32,11 +33,14 @@ async function _localrssImportOpml(target = _localrssOptionsTarget) {
         _localrssInvalidateFeedCache(target); state.importing = false;
         if (target.current()) view.busy(target, 'import', false);
     }
-    if (!target.current()) return;
+    // Accepted imports belong to the original private target even after navigation.
+    state.accepted = { mode: captured.mode, data: structuredClone(data) };
+    if (captured.mode === 'newdb') state.receipt = { account, db: data.db, name: captured.newDbName, saving: false, savedKey: null };
+    if (!target.current()) return state.accepted;
     view.clearFile(target, captured.file);
     const summary = `${data.imported} feed${data.imported !== 1 ? 's' : ''} (${data.skipped} already present).`;
     if (captured.mode === 'newdb') {
-        const receipt = state.receipt = { account, db: data.db, name: captured.newDbName, saving: false, savedKey: null };
+        const receipt = state.receipt;
         view.status(target, 'import', `Created database "${data.db}" with ${summary}`);
         const create = () => _localrssCreateAccountForDb(receipt, target);
         view.offerAccount(target, create);
@@ -109,9 +113,10 @@ async function _localrssCreateAccountForDb(receipt, target = _localrssOptionsTar
         }
         if (!owned()) return;
         view.status(target, 'import', `Account "${receipt.savedKey}" saved for database "${receipt.db}".`);
-        accounts = await loadAccountRecords(session);
-        assertAccountSession(session);
-        if (owned()) view.accountRefresh(target, accounts);
+        const installed = await reconcileAccountRecords(() => loadAccountRecords(session), values => {
+            assertAccountSession(session); view.accountRefresh(target, values);
+        }, owned);
+        if (!installed && owned()) throw new Error('A newer account list was installed. Retry account refresh; the database and saved account were kept.');
     } catch (error) {
         if (owned()) view.error(target, 'import', error, saved
             ? 'Account saved; account-list refresh failed: '
@@ -135,6 +140,7 @@ async function seedLocalrssAccountOpml(target) {
     try {
         const data = await importLocalrssOpml({ account: { serviceUrl: capture.serviceUrl }, file: capture.file,
             mode: 'newdb', newDbName: capture.newDbName }, { fetch, headers, FormData });
+        target.acceptedImport = structuredClone(data);
         if (session.isCurrent()) view.seedResult(target, capture, data);
     } catch (error) {
         if (session.isCurrent()) { console.error('LocalRSS seed import failed:', error); view.seedStatus(target, 'Import failed or unconfirmed: ' + error.message); }

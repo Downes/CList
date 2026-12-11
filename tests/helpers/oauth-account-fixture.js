@@ -4,7 +4,7 @@ function oauthAccountFixture() {
     _oauthAccountSaver = null;
     const records = new Map(), writes = [], reads = [], messages = [], effects = [], keys = [], behavior = {}; let token = 'private-kv-token', username = 'User';
     window.CList.state = { username: 'none', authEpoch: 1, reader: { requestId: 0 } }; window.CList.config = { flaskSiteUrl: 'https://identity.invalid' };
-    window.CList.keys = { ACCESS_TOKEN: 'access_token', USERNAME: 'username' }; window.CList.schemas = { Dropbox: {}, Mastodon: {}, WordPress: {} }; window.CList.accountHooks = {}; window.CList.accounts = [];
+    window.CList.keys = { SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN: 'access_token', USERNAME: 'username' }; window.CList.schemas = { Dropbox: {}, Mastodon: {}, WordPress: {} }; window.CList.accountHooks = {}; window.CList.accounts = [];
     window.CList.storage = { kv: {
         async put(key, value) { writes.push([key, value]); if (behavior.put) await behavior.put(); records.set(key, value); if (behavior.afterPut) await behavior.afterPut(); },
         async get(key) { reads.push(key); if (behavior.get) await behavior.get(); return records.has(key) ? { value: records.get(key) } : null; },

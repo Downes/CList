@@ -75,6 +75,13 @@ const collabOpeningCases = [
         const f = openingFixture(); f.behavior.connect = () => { throw Object.assign(Error('expired preparation'), { code:'ExpiredCollabPreparation' }); };
         check(await f.controller.open('invite',{docId:'old'}) === false && f.errors.length === 0 && f.states.at(-1).phase === 'cancelled', 'newer shared connection suppresses old failure'); f.dispose();
     }],
+    ['caller ownership survives handoff into editor selection', async check => {
+        const f = openingFixture(), gate = openingGate(); let valid = true;
+        f.behavior.select = () => gate.promise;
+        const pending = f.controller.open('invite', {docId:'original'}, () => valid);
+        await openingFlush(); valid = false; gate.resolve();
+        check(await pending === false && f.calls.length === 1 && f.errors.length === 0, 'expired caller prevents connection after selection'); f.dispose();
+    }],
     ['disposed controller rejects late work without touching newer UI', async check => {
         const f = openingFixture(), gate = openingGate(); f.behavior.connect = () => gate.promise;
         const pending = f.controller.open('invite',{docId:'old'}); await openingFlush(); f.controller.dispose(); gate.reject(Error('late failure'));

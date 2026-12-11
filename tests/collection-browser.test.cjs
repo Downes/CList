@@ -127,3 +127,12 @@ test('detail actions preserve references and reject a late flattened result afte
     assert.equal(f.calls.some(call => call[0] === 'share'), false); assert.equal(f.CList.state.collectionBrowsing.busy, false);
     f.events.get('popstate')(); assert.equal(f.events.has('popstate'), false);
 });
+
+test('Collab detail action waits for its captured completion and propagates its caller guard',async()=>{
+ const f=fixture();await f.feed();await f.view().actions.open(f.view().model.collections[0]);const detail=f.view(),gate=deferred(),entered=deferred();let guard;
+ f.ctx.window.openCollabWithCollection=async(name,items,current)=>{guard=current;entered.resolve();await gate.promise;throw Error('opening failed');};
+ const job=detail.actions.collab();await entered.promise;
+ assert.equal(f.CList.state.collectionBrowsing.busy,true);assert.equal(typeof guard,'function');assert.equal(guard(),true);
+ gate.resolve();await job;assert.match(detail.error,/opening failed/);assert.equal(f.CList.state.collectionBrowsing.busy,false);
+ f.CList.state.reader={mode:'account',requestId:2};assert.equal(guard(),false);
+});

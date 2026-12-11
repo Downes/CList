@@ -8,11 +8,14 @@ function prepareSummaryRequest(text, type) {
     ], max_tokens: Math.floor(Math.max(Math.ceil(text.length / 4) * 0.2, 100)), temperature: 0.3 };
 }
 async function requestSummary(text, type, account, deps) {
+    const serviceUse = typeof window !== 'undefined' ? window.CList?.serviceAccess?.capture('AI') : null;
+    const assert = () => { serviceUse?.assert(); deps.assertCurrent?.(); }; assert();
     const response = await deps.fetch(account.apiUrl, { method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + account.apiKey },
         body: JSON.stringify(prepareSummaryRequest(text, type)) });
+    assert();
     if (!response.ok) throw Error(`AI service returned ${response.status} ${response.statusText}.`);
-    const data = await response.json();
+    const data = await response.json(); assert();
     const result = data?.choices?.[0]?.message?.content;
     if (result != null && typeof result !== 'string') throw Error('AI service returned an invalid summary.');
     return result || 'No summary available.';

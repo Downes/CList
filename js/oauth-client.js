@@ -22,9 +22,11 @@ const OAuthClient = {
     // instanceUrl  — base URL of the provider instance (e.g. 'https://mastodon.social')
     // options      — { scope, forceLogin, isCurrent?, extra: { title, permissions, ... } }
     async login(accountKey, providerType, instanceUrl, options = {}) {
+        const serviceUse = window.CList.serviceAccess?.capture(providerType);
+        serviceUse?.assert();
         const source = captureOAuthIssuerSource(), callerCurrent = options.isCurrent;
         options = { ...options, extra: structuredClone(options.extra || {}) };
-        const current = () => currentOAuthIssuerSource(source) && (!callerCurrent || callerCurrent());
+        const current = () => (!serviceUse || serviceUse.current()) && currentOAuthIssuerSource(source) && (!callerCurrent || callerCurrent());
         if (!current()) throw new Error('Authorization session expired.');
         const issuer = await fingerprintOAuthIssuer(source);
         if (!current()) throw new Error('Authorization session expired.');
@@ -104,11 +106,14 @@ const OAuthClient = {
     onCallback(providerType, onResult) {
         const controller = oauthCallbackController();
         controller.register(providerType, onResult);
+        this.ensureCallbackPickup();
+    },
+    ensureCallbackPickup() {
         if (!this._pickupRegistered) {
             this._pickupRegistered = true;
-            const pickup = () => { void controller.pickup(); };
+            const pickup = () => { void oauthCallbackController().pickup(); };
             // Deferred scripts run at "interactive"; wait for every provider to register.
-            if (window.CList.startup) window.CList.startup.afterFeatures(pickup);
+            if (typeof window.CList.startup?.afterFeatures === 'function') window.CList.startup.afterFeatures(pickup);
             else if (document.readyState !== 'complete') document.addEventListener('DOMContentLoaded', pickup, { once: true });
             else queueMicrotask(pickup);
         }
@@ -119,3 +124,6 @@ const OAuthClient = {
         return saveOAuthCallbackAccount(providerLabel, accountKey, instanceData, options);
     },
 };
+// The common client schedules pickup even when every provider group is omitted.
+// Standalone callback pages retain their explicit callback-processing path.
+if (typeof window.CList.startup?.afterFeatures === 'function') OAuthClient.ensureCallbackPickup();

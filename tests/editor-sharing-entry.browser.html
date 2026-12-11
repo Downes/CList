@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Editor sharing entry readiness</title>
+<h1>Editor sharing entry readiness</h1>
+<p>Actual common entry. Resources, session, loading and panel dispatch mocked. No live requests, Share panel, clipboard, publication or editor mounting.</p>
+<button id="editor-share-button" hidden>Share</button>
+<pre id="result">Checking…</pre>
+<script src="helpers/editor-sharing-fixture.js?v=2026-12-10.25"></script>
+<script src="../js/editor-sharing.js?v=2026-12-10.25"></script>
+<script src="helpers/editor-sharing-entry-fixture.js?v=2026-12-10.25"></script>
+<script>
+(async()=>{let count=0;try{await runEditorSharingEntryChecks((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

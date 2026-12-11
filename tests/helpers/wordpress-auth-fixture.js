@@ -1,11 +1,16 @@
 function wordPressAuthGate() { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; }
 function wordPressAuthFixture() {
     const account = oauthAccountFixture(), flows = new Map(), redirects = [], errors = [], behavior = {};
+    let preferences = createServiceTypePreferences();
+    const policyScope = captureServicePreferenceScope({storeUrl:window.CList.config.flaskSiteUrl,
+        token:getSiteSpecificCookie(window.CList.config.flaskSiteUrl,window.CList.keys.ACCESS_TOKEN)});
+    publishServicePreferencePolicy(preferences,policyScope);
     let session = 'Alice', result = null, now = 1000000;
     const location = { origin: 'https://localhost:51888', mode: 'desktop-local', port: 51888 };
     globalThis.populatePostOptions = () => account.effects.push('post-options');
     const deps = {
         capture: () => session, current: source => source === session, issuer: async source => { if (behavior.hash) await behavior.hash(); return 'issuer:' + source; },
+        captureService: () => window.CList.serviceAccess?.capture('WordPress'),
         location: () => ({ ...location }), random: () => '0123456789abcdef0123456789abcdef', prefix: 'flow:', now: () => now,
         write(key, value) { if (behavior.write) behavior.write(); flows.set(key, value); }, remove: key => flows.delete(key),
         navigate(url) { if (behavior.navigate) behavior.navigate(); redirects.push(url); }, log: error => errors.push(error),
@@ -16,6 +21,7 @@ function wordPressAuthFixture() {
         capture: deps.capture, current: deps.current, issuer: deps.issuer, now: deps.now, log: deps.log,
         readResult: () => result, removeResult: () => { result = null; },
         readFlow: state => flows.get('flow:' + state), removeFlow: state => flows.delete('flow:' + state),
+        captureService: () => window.CList.serviceAccess?.capture('WordPress'),
     }, createOAuthCallbackView());
     pickup.register('WordPress', wordPressAuthHandler);
     function complete(search) {
@@ -23,6 +29,7 @@ function wordPressAuthFixture() {
         result = JSON.stringify(data); return data;
     }
     return { account, flows, redirects, errors, behavior, location, controller, pickup, deps,
+        enable(enabled) { preferences=setServiceTypeEnabled(preferences,'WordPress',enabled);publishServicePreferencePolicy(preferences,policyScope); },
         start(options) { return wpAuthStart('https://blog.invalid/subsite/', options); },
         search(overrides = {}) {
             const auth = new URL(redirects.at(-1)), callback = new URL(auth.searchParams.get('success_url'));

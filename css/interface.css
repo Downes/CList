@@ -315,6 +315,8 @@ body a:hover, html a:hover { text-decoration: underline; }
 }
 
 #right-pane {
+  display: flex;
+  flex-direction: column;
   position: fixed;
   top: 0;
   right: 0;
@@ -330,6 +332,8 @@ body a:hover, html a:hover { text-decoration: underline; }
 .pane-content { padding: 0px; }
 
 #write-pane {
+  min-width: 0;
+  min-height: 0;
   height: 100%;
   overflow: hidden;
   display: flex;
@@ -683,6 +687,10 @@ body a:hover, html a:hover { text-decoration: underline; }
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-bg);
 }
+
+/* Reserve drawer headers; scroll only the remaining content height. */
+#right-command, #right-status { flex-shrink: 0; }
+#right-content { flex: 1; min-height: 0; height: auto; max-height: none; box-sizing: border-box; }
 
 #left-interface,
 #left-interface > div {
@@ -1244,6 +1252,9 @@ html.dark-mode #modal-content, html.dark-mode #modal-content-stacked {
 .collection-confirm-btn   {   margin: 0; }
 
 #write-tags-bar {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex; align-items: center; gap: 8px;
   border-top: 1px solid var(--border-light);
   flex-shrink: 0;
@@ -1256,6 +1267,7 @@ html.dark-mode #modal-content, html.dark-mode #modal-content-stacked {
 }
 .write-tags-label { color: var(--text-light); font-size: 0.8rem; white-space: nowrap; margin-right: 4px; }
 #write-tags-row {
+  min-width: 0;
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 1;
   border: 1px solid var(--border-main);
   background-color: var(--bg-input);
@@ -1278,8 +1290,9 @@ html.dark-mode #modal-content, html.dark-mode #modal-content-stacked {
   border: none;
   outline: none;
   font-size: 0.85rem;
-  min-width: 80px;
-  flex: 1;
+  min-width: 0;
+  width: 0;
+  flex: 1 1 80px;
   background: transparent;
   color: var(--text-main);
   padding: 2px 4px;

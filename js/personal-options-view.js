@@ -20,6 +20,7 @@ function createPersonalOptionsView(host) {
     const dark = button('options-dark-mode-toggle', 'Dark Mode: Off'), darkHelp = document.createElement('p'); darkHelp.textContent = 'Switch between light and dark colour schemes.'; root.appendChild(darkHelp);
     const web = button('options-webmention-toggle', 'WebMention: Off'), webHelp = document.createElement('p'); webHelp.textContent = 'When on, WebMention notifies source URLs after each publish. '; root.appendChild(webHelp);
     const spec = document.createElement('a'); spec.href = 'https://www.w3.org/TR/webmention/'; spec.textContent = 'About WebMention'; spec.target = '_blank'; spec.rel = 'noopener noreferrer'; webHelp.appendChild(spec);
+    const services = document.createElement('div'); root.appendChild(services);
     const heading = document.createElement('h3'); heading.textContent = 'Migrate Account Data'; root.appendChild(heading);
     const location = document.createElement('p'); location.textContent = 'Right now you are running CList from '; const strong = document.createElement('strong'); strong.id = 'options-current-location'; strong.textContent = host; location.appendChild(strong); root.appendChild(location);
     const instructions = document.createElement('ol'); root.appendChild(instructions);
@@ -30,7 +31,7 @@ function createPersonalOptionsView(host) {
     const feedback = document.createElement('div'); feedback.setAttribute('role', 'status'); root.appendChild(feedback);
     const current = () => { if (!root.isConnected) return false; for (let node = root; node; node = node.parentNode) if (node.style?.display === 'none' || node.hidden) return false; return true; };
     return {
-        element: root, current,
+        element: root, services, current,
         bind(controller) { back.onclick = () => current() && controller.back(); dark.onclick = () => current() && controller.toggle('dark'); web.onclick = () => current() && controller.toggle('web'); exportButton.onclick = () => current() && controller.export(); importButton.onclick = () => current() && controller.import();
             input.onchange = () => { const file = input.files?.[0]; input.value = ''; return current() && controller.file(file); }; },
         render(model) { dark.textContent = 'Dark Mode: ' + (model.dark ? 'On' : 'Off'); web.textContent = 'WebMention: ' + (model.web ? 'On' : 'Off'); dark.disabled = web.disabled = model.busy; dark.setAttribute('aria-pressed', String(model.dark)); web.setAttribute('aria-pressed', String(model.web)); },

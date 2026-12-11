@@ -31,7 +31,7 @@ function createP2pHeartbeatController(deps, view) {
     }
     return {
         start(target) {
-            stop(); if (!deps.current(target)) return;
+            if (!deps.current(target)) return; stop();
             const op = { target: { ...target }, timer: null, busy: false }; run = op;
             try { op.timer = deps.every(() => tick(op), 60000); deps.timer(op.timer); publish('waiting'); }
             catch (error) { stop(); view.error(error); }
@@ -40,6 +40,8 @@ function createP2pHeartbeatController(deps, view) {
     };
 }
 let _p2pHeartbeat = null;
+let _p2pHeartbeatSetup = 0;
+function stopP2pHeartbeat(){++_p2pHeartbeatSetup;getP2pHeartbeat().stop();}
 function getP2pHeartbeat() {
     if (!_p2pHeartbeat) _p2pHeartbeat = createP2pHeartbeatController({
         current: target => target.current() && peer === target.owner && peer?.id === target.peerId &&
@@ -52,10 +54,18 @@ function getP2pHeartbeat() {
     return _p2pHeartbeat;
 }
 async function startP2pHeartbeat(target = {}) {
+    const id=++_p2pHeartbeatSetup;
     if (!activeDiscussionName || !peer?.id) return;
-    const service = window.CList.defaults.DISCUSSIONS;
-    const url = target.url || (await getDiscussionsUrl()) + '/api/discussions';
-    getP2pHeartbeat().start({ current: captureP2pSessionGuard(), owner: peer, peerId: peer.id,
-        name: activeDiscussionName, service, url,
-        token: target.token ?? getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.ACCESS_TOKEN) });
+    const owner=peer,peerId=peer.id,name=activeDiscussionName,directoryCurrent=target.directoryCurrent,
+        service=window.CList.defaults.DISCUSSIONS,session=captureP2pSessionGuard(),source=discussionsAccountSource();
+    const owned=()=>session()&&peer===owner&&peer?.id===peerId&&activeDiscussionName===name
+        &&discussionsAccountSource()===source&&(!directoryCurrent||directoryCurrent());
+    try{
+        const token=target.token??getSiteSpecificCookie(window.CList.config.flaskSiteUrl,window.CList.keys.ACCESS_TOKEN);
+        const request=target.url?{url:target.url,token,current:owned}:await captureDiscussionsRequest(owned);
+        if(id!==_p2pHeartbeatSetup||!request||!owned()||!request.current())return;
+        getP2pHeartbeat().start({current:()=>owned()&&request.current(),owner,peerId,name,service,url:request.url,token:request.token});
+    }catch(error){if(id===_p2pHeartbeatSetup&&owned()){
+        console.error('Could not start discussion heartbeat:',error);createP2pHeartbeatView().error(error);
+    }}
 }

@@ -42,11 +42,13 @@ async function _runStandaloneWebPageAction(republish) {
     const handler = editorHandlers[sourceEditor];
     const title = republish ? (page?.title || '') : view.readTitle();
     const service = republish ? page?.service : 'CListBin';
+    const serviceUse = service ? window.CList.serviceAccess?.capture(service) : null;
     const storeUrl = window.CList.config.flaskSiteUrl;
     const token = getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN);
     const authorDid = _currentAuthorDid();
     state.busy = true; state.status = 'preparing'; state.result = null; delete state.error;
     try {
+        serviceUse?.assert();
         view.begin(republish); view.setBusy(true);
         const output = await _getWebPageEditorContent(handler, republish ? page?.mimeType : undefined);
         if (!output.value.trim()) throw new Error('Nothing to publish - the editor is empty.');
@@ -68,8 +70,8 @@ async function _runStandaloneWebPageAction(republish) {
         }
         state.status = 'publishing';
         const result = await runWebPagePublication(request, mode, {
-            adapter, account, createId: () => `urn:uuid:${crypto.randomUUID()}`, now: () => new Date().toISOString(),
-            embedIdentity: _embedWebPageIdentity, assertSession: () => assertAccountSession(session),
+            adapter, account, captureService: () => serviceUse, createId: () => `urn:uuid:${crypto.randomUUID()}`, now: () => new Date().toISOString(),
+            embedIdentity: _embedWebPageIdentity, assertSession: () => { serviceUse?.assert(); assertAccountSession(session); },
             saveRecord: record => _saveWebPageRecord(record, session),
             touchRecord: (key, id, extra) => _touchOrForkWebPageRecord(key, id, extra, session),
             recordLocalPublication: (id, publication) => window.CList.pageStore.recordPublication(id, publication),

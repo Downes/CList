@@ -2,7 +2,7 @@ function createCollabCreationController(deps, view) {
     let version = 0, pending = null, release = null;
     const cleanup = () => { const stop = release; release = null; if (stop) stop(); };
     const controller = {
-        create(kind, input) {
+        create(kind, input, callerCurrent = () => true) {
             let model;
             try { model = deps.prepare(kind, input); }
             catch (error) { view.error(error); return Promise.resolve(false); }
@@ -10,7 +10,7 @@ function createCollabCreationController(deps, view) {
             if (pending?.key === key && pending.current()) return pending.promise;
             cleanup(); deps.before();
             const id = ++version, source = deps.capture(kind);
-            const current = () => id === version && deps.current(source, kind);
+            const current = () => id === version && callerCurrent() && deps.current(source, kind);
             const state = phase => {
                 /** @type {CListCollabCreationState} */
                 const value = { phase, busy: phase === 'opening' }; if (current()) deps.state(value);
@@ -20,7 +20,7 @@ function createCollabCreationController(deps, view) {
                 let feedbackCurrent = current;
                 try {
                     if (!current()) return false;
-                    state('opening');
+                    view.begin?.();state('opening');
                     const selected = await deps.select(current), owned = () => current() && selected && selected();
                     if (!owned()) { state('cancelled'); return false; }
                     feedbackCurrent = owned;
@@ -30,7 +30,7 @@ function createCollabCreationController(deps, view) {
                     const live = () => owned() && deps.resourceCurrent(resource);
                     feedbackCurrent = live;
                     if (!live()) { state('cancelled'); return false; }
-                    view.title(model);
+                    view.title(model);view.created?.();
                     const hasSeed = model.kind === 'chat' ? !!model.html : !!model.items.length;
                     if (hasSeed) {
                         let dirty = false, timer = null, stopped = false;
@@ -73,4 +73,26 @@ function createCollabCreationController(deps, view) {
         dispose() { version++; pending = null; cleanup(); }
     };
     return controller;
+}
+
+// Review the actual Collab resource before its connection can be replaced.
+async function reviewCollabCreation(deps, view) {
+    const target = deps.capture();
+    if (!deps.current(target)) return false;
+    if (target.editor.isEmpty) return true;
+    let changed = false;
+    const updated = () => { changed = true; };
+    const current = () => !changed && deps.current(target);
+    target.editor.on('update', updated);
+    try {
+        const choice = await view.review(current);
+        if (!current()) return false;
+        if (choice === 'save') {
+            const result = await deps.save(current);
+            if (!current() || result?.metadataError || !['saved','downloaded'].includes(result?.status)) return false;
+            view.saved(result);
+            return true;
+        }
+        return choice === 'start';
+    } finally { target.editor.off('update', updated); }
 }

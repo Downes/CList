@@ -1,0 +1,1 @@
+(window.featureGroupFixtureLog ||= []).push('a');

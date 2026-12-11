@@ -1,11 +1,14 @@
 // Explicit read-only connection discovery. Legacy document operations remain in etherpad.js.
 async function readEtherpadPads(target, deps) {
+    if (typeof window !== 'undefined') window.CList?.serviceAccess?.capture('Etherpad').assert();
+
     const response = await deps.fetch(target.proxy, {
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...target.headers },
         body: new URLSearchParams({ url: target.instance.replace(/\/$/, '') + '/listAllPads', apikey: target.apiKey }),
     });
     if (!response.ok) throw new Error('Etherpad pad listing failed (HTTP ' + response.status + ').');
     const result = await response.json();
+
     if (result?.error) throw new Error(String(result.error));
     if (result?.code && result.code !== 0) throw new Error(result.message || 'Etherpad rejected the pad listing.');
     const pads = result?.data?.padIDs ?? result?.padIDs;

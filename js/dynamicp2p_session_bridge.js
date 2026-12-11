@@ -1,8 +1,14 @@
 // Compatibility bridge for message/sharing/discussion helpers still in dynamicp2p.js.
 let _p2pSession = null;
+function p2pSessionUsername(){
+    const C=window.CList;
+    const stateName=typeof C.state.username==='string'?C.state.username.trim():'';
+    const cookieName=getSiteSpecificCookie(C.config.flaskSiteUrl,C.keys.USERNAME);
+    return stateName||(typeof cookieName==='string'&&cookieName.trim())||'Anonymous';
+}
 function p2pSessionSource() {
     const url = window.CList.config.flaskSiteUrl;
-    return JSON.stringify([url, getSiteSpecificCookie(url, window.CList.keys.USERNAME),
+    return JSON.stringify([url, window.CList.state.username, getSiteSpecificCookie(url, window.CList.keys.USERNAME),
         getSiteSpecificCookie(url, window.CList.keys.ACCESS_TOKEN), window.CList.state.authEpoch || 0]);
 }
 function captureP2pSessionGuard() { const session = _p2pSession; return () => !!session?.isCurrent(); }
@@ -16,12 +22,12 @@ function ensureP2pSession() {
         activate(resources) {
             ({ peer, connections, knownPeers, processedPeerLists, processedMsgIds, usernames,
                 peerDids, peerPublicKeyJwks, peerAnnotationStores } = resources);
-            p2pInitialized = true; myUsername = ''; myDid = myDidKey = myPublicKeyJwk = myIdentityKey = null;
+            p2pInitialized = true; myUsername = p2pSessionUsername(); myDid = myDidKey = myPublicKeyJwk = myIdentityKey = null;
             const current = session.isCurrent;
             initializeDid(current).catch(error => { if (current()) view.error(error); });
         },
         ready(id) {
-            appendMessage(`Your Peer ID: ${id}`, false, true); setUsername(myUsername?.trim() || getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.USERNAME) || 'Anon');
+            appendMessage(`Your Peer ID: ${id}`, false, true); setUsername(myUsername?.trim() || p2pSessionUsername());
             if (typeof resumeP2pShare === 'function') return resumeP2pShare(session);
         },
         connecting(id, name) { if (name) { appendMessage(`Joining: ${name}`); activeDiscussionName = name; } },
@@ -55,7 +61,7 @@ function ensureP2pSession() {
 function openP2pChat() {
     const view = createP2pSessionView(); view.show();
     const session = ensureP2pSession();
-    if (session) setUsername(getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.USERNAME) || 'Anonymous');
+    if (session) setUsername(p2pSessionUsername());
     if (session && typeof getP2pDiscussionActions === 'function') getP2pDiscussionActions();
     return session;
 }

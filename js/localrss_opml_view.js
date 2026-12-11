@@ -87,7 +87,9 @@ function _localrssBuildAccountOpmlSection(accountForm = document) {
     status.id = 'localrss-create-opml-status'; status.className = 'feed-status-message';
     wrapper.appendChild(status);
     const target = { root: accountForm, wrapper, fileInput, button, status };
+    const serviceUse = window.CList.serviceAccess?.capture('LOCALRSS');
     target.current = () => wrapper.isConnected
+        && (!serviceUse || serviceUse.current())
         && accountForm.querySelector('#localrss-create-opml-section') === wrapper
         && accountForm.querySelector('#sharedForm')?.style.display !== 'none';
     button.onclick = () => seedLocalrssAccountOpml(target);

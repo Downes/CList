@@ -56,9 +56,12 @@ window.CList.schemas['LOCALRSS'] = {
         uiActions: ['Options'],
         initialize: async (accountData, context) => initializeLocalrss(accountData, context),
         editCollection: async (key, account) => {
+            const serviceUse = window.CList.serviceAccess?.capture('LOCALRSS');
+            serviceUse?.assert();
             const resolved = { ...account };
             await _localrssResolveServiceUrl(resolved);
-            await openPublicFeedCollection(key, account, resolved._effectiveServiceUrl);
+            serviceUse?.assert();
+            await openPublicFeedCollection(key, account, resolved._effectiveServiceUrl, () => serviceUse?.assert());
         },
         saveCollection: (request, session) => savePublicFeedCollection(request.feedAccount,
             request.name, request.items, request.identity.id, session.token, session.encKey),
@@ -111,18 +114,6 @@ function localrssReportLoadError(e) {
 // ---- Auth / request helpers ----
 // A kvstore-issued bearer token plus the issuing instance, verified locally by the server.
 
-function _localrssAuthHeaders() {
-    const token = (typeof getSiteSpecificCookie === 'function')
-        ? getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.ACCESS_TOKEN) || ''
-        : '';
-    const headers = {};
-    if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-        headers['X-Kvstore-Url'] = window.CList.config.flaskSiteUrl;
-    }
-    return headers;
-}
-
 // ---- Local-first / remote-fallback resolution ----
 // LocalRSS is meant to run on the user's own machine. Every account probes the
 // conventional local port first, regardless of its configured serviceUrl -- if
@@ -135,6 +126,7 @@ const LOCALRSS_LOCAL_URL = 'http://localhost:8787';
 const LOCALRSS_PROBE_TIMEOUT_MS = 1500;
 
 async function _localrssProbeLocal() {
+    window.CList.serviceAccess?.capture('LOCALRSS').assert();
     try {
         // Any HTTP response -- even a 401 from the unauthenticated probe request --
         // means a LocalRSS instance is listening and answering. Only a network
@@ -153,7 +145,10 @@ function _localrssProxyEncodeOrigin(origin) {
 }
 
 async function _localrssResolveServiceUrl(accountData) {
+    const serviceUse = window.CList.serviceAccess?.capture('LOCALRSS');
+    serviceUse?.assert();
     const usingLocal = await _localrssProbeLocal();
+    serviceUse?.assert();
     if (usingLocal) {
         accountData._effectiveServiceUrl = LOCALRSS_LOCAL_URL;
     } else if (window._launcherConfig && window._launcherConfig.proxyBase && accountData.serviceUrl) {

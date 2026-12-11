@@ -59,5 +59,6 @@ function createPersonalOptionsPanel() {
         applyTheme: value => applyPersonalOptionsTheme(value), state: value => { window.CList.state.personalOptions = value; },
         log: error => console.error('[Personal Options]', error), back: () => history.back(), export: transfer.export, import: transfer.import,
     }, view);
+    view.services.appendChild(createServicePreferencesPanel(owned));
     controller.initialize(); return view.element;
 }

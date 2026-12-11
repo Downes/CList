@@ -20,7 +20,8 @@ function createP2pCollaborationController(deps, view) {
             state(true);
             const job = Promise.resolve().then(async () => {
                 if (!owned()) return false;
-                await open(model.html, model.discussion);
+                const result = await open(model.html, model.discussion, owned);
+                if (result === false) return false;
                 return owned();
             }).catch(error => { if (owned()) view.error(error); return false; })
                 .finally(() => { if (pending === job) { pending = null; state(false); } });

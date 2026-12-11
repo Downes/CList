@@ -7,6 +7,8 @@
  * @param {CListAnnotationSession} session
  * @returns {Promise<Object>} */
 async function createStoreAnnotation(account, payload, session) {
+    const use = window.CList.serviceAccess?.capture('Annotate');
+    use?.assert(); assertAnnotationSession(session);
     if (!session.token) throw new Error('Not logged in - cannot post annotation.');
     let response;
     try {

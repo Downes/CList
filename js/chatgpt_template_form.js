@@ -54,8 +54,9 @@ function templateFormSource() {
 }
 function openTemplateForm() {
     _templateForm?.cancel(); const source = templateFormSource();
+    const serviceUse = window.CList.serviceAccess?.capture('AI'); serviceUse?.assert();
     const view = createTemplateFormView();
-    const controller = createTemplateFormController({ current: () => templateFormSource() === source,
+    const controller = createTemplateFormController({ current: () => serviceUse?.current() !== false && templateFormSource() === source,
         generate: (type, format, current) => generateNewTemplateFromChatGPT(type, format, current), extract: extractCodeContent,
         state: value => { window.CList.state.templateForm = value; },
         back() { try { populateLoadOptions(); } catch (error) { console.error('Could not return to Load:', error); showStatusMessage('Could not return to Load. Please reopen it.'); } }

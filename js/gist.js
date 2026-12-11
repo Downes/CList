@@ -35,6 +35,8 @@ window.CList.schemas['Gist'] = {
         acceptedFormats: null, // any format
 
         async publish(content, mimeType, title, accountData) {
+            const serviceUse = window.CList.serviceAccess?.capture('Gist');
+            serviceUse?.assert(); accountData = structuredClone(accountData);
             const filename = makeFilename(title, mimeType);
             const resp = await fetch(API, {
                 method: 'POST',
@@ -57,6 +59,8 @@ window.CList.schemas['Gist'] = {
         },
 
         async update(serviceId, content, mimeType, accountData) {
+            const serviceUse = window.CList.serviceAccess?.capture('Gist');
+            serviceUse?.assert(); accountData = structuredClone(accountData);
             // fetch existing gist to discover the filename
             const getResp = await fetch(`${API}/${serviceId}`, {
                 headers: {
@@ -66,6 +70,7 @@ window.CList.schemas['Gist'] = {
             });
             if (!getResp.ok) throw new Error(`Gist fetch error ${getResp.status}`);
             const existing = await getResp.json();
+            serviceUse?.assert();
             const filename = Object.keys(existing.files)[0];
 
             const resp = await fetch(`${API}/${serviceId}`, {
@@ -84,6 +89,8 @@ window.CList.schemas['Gist'] = {
         },
 
         async delete(serviceId, accountData) {
+            const serviceUse = window.CList.serviceAccess?.capture('Gist');
+            serviceUse?.assert(); accountData = structuredClone(accountData);
             const resp = await fetch(`${API}/${serviceId}`, {
                 method: 'DELETE',
                 headers: {

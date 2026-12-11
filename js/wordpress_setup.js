@@ -8,6 +8,7 @@ function createWordPressSetupController(deps) {
         const value = { phase, busy }; deps.state(value); view.busy(busy);
     }
     const controller = {
+        isSourceCurrent: () => !!source && deps.current(source),
         mount(nextView) {
             source ||= deps.capture(); view = nextView; disposed = false; view.bind(controller);
             state(redirected ? 'redirecting' : pending ? 'authorizing' : 'ready', !!pending || redirected);

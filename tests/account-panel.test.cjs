@@ -13,6 +13,16 @@ const changeTitle = (root, value) => {
     const input = root.querySelector('#titleInput'); input.value = value; input.dispatch('input');
 };
 
+test('Discussions appears in New Account and opens its actual generic form without writing',async()=>{
+    const f=fixture({panel:true});f.load('discussions-account.js');
+    const root=f.ctx.kvstoreAccountsPanel();await f.flush();await root.querySelector('#add-account-btn').click();
+    const choice=root.querySelectorAll('button').find(button=>button.textContent.endsWith('Room directory'));
+    assert.ok(choice,'Discussions choice');await choice.click();
+    assert.equal(root.querySelector('#sharedForm').style.display,'block');
+    assert.ok(root.textContent.includes('Room directory URL'));
+    assert.equal(root.querySelector('#permissionsInput').value,'d');assert.equal(f.writes.length,0);assert.deepEqual(f.errors,[]);
+});
+
 test('generic editing preserves hidden credentials, extension properties, and form scope', async () => {
     const f = await setup();
     await f.root.querySelector('.account-button').click();
@@ -169,7 +179,8 @@ test('PublicFeed edit hook opens the existing collection editor and retains per-
     const f = await setup(); f.schema('PublicFeed');
     f.cList.schemas.PublicFeed.fields.push({ key: 'database', label: 'Database', inputType: 'hidden' });
     f.add('feeds', { type: 'PublicFeed', title: 'Feeds', database: '' });
-    vm.runInContext(source('public-feed-editor.js'), f.ctx);
+    f.cList.defaults = { LOCALRSS: 'https://feeds.example' };
+    vm.runInContext(source('public-feeds.js'), f.ctx);
     let opened, revealed = false;
     f.ctx.revealEditorPane = () => { revealed = true; };
     f.ctx.ensurePersonalPublicFeedAccount = async (key, data) => ({ ...data, database: 'personal' });
@@ -197,4 +208,30 @@ test('the LocalRSS account hook supplies its own form root to the existing OPML 
     const a = new Element(), b = new Element();
     for (const root of [a, b]) f.cList.accountHooks.LOCALRSS.decorateForm({ root, container: root, mode: 'create' });
     assert.deepEqual(roots, [a, b]);
+});
+
+for(const action of ['save','delete'])test('accepted '+action+' cannot overwrite an intervening account installation',async()=>{
+    const f=await setup();await f.root.querySelector('.account-button').click();
+    const method=action==='save'?'put':'remove',original=f.cList.storage.kv[method];let release;
+    f.cList.storage.kv[method]=async(...args)=>{await original(...args);await new Promise(resolve=>{release=resolve;});};
+    const run=f.root.querySelector(action==='save'?'#submitBtn':'#deleteBtn').click();await f.flush();
+    const newer=[{key:'newer',value:JSON.stringify({type:'Example',title:'Newer',permissions:'rw'})}];
+    f.cList.accounts=newer;f.failList(true);release();await run;
+    assert.equal(f.cList.accounts,newer);assert.equal(f.writes.length,1);
+    assert.match(f.refreshErrors.at(-1).title,action==='save'?/saved; refresh failed/:/deleted; refresh failed/);
+});
+
+for(const action of ['save','delete'])test('an already-stale panel cannot republish its old account list after '+action,async()=>{
+    const f=await setup();await f.root.querySelector('.account-button').click();
+    const newer=[...f.cList.accounts,{key:'newer',value:JSON.stringify({type:'Example',title:'Newer',permissions:'rw'})}];
+    f.cList.accounts=newer;f.failList(true);
+    await f.root.querySelector(action==='save'?'#submitBtn':'#deleteBtn').click();
+    assert.equal(f.cList.accounts,newer);assert.equal(f.writes.length,1);
+    assert.match(f.refreshErrors.at(-1).title,action==='save'?/saved; refresh failed/:/deleted; refresh failed/);
+});
+
+test('a panel from an earlier auth epoch cannot reopen forms or publish errors',async()=>{
+    const f=await setup();f.cList.state.authEpoch=1;
+    await f.root.querySelector('.account-button').click();await f.root.querySelector('#add-account-btn').click();
+    assert.equal(f.root.querySelector('#titleInput'),null);assert.equal(f.errors.length,0);assert.equal(f.writes.length,0);
 });

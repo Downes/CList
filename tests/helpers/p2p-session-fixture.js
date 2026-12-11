@@ -1,3 +1,5 @@
+// Session fixture mocks directory resolution; real async account ownership is S10h1.
+function getDiscussionsUrl(){return Promise.resolve(window.CList.defaults.DISCUSSIONS);}
 class SessionEmitter {
     constructor() { this.handlers = new Map(); this.sent = []; this.open = false; this.closed = 0; }
     on(event, callback) { if (!this.handlers.has(event)) this.handlers.set(event, new Set()); this.handlers.get(event).add(callback); }
@@ -32,7 +34,7 @@ function p2pFixture(bridge = false, loadPeer = null) {
     if (bridge) {
         Object.assign(globalThis, {
             Peer: class { constructor() { return makePeer(); } },
-            getSiteSpecificCookie: (_url, key) => key === window.CList.keys.USERNAME ? 'tester' : source,
+            getSiteSpecificCookie: (_url, key) => key === window.CList.keys.USERNAME ? (behavior.cookieUsername===undefined?'tester':behavior.cookieUsername) : source,
             appendMessage: text => events.push(['message', text]), sanitizeHTML: value => value, chatOptions: value => value,
             escapeHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
             _sendServiceAnnounce: channel => events.push(['announce', channel.peer]), propagatePeerList() {},
@@ -73,6 +75,22 @@ function p2pFixture(bridge = false, loadPeer = null) {
     previousP2pFixture = f; return f;
 }
 const p2pSessionCases = [
+ ['signed-in state names survive absent cookies and asynchronous identity announcement',async check=>{
+ const saved=window.CList.state.username;
+ try{const f=p2pFixture(true);window.CList.state.username='Local user';f.behavior.cookieUsername=null;f.start();await p2pFlush();
+ check(myUsername==='Local user','signed-in name survives missing username cookie and identity lookup');
+ f.peers[0].id='local-peer';await f.peers[0].emit('open','local-peer');await sendMessage('hello');
+ check(f.root.querySelector('#chat-messages').textContent.includes('You (Local user):'),'own transcript displays signed-in name');
+ const old=f.session();window.CList.state.username='Other user';f.start();
+ check(f.session()!==old&&myUsername==='Other user','changed signed-in identity replaces old chat source');
+ }finally{window.CList.state.username=saved;}
+ }],
+ ['hosted cookie fallback and anonymous guests retain their own names',async check=>{
+ const saved=window.CList.state.username;
+ try{window.CList.state.username='';const f=p2pFixture(true);f.start();await p2pFlush();check(myUsername==='tester','cookie name remains available');
+ f.dispose();const guest=p2pFixture(true);guest.behavior.cookieUsername=null;guest.start();await p2pFlush();check(myUsername==='Anonymous','guest fallback retained');
+ }finally{window.CList.state.username=saved;}
+ }],
     ['lazy PeerJS coalesces startup and queues one join while retaining unsent text', async check => {
         const gate=p2pGate();let loads=0;const f=p2pFixture(false,()=>{loads++;return gate.promise;});
         const session=f.start();session.start();await p2pFlush();
@@ -163,13 +181,13 @@ const p2pSessionCases = [
         check(!f.events.some(event => String(event[1]).includes('stale payload')), 'no stale message rendering or relay');
     }],
     ['real heartbeat timer rejects stale sources and cannot stop a newer timer', async check => {
-        const f = p2pFixture(true); f.start(); f.peers[0].id = 'local'; activeDiscussionName = 'old discussion'; startHeartbeat(); const old = f.timers[0];
-        f.source(); f.start(); f.peers[1].id = 'new-local'; activeDiscussionName = 'new discussion'; startHeartbeat();
+        const f = p2pFixture(true); f.start(); f.peers[0].id = 'local'; activeDiscussionName = 'old discussion'; await startHeartbeat(); const old = f.timers[0];
+        f.source(); f.start(); f.peers[1].id = 'new-local'; activeDiscussionName = 'new discussion'; await startHeartbeat();
         await p2pFlush(); // Settle the separately scheduled identity read before measuring heartbeat traffic.
         const count = f.fetches.length; old(); await p2pFlush(); check(f.fetches.length === count && heartbeatInterval === 2, 'old callback leaves newer timer untouched');
         f.source(); f.timers[1](); await p2pFlush(); check(f.fetches.length === count && heartbeatInterval === null, 'expired source stops without network');
         f.start(); await p2pFlush(); f.peers[2].id = 'third'; activeDiscussionName = 'captured';
-        startHeartbeat({ url: 'https://captured.invalid/api/discussions', token: 'captured-test-token' }); f.timers[2](); await p2pFlush();
+        await startHeartbeat({ url: 'https://captured.invalid/api/discussions', token: 'captured-test-token' }); f.timers[2](); await p2pFlush();
         check(f.fetches.at(-1).url === 'https://captured.invalid/api/discussions' && f.fetches.at(-1).options.headers.Authorization === 'Bearer captured-test-token', 'heartbeat uses captured endpoint and token');
         const service = window.CList.defaults.DISCUSSIONS, before = f.fetches.length;
         window.CList.defaults.DISCUSSIONS = 'https://changed.invalid'; f.timers[2](); await p2pFlush();

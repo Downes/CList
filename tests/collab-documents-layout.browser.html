@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8"><title>Collab document list layout</title>
+<link rel="stylesheet" href="../css/interface.css?v=2026-12-10.46">
+<h1>Collab document list layout</h1>
+<p>Real drawer CSS and document-list view; synthetic50 documents, no service requests or editor connections.</p>
+<pre id="result">Checking…</pre>
+<div id="right-pane" style="position:relative;width:350px;height:400px;max-width:90vw;">
+<div id="right-command" class="command">Load</div><div id="right-status" class="pane-status">Editor</div>
+<div id="right-content" class="pane content"><div id="load-instructions"><div id="load-options"></div></div></div></div>
+<script>window.CList={ui:{view:{loadOptions:document.getElementById('load-options')}}};</script>
+<script src="../js/collab_documents_view.js?v=2026-12-10.46"></script>
+<script>
+(async()=>{let count=0;const check=(ok,label)=>{if(!ok)throw Error(label);count++;};try{
+const docs=Array.from({length:50},(_,i)=>({id:'namespace/document-'+i,title:i===49?'Last document':i?'Document '+i:''}));
+const view=createCollabDocumentsView();let opened;view.show(docs,record=>{opened=record.id;},id=>id.split('/').pop());await new Promise(requestAnimationFrame);
+const pane=document.getElementById('right-pane'),content=document.getElementById('right-content'),buttons=[...content.querySelectorAll('.account-button')],last=buttons.at(-1);
+check(buttons.length===50&&content.textContent.includes('50 documents'),'all document rows and count present');
+check(buttons[0].textContent.includes('Untitled document')&&buttons[0].title==='namespace/document-0','missing title is explicit and identifier retained');
+check(content.getBoundingClientRect().bottom<=pane.getBoundingClientRect().bottom+1,'drawer content fits beneath headers');
+check(content.scrollHeight>content.clientHeight,'document list has internal scrolling');content.scrollTop=content.scrollHeight;await new Promise(requestAnimationFrame);
+check(last.getBoundingClientRect().bottom<=content.getBoundingClientRect().bottom+1,'last document can scroll fully into view');
+last.click();check(opened==='namespace/document-49','last document remains selectable');
+document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>
