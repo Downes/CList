@@ -114,15 +114,18 @@ docs/               — architecture documentation
 
 ## Key JS Modules
 
-- `kvstore.js` — login, registration, credential fetch/store
-- `crypto_utils.js` — PBKDF2 key derivation, AES-GCM encrypt/decrypt
-- `interface.js` — UI logic (loaded last, depends on all others)
-- `reader.js` — feed reading
-- `publish.js` — publishing dispatch
-- `mastodon.js`, `bluesky.js`, `wordpress.js`, `blogger.js`, `discord.js` — platform integrations
-- `chatgpt.js`, `summarize.js`, `translate.js` — AI features
-- `editors.js` — TinyMCE and plain-text editor management
-- `dynamicp2p.js` — PeerJS-based chat
+See `docs/js-organization.md` for the full directory map; key files by capability:
+
+- `js/accounts/kvstore.js` — login, registration, credential fetch/store
+- `js/core/crypto_utils.js` — PBKDF2 key derivation, AES-GCM encrypt/decrypt
+- `js/core/interface.js` — UI logic (loaded last, depends on all others)
+- `js/reader/reader.js` — feed reading
+- `js/publishing/publish.js` — publishing dispatch
+- `js/services/mastodon/mastodon.js`, `js/services/bluesky/bluesky.js`, `js/services/wordpress/wordpress.js`,
+  `js/services/blogger/blogger.js`, `js/services/discord/discord.js` — platform integrations
+- `js/ai/chatgpt.js`, `js/ai/summarize.js`, `js/ai/translate.js` — AI features
+- `js/editors/editors.js` — TinyMCE and plain-text editor management
+- `js/chat/dynamicp2p.js` — PeerJS-based chat
 
 ## Icon Button Pattern
 
