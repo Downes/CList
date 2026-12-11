@@ -1,5 +1,6 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const {Element}=require('./helpers/account-fixture.cjs');const source=name=>fs.readFileSync('js/'+name+'.js','utf8');
+const {Element}=require('./helpers/account-fixture.cjs');const source=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const gate=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
 const publicKey={kty:'OKP',crv:'Ed25519',x:'PUBLIC'},didKey='did:key:PUBLIC';
 const doc=()=>({alsoKnownAs:[didKey],verificationMethod:[{publicKeyJwk:publicKey}]});

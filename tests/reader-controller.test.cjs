@@ -1,9 +1,10 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { Element } = require('./helpers/account-fixture.cjs');
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 const { fixture } = require('./helpers/reader-fixture.cjs');
 
 test('reader state transitions are DOM-free and obsolete completion cannot overwrite a newer request', () => {

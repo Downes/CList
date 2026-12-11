@@ -40,7 +40,7 @@ Suggest category letters; record them as confirmed only after the user agrees.
   functions (fetch/parse/error-check, account lookup, IndexedDB, base64/crypto, text/HTML cleanup,
   etc.) shared across files; `ui.js` holds shared UI helpers (modals, clipboard, pagination
   buttons — see Modal Pattern / Button Pattern below). Before writing new fetch, parse, validation,
-  account-lookup, or DOM-building logic, run `grep -n "^function \|^async function " js/utilities.js`
+  account-lookup, or DOM-building logic, run `grep -n "^function \|^async function " js/core/utilities.js`
   and skim `ui.js` for anything UI-related. Extend an existing helper's signature if it's close but
   not quite sufficient, rather than writing a parallel inline version. New general-purpose helpers
   belong in `utilities.js` as plain top-level functions, following the existing convention — not
@@ -103,7 +103,7 @@ defaults.js          — admin-configurable base URLs for remote services (windo
                        loaded by index.html and chat.html; rewritten on disk by kvstore's
                        /admin/settings — see /srv/apps/kvstore/CLAUDE.md "Admin settings"
 about.html          — about page
-js/                 — all JavaScript modules
+js/                 — JavaScript grouped by service and feature; see docs/js-organization.md
 css/
   interface.css     — layout and UI chrome
   reader.css        — feed reader styles

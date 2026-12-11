@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -29,7 +30,7 @@ function fixture() {
         initialize:async()=>{ctx.currentEditor=key;await ctx.loadPredefinedContent(key);},getContent:()=>bodies[key],
         setContent:value=>{bodies[key]=value;},loadContent:({value})=>{bodies[key]+=value;}}]));
     for(const name of ['editor-state','editor-switch-view','editor-switch','editor-controls-state','editor-controls-view','editor-controls']) {
-        vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx);
+        vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx);
     }
     const button=label=>{const button=root.querySelector('#load-options').querySelectorAll('button').find(el=>el.textContent===label);
         assert.ok(button,'Rendered button '+label);return button;};
@@ -37,7 +38,7 @@ function fixture() {
 }
 
 test('plain controls transitions are immutable and loaded-page models preserve publication rules',()=>{
-    const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('js/editor-controls-state.js','utf8'),ctx);
+    const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('js/editors/editor-controls-state.js','utf8'),ctx);
     const first=ctx.beginEditorControls(null,'sources'),next=ctx.beginEditorControls(first,'blank-choices');
     assert.equal(ctx.transitionEditorControls(next,first.id,'complete'),next);assert.equal(first.phase,'sources');
     assert.equal(ctx.editorLoadedPageModel({kind:'file',title:'A'}).notice,'Loaded file: A');

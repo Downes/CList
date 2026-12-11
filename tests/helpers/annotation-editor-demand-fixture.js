@@ -1,6 +1,15 @@
 // Real quote/navigation/editor/file/startup paths; delivery, body mounts and views mocked.
 const _annotationDemandReferences={get:getReferences,set:setReferences};
-const annotationEditorDemandScripts=['annotate_draft_state','annotate_draft_view','annotate_draft','annotate_body_view','annotate_body','annotate_send_view','annotate_send','annotate-editor'].map(name=>'js/'+name+'.js');
+const annotationEditorDemandScripts=[
+    'js/editors/annotation/annotate_draft_state.js',
+    'js/editors/annotation/annotate_draft_view.js',
+    'js/editors/annotation/annotate_draft.js',
+    'js/editors/annotation/annotate_body_view.js',
+    'js/editors/annotation/annotate_body.js',
+    'js/editors/annotation/annotate_send_view.js',
+    'js/editors/annotation/annotate_send.js',
+    'js/editors/annotation/annotate-editor.js'
+];
 function annotationEditorDemandDefinitions(){return[
  {id:'catalog',foundation:true,requires:[],scripts:['catalog.js']},
  {id:'storage',foundation:true,requires:['catalog'],scripts:['storage.js']},
@@ -17,7 +26,7 @@ function annotationEditorDemandFixture(){
  f.C.ui.editorLoad={error:error=>f.errors.push(error.message),finished(){},removeModal(){},chooseEditor:(_choices,_target,choose)=>choose('annotate-edit')};
  const loader=createFeatureLoader(annotationEditorDemandDefinitions(),{loadScript:async url=>{
    calls.push(url);if(behavior.script)await behavior.script(url);
-   if(url==='js/annotate-editor.js'){
+   if(url==='js/editors/annotation/annotate-editor.js'){
      globalThis._annotateReturnEditor=null;
      f.handler('annotate-edit',{label:'Annotate',contentTypes:window.CList.editorFeatures.get('annotate-edit').contentTypes,
        insertLink:async payload=>{inserted.push(payload);f.bodies['annotate-edit']+=payload.content.value;},
@@ -51,7 +60,7 @@ const annotationEditorDemandCases=[
    check(currentEditor==='annotate-edit'&&f.inserted[0].content.value.includes('Captured &lt;quote&gt;'),'Captured selection escaped and inserted');
    check(_annotateReturnEditor==='texteditor'&&f.inserted[0].reference.extension.keep,'Original return editor and reference extensions retained');
    await switchToEditor('texteditor');await annotateNavigationReference(reference,'Again',()=>true);
-   check(f.calls.filter(url=>url==='js/annotate-editor.js').length===1,'Returning shortcut does not reload implementation');
+   check(f.calls.filter(url=>url==='js/editors/annotation/annotate-editor.js').length===1,'Returning shortcut does not reload implementation');
  }],
  ['metadata picker stays local even with native annotation service disabled',async check=>{
    const f=annotationEditorDemandFixture();f.C.serviceAccess=createServiceAccessController({types:servicePreferenceTypes(),policy:()=>({phase:'ready',preferences:{clistServiceTypePreferences:1,disabledTypes:['Annotate']}}),captureOwner:()=>()=>true});
@@ -74,9 +83,9 @@ const annotationEditorDemandCases=[
    check(currentEditor==='texteditor'&&f.bodies.texteditor==='Source draft'&&!f.events.includes('prepare'),'Original draft remains untouched');
  }],
  ['download failure leaves source intact and explicit reopening retries without replay',async check=>{
-   const f=annotationEditorDemandFixture();let fail=true;f.behavior.script=async url=>{if(url==='js/annotate_body.js'&&fail)throw Error('Annotation editor download failed');};
+   const f=annotationEditorDemandFixture();let fail=true;f.behavior.script=async url=>{if(url==='js/editors/annotation/annotate_body.js'&&fail)throw Error('Annotation editor download failed');};
    check(await switchToEditor('annotate-edit')===false&&f.errors.includes('Annotation editor download failed'),'Error reaches owned editor feedback');
-   await f.C.startup.ensureGroups();check(f.calls.filter(url=>url==='js/annotate_body.js').length===1&&f.bodies.texteditor==='Source draft','Common readiness preserves source and does not retry');
+   await f.C.startup.ensureGroups();check(f.calls.filter(url=>url==='js/editors/annotation/annotate_body.js').length===1&&f.bodies.texteditor==='Source draft','Common readiness preserves source and does not retry');
    fail=false;check(await switchToEditor('annotate-edit')===true,'Explicit retry succeeds');
    check(f.calls.filter(url=>url===annotationEditorDemandScripts[0]).length===1,'Accepted dependency not replayed');
  }],
@@ -84,7 +93,7 @@ const annotationEditorDemandCases=[
    const f=annotationEditorDemandFixture(),target={url:'https://reference.invalid',title:'Reference',replyToken:{type:'Mastodon'},extension:{keep:true}};
    globalThis.getReferences=_annotationDemandReferences.get;globalThis.setReferences=_annotationDemandReferences.set;
    f.C.state.references=[target];f.C.ui.references={mount(){},busy(){},visibility(){},error:error=>f.errors.push(error.message),staleError:error=>f.errors.push(error.message)};
-   f.behavior.script=async url=>{if(url==='js/annotate-editor.js'){globalThis._refreshAnnotateSendControls=async()=>f.events.push('send-controls');globalThis._refreshAnnotateRefFields=()=>f.events.push('target-fields');}};
+   f.behavior.script=async url=>{if(url==='js/editors/annotation/annotate-editor.js'){globalThis._refreshAnnotateSendControls=async()=>f.events.push('send-controls');globalThis._refreshAnnotateRefFields=()=>f.events.push('target-fields');}};
    const row={reference:target,index:0,owner:referencePanelOwner(),generation:referencesPanelState().generation};await annotateReferenceRow(row);
    check(currentEditor==='annotate-edit'&&f.events.includes('send-controls')&&f.events.includes('target-fields'),'Reference action waits for prepared target controls');
    check(f.C.state.references[0].extension.keep&&f.C.state.references[0].replyToken===null&&f.errors.length===0,'Captured reference extensions retained and reply intent cleared');

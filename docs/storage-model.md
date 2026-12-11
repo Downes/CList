@@ -16,20 +16,20 @@ from scattered call sites. Keep it in sync as each phase below actually lands.
 Four distinct concerns, kept separate:
 
 1. **Authentication/session** — login, registration, session/encryption-key lifecycle. Unchanged
-   by this work. Lives in `js/kvstore.js` / `js/local-kvstore.js` / `js/crypto_utils.js`.
-2. **KVStore facade** (`js/storage.js`, done) — the one stable API for arbitrary per-user KV
+   by this work. Lives in `js/accounts/kvstore.js` / `js/accounts/local-kvstore.js` / `js/core/crypto_utils.js`.
+2. **KVStore facade** (`js/accounts/storage.js`, done) — the one stable API for arbitrary per-user KV
    records (service accounts, collections, DID key, following, etc.), backend-agnostic. All 9
    caller files, `kvstore.js` plus the other 8, are confirmed fully migrated onto it (see
    Implementation status).
-3. **KVStore adapters** (`js/kvstore-remote.js`, `js/kvstore-local.js`, done) — do the actual
+3. **KVStore adapters** (`js/accounts/kvstore-remote.js`, `js/accounts/kvstore-local.js`, done) — do the actual
    HTTP or IndexedDB work for the facade. Receive already-encrypted values; never touch crypto.
-4. **PageStore** (`js/page-store.js` + `js/page-store-idb.js`, done) — local-only storage for
+4. **PageStore** (`js/files/page-store.js` + `js/files/page-store-idb.js`, done) — local-only storage for
    editor page content, independent of KVStore identity/backend, including the export/import UI.
    Replaces the need for direct filesystem writes (the original motivation for this whole effort).
 
 ```
               ┌─────────────────────┐
-  callers →   │   js/storage.js     │  window.CList.storage.kv.{list,get,add,update,remove,put}
+  callers →   │   js/accounts/storage.js     │  window.CList.storage.kv.{list,get,add,update,remove,put}
  (all 9 files │  (facade, done)     │  window.CList.storage.mode  →  'local' | 'remote'
   confirmed   │                     │
   migrated)   └──────────┬──────────┘
@@ -43,9 +43,9 @@ Four distinct concerns, kept separate:
   └────────────────────┘   └─────────────────────┘
 
   ┌──────────────────────────────────────────────┐
-  │  js/page-store.js  (always local, no backend  │
+  │  js/files/page-store.js  (always local, no backend  │
   │  choice — independent of the facade above)    │
-  │  → js/page-store-idb.js → IndexedDB clist_pages│
+  │  → js/files/page-store-idb.js → IndexedDB clist_pages│
   └──────────────────────────────────────────────┘
 ```
 
@@ -90,9 +90,9 @@ v1.2 §3–§6 for the full rationale.
 
 | Piece | Status | Notes |
 |---|---|---|
-| `js/storage.js` facade | **Done** | `window.CList.storage.kv.{list,get,add,update,remove,put}` + `window.CList.storage.mode`; see "KVStore facade — target interface" below |
-| `js/kvstore-remote.js` | **Done** | HTTP adapter over `get_kvs`/`add_kv`/`update_kv`/`delete_kv`, takes an explicit `{baseUrl, token}` ctx |
-| `js/kvstore-local.js` | **Done** | IndexedDB adapter; calls `local-kvstore.js`'s IndexedDB helpers directly via `window.CList._localKvStore`, bypassing the `fetch` interception entirely — see note below |
+| `js/accounts/storage.js` facade | **Done** | `window.CList.storage.kv.{list,get,add,update,remove,put}` + `window.CList.storage.mode`; see "KVStore facade — target interface" below |
+| `js/accounts/kvstore-remote.js` | **Done** | HTTP adapter over `get_kvs`/`add_kv`/`update_kv`/`delete_kv`, takes an explicit `{baseUrl, token}` ctx |
+| `js/accounts/kvstore-local.js` | **Done** | IndexedDB adapter; calls `local-kvstore.js`'s IndexedDB helpers directly via `window.CList._localKvStore`, bypassing the `fetch` interception entirely — see note below |
 | IndexedDB transaction discipline, KV side | **Done**, 2026-10-28 | Found missing during an audit, then fixed: `local-kvstore.js`'s `openDb()` now handles `db.onversionchange` and `req.onblocked` (previously had neither, unlike `page-store-idb.js`'s equivalent); `kvstore-local.js`'s `add()` now uses a new `idbAdd()` (native IndexedDB `add()` in one transaction) instead of a separate `idbGet`-then-`idbPut`, closing the check-then-write race called out by name in the Cross-cutting rules above; all of `kvstore-local.js`'s ops now route through a `run()` wrapper that maps any non-`KvStoreError` failure to `StorageUnavailable`. `update`/`remove` later gained their own same-transaction existence check too — see the row below; `put` remains the one deliberate exception |
 | Value-domain validation + local update/remove 404-matching | **Done**, 2026-10-28 | `storage.js`'s `kv.add`/`kv.update`/`kv.put` now call `requireValue()`, and `kv.add`/`kv.update`/`kv.remove`/`kv.get`/`kv.put` call `requireKey()`, both throwing `KvStoreError('InvalidData', ...)` for an absent/non-string/empty key or value, matching Flask's 400 exactly; `kvstore-remote.js`'s `codeForStatus()` gained a 400 → `InvalidData` case (previously fell through to `StorageUnavailable`). Separately, explicit user decision: local `update`/`remove` now reject `NotFound` on a missing key instead of upserting/no-op-ing, matching Flask's 404 — `local-kvstore.js` gained `idbUpdateIfExists()`/`idbDeleteIfExists()` (get + conditional put/delete in one read-write transaction, per the Cross-cutting rules existence-check note above), and `kvstore-local.js`'s `run()` wrapper maps that failure to `NotFound`. `put()` is unchanged and stays an intentional upsert (§4) |
 | Caller migration (9 files) | **Done**, confirmed 2026-10-28 | `kvstore.js` (~19 call sites: single-key `put`/`add`/`remove`/`update`, plus `loadFollowing()`/DID-panel `loadAccounts()`/`updateDid()` on `list()`) migrated this pass, verified via `node --check` + grep. The other 8 (`collections.js`, `publish.js`, `tags.js`, `annotate.js`, `dynamicp2p.js`, `wordpress.js`, `mastodon.js`, `dropbox.js`) were found to already call only `window.CList.storage.kv.*` — checked by grepping every file for raw `get_kvs`/`add_kv`/`update_kv`/`delete_kv`, zero hits. Repo-wide grep confirms the only files still naming those four endpoints are `kvstore-remote.js` (the adapter) and `local-kvstore.js` (the local fetch-interception layer implementing the sentinel), plus `kvstore.js`'s explicitly-excluded cross-server migration block. `dynamicp2p.js:288`'s `fetch('.../did.json')` is correctly out of scope — the public DID-document endpoint, not generic KV |
@@ -100,9 +100,9 @@ v1.2 §3–§6 for the full rationale.
 | Local register/login off `fetch` interception | **Done**, 2026-10-28 | `local-kvstore.js` exposes `registerUser(username, authHash)`/`loginUser(username, authHash)` on `window.CList._localKvStore` (pulled out of `handleLocalRequest`'s `/auth/register`/`/auth/login` branches, which now call them too, so the `fetch`-interception path's behavior is unchanged). `kvstore.js`'s `KVregisterWithCredentials`/`KVloginWithCredentials` call these directly when `isLocalMode()` is true, instead of `fetch`-ing the sentinel. Verified via `node --check`; no browser regression test performed |
 | Remove global `fetch` override in `local-kvstore.js` | **Not done — unblocked, pending regression test** | Both prerequisites are now met: (a) every caller migrated — done, see Caller migration row; (b) local register/login re-plumbed off `fetch` — done, see row above. The override itself has not been removed: `storage-architecture-plan.md` §8 step 5 requires the (b) replacement be "in place and tested *first*," and step 7's regression testing is still outstanding (browser testing deferred by the user) — so the override stays in place, now unused in normal operation but left as a safety net until that testing happens |
 | `collection:*` / `membership:*` storage split | **Designed, not coded** | Design is final — see `collection-conceptual-model-v1.08.md` v1.09, "Storage split" section. No `membership:` key construction exists in `collections.js` yet (checked 2026-10-28) |
-| `js/page-store-idb.js` | **Done** | |
-| `js/page-store.js` | **Done** — matches API below | |
-| PageStore `savers`/`loaders` registry entries | **Done** | "Save to CList (local)" saver + "CList (local)" loader, registered in `js/page-store.js`; loader renders its own picker into `window.CList.ui.view.loadOptions` (same pattern as "My Pages"), returns `null`, routes through `loadSavedPage()` |
+| `js/files/page-store-idb.js` | **Done** | |
+| `js/files/page-store.js` | **Done** — matches API below | |
+| PageStore `savers`/`loaders` registry entries | **Done** | "Save to CList (local)" saver + "CList (local)" loader, registered in `js/files/page-store.js`; loader renders its own picker into `window.CList.ui.view.loadOptions` (same pattern as "My Pages"), returns `null`, routes through `loadSavedPage()` |
 | `recordPublication()` + `publications` field | **Done** | See "PageStore — target interface" below; also resolves one `publish.js`-identity question from "Deferred: editor-state contract" |
 | `recordPublication()` wired into `publish.js` (CListBin + per-account social publish) | **Done** | `_performWebPagePublish()`'s non-overwrite branch and `postAll()`'s per-account loop both call it for a `local-page`, instead of forking a `page:` My Pages record |
 | `exportPages()` / `importPages()` UI | **Separated**, 2026-11-22 | `page-store-bundle.js`, `page-store-bundle-workflow.js` and `page-store-bundle-view.js` own captured file/policy/session, download handoff, partial results and transient accepted/uncertain receipts. `_exportAllPages()` / `_showImportPagesPicker()` remain compatibility entries. The PageStore data API/conflict/remapping semantics are unchanged. See `docs/testing.md` for scoped Node/browser evidence. |
@@ -266,7 +266,7 @@ per place.
 - Not-found behaves like `get()`/`remove()`: resolves `null`, never throws.
 
 **Resolves one editor-state-contract question, not the others — see "Deferred" below.** Publishing a
-`local-page` (to CListBin/Pastebin via `js/clistbin.js`, or to an ordinary social publisher) keeps its
+`local-page` (to CListBin/Pastebin via `js/services/clistbin/clistbin.js`, or to an ordinary social publisher) keeps its
 `local-page` identity: `recordPublication()` annotates the existing record, `currentLoadedPage.kind`
 stays `'local-page'`, and no parallel `page:` KVStore ("My Pages") record is created for it — unlike
 the fork that happens today for every other first-time CListBin publish. Both call sites are wired:
@@ -313,7 +313,7 @@ error.
 **Editor integration:** one `window.CList.savers` entry ("Save to CList (local)") and one
 `window.CList.loaders` entry, registered the same IIFE way every service does (see
 `docs/adding-a-service.md` §4–5) — not per-editor hooks. The saver reads the existing
-`currentLoadedPage` state (`js/editors.js`) to decide create vs. update, using a new
+`currentLoadedPage` state (`js/editors/editors.js`) to decide create vs. update, using a new
 `kind: 'local-page'` value alongside the existing `'page'` (My Pages, remote) and `'collection'`
 kinds — no new tracking mechanism needed.
 

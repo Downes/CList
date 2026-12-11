@@ -2,17 +2,17 @@
 <meta charset="utf-8"><title>Room directory Create/Leave ownership</title>
 <pre id="result">Running…</pre>
 <script>window.CList={};window.fetch=()=>{throw Error('Unexpected network');};</script>
-<script src="../js/utilities.js?v=2026-12-10.15"></script>
-<script src="../js/service-catalog.js?v=2026-12-10.15"></script>
-<script src="../js/discussions-account.js?v=2026-12-10.15"></script>
-<script src="../js/dynamicp2p_session_bridge.js?v=2026-12-10.17"></script>
-<script src="../js/dynamicp2p_discussions_requests.js?v=2026-12-10.15"></script>
-<script src="../js/dynamicp2p_discussion_workflow.js?v=2026-12-10.15"></script>
-<script src="../js/dynamicp2p_discussion_view.js?v=2026-12-10.23"></script>
-<script src="../js/dynamicp2p_discussion_actions.js?v=2026-12-10.15"></script>
-<script src="../js/dynamicp2p_discussion_bridge.js?v=2026-12-10.15"></script>
-<script src="helpers/discussions-account-fixture.js?v=2026-12-10.15"></script>
-<script src="helpers/discussions-action-ownership-fixture.js?v=2026-12-10.15"></script>
+<script src="../js/core/utilities.js?v=2026-12-11.2"></script>
+<script src="../js/core/service-catalog.js?v=2026-12-11.2"></script>
+<script src="../js/services/discussions/discussions-account.js?v=2026-12-11.2"></script>
+<script src="../js/chat/dynamicp2p_session_bridge.js?v=2026-12-11.2"></script>
+<script src="../js/chat/dynamicp2p_discussions_requests.js?v=2026-12-11.2"></script>
+<script src="../js/chat/dynamicp2p_discussion_workflow.js?v=2026-12-11.2"></script>
+<script src="../js/chat/dynamicp2p_discussion_view.js?v=2026-12-11.2"></script>
+<script src="../js/chat/dynamicp2p_discussion_actions.js?v=2026-12-11.2"></script>
+<script src="../js/chat/dynamicp2p_discussion_bridge.js?v=2026-12-11.2"></script>
+<script src="helpers/discussions-account-fixture.js?v=2026-12-11.2"></script>
+<script src="helpers/discussions-action-ownership-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{let count=0;const result=document.getElementById('result');try{
 for(const [name,run] of discussionsActionOwnershipCases)await run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;});

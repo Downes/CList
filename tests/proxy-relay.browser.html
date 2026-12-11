@@ -2,13 +2,13 @@
 <meta charset="utf-8"><title>Proxy relay checks</title>
 <pre id="result">Running…</pre>
 <script>window.CList={ui:{},state:{},config:{},defaults:{},keys:{}};</script>
-<script src="../js/utilities.js?v=2026-12-07.23"></script>
-<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
-<script src="../js/oauth_callback.js?v=2026-12-07.21"></script>
-<script src="../js/ics.js?v=2026-12-07.21"></script>
-<script src="../js/calendar-subscriptions.js?v=2026-12-07.23"></script>
-<script src="../js/collections.js?v=2026-12-07.23"></script>
-<script src="helpers/proxy-relay-fixture.js?v=2026-12-07.23"></script>
+<script src="../js/core/utilities.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/service-preferences-state.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/oauth_callback.js?v=2026-12-11.2"></script>
+<script src="../js/calendar/ics.js?v=2026-12-11.2"></script>
+<script src="../js/calendar/calendar-subscriptions.js?v=2026-12-11.2"></script>
+<script src="../js/collections/collections.js?v=2026-12-11.2"></script>
+<script src="helpers/proxy-relay-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{const result=document.getElementById('result');let count=0;
 try{for(const [name,run] of proxyRelayCases){result.textContent='Checking: '+name;let timer;

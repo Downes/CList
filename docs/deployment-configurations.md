@@ -12,9 +12,9 @@ Local account store or a selected remote kvstore. The Local store uses IndexedDB
 browser/session storage also holds configuration and session information. See
 [storage-model.md](storage-model.md) for the storage boundary.
 
-Feed data is a separate choice. `js/localrss.js` integrates a LocalRSS database
+Feed data is a separate choice. `js/services/localrss/localrss.js` integrates a LocalRSS database
 through its APIs; it is not the old `rss.js`/opml2json IndexedDB feed reader.
-`js/public-feeds.js` additionally reads anonymous public collections. A local
+`js/reader/public-feeds.js` additionally reads anonymous public collections. A local
 CList login and a locally running LocalRSS service are different things.
 
 | Files | Account store | Client path / constraint |

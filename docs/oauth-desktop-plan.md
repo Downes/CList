@@ -156,10 +156,10 @@ The plan is efficient. Specific notes:
   (kvstore stays at `/redirect.html`; Mastodon moves to `/callback`)
 
 ### Phase 2 — Frontend OAuth module
-- Create `js/oauth-config.js` — config loader, supports `dynamicRegistration`
-- Create `js/oauth-strategies.js` — `hosted-web`, `desktop-local`, `file` strategies
+- Create `js/accounts/oauth-config.js` — config loader, supports `dynamicRegistration`
+- Create `js/accounts/oauth-strategies.js` — `hosted-web`, `desktop-local`, `file` strategies
   plus `mobile-native` placeholder
-- Create `js/oauth-client.js` — `login()`, `handleCallback()`, `getAccessToken()`,
+- Create `js/accounts/oauth-client.js` — `login()`, `handleCallback()`, `getAccessToken()`,
   `logout()`, `detectRuntimeMode()`
 - Refactor `mastodon.js`: `mastodonOAuthStart()` delegates to `oauth-client.js`;
   `handleMastodonCallback()` in `redirect.html` delegates to `handleCallback()`
@@ -190,10 +190,10 @@ The plan is efficient. Specific notes:
 | File | Change |
 |---|---|
 | `redirect.html` | Remove dead code; split kvstore vs Mastodon handling |
-| `js/mastodon.js` | Delegate OAuth to new module; add PKCE; cache client_id |
-| `js/oauth-config.js` | New |
-| `js/oauth-strategies.js` | New |
-| `js/oauth-client.js` | New |
+| `js/services/mastodon/mastodon.js` | Delegate OAuth to new module; add PKCE; cache client_id |
+| `js/accounts/oauth-config.js` | New |
+| `js/accounts/oauth-strategies.js` | New |
+| `js/accounts/oauth-client.js` | New |
 | `launcher.py` | New |
 | `oauth.config.example.json` | New |
 | `build-windows.ps1` | New |
@@ -203,4 +203,4 @@ The plan is efficient. Specific notes:
 
 ---
 
-*Recorded 2026-05-11. Status: implemented. The frontend modules are `js/oauth-config.js`, `js/oauth-client.js`, and `js/oauth-strategies.js`, and the launcher is `launcher.py`. The sections above record the original design; the code is the reference for current behavior.*
+*Recorded 2026-05-11. Status: implemented. The frontend modules are `js/accounts/oauth-config.js`, `js/accounts/oauth-client.js`, and `js/accounts/oauth-strategies.js`, and the launcher is `launcher.py`. The sections above record the original design; the code is the reference for current behavior.*

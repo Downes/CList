@@ -1,10 +1,11 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { randomUUID } = require('node:crypto');
 const { Element } = require('./helpers/account-fixture.cjs');
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 
 // Fakes DOMParser's result for _detectCalendarEventFromHtml — matches the exact
 // querySelector/getAttribute calls that function makes, not real HTML parsing (the

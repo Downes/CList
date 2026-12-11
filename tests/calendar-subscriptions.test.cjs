@@ -17,9 +17,9 @@ function fixture() {
         proxypAccessKeyHeader: async () => ({}),
         fetch: async (...args) => { fetchCalls.push(args); return respond(...args); },
     });
-    vm.runInContext(fs.readFileSync('js/oauth_callback.js', 'utf8'), ctx);
-    vm.runInContext(fs.readFileSync('js/ics.js', 'utf8'), ctx);
-    vm.runInContext(fs.readFileSync('js/calendar-subscriptions.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/accounts/oauth_callback.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/calendar/ics.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/calendar/calendar-subscriptions.js', 'utf8'), ctx);
     return { ctx, fetchCalls, respond: fn => respond = fn };
 }
 

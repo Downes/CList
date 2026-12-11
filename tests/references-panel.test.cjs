@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -24,7 +25,7 @@ function fixture(){
   _refreshAnnotateSendControls:()=>refreshed++,_refreshAnnotateRefFields:()=>refreshed++,
  });
  ctx.switchToEditor=async key=>{ctx.currentEditor=key;ctx.setReferences([]);return true;};
- for(const name of ['references-state','references-view','references'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx);
+ for(const name of ['references-state','references-view','references'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx);
  const button=(title,row=0)=>{
   const found=root.querySelectorAll('button').filter(button=>button.title===title||button.textContent===title)[row];assert.ok(found,title);return found;
  };
@@ -32,7 +33,7 @@ function fixture(){
  return {ctx,root,refsButton,errors,messages,button,field,refreshed:()=>refreshed};
 }
 test('pure list transitions retain exact URL rules and structural metadata without mutating input',()=>{
- const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('js/references-state.js','utf8'),ctx);
+ const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('js/references/references-state.js','utf8'),ctx);
  const ref=reference(),list=[ref];assert.equal(ctx.appendPanelReference(list,{url:ref.url}),list);assert.equal(ctx.appendPanelReference(list,null),list);
  const added=ctx.appendPanelReference(list,{url:ref.url.toUpperCase()});assert.equal(added.length,2);assert.equal(list.length,1);
  const edited=ctx.editPanelReference(list,0,ref,'title','Edited');assert.equal(ref.title,'Title');assert.equal(edited[0].replyToken.statusId,'thread');
@@ -128,7 +129,7 @@ test('an old close callback cannot close a rebuilt panel and a newer Annotate mo
 });
 
 test('normal Save metadata updates preserve current References controls and unfinished field edits',async()=>{
- const f=fixture();for(const name of ['editor-controls-state','editor-controls-view','editor-controls'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),f.ctx);
+ const f=fixture();for(const name of ['editor-controls-state','editor-controls-view','editor-controls'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),f.ctx);
  f.ctx.pushReference(reference());f.ctx.window.playRefs();f.field('title').listeners.click();const input=f.root.querySelector('input');input.value='Keep unfinished edit';
  f.ctx.setLoadedPage({kind:'local-page',id:'just-saved',title:'Saved document'});
  assert.equal(f.root.querySelector('input'),input);input.blur();assert.equal(f.ctx.getReferences()[0].title,'Keep unfinished edit');

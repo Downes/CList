@@ -358,7 +358,7 @@ file/page content at all" — never a wildcard. It's excluded from every `conten
 path (`loadSavedPage()`, `populateLoadOptions()`'s auto-switch) and only ever reached through
 its own structured My Collections flow.
 
-The Event editor (`js/event-editor.js`) is the same: `contentTypes: []`, so it's never
+The Event editor (`js/calendar/event-editor.js`) is the same: `contentTypes: []`, so it's never
 auto-switched into by a generic file/page load. It does, however, have a `loadContent()` —
 reached only via a thread's or feed-container header's `arrow_right` button
 (`loadContentToEditor`) while the Event editor is already the active one — that button is
@@ -683,9 +683,9 @@ specific page set right after a switch (`loadSavedPage()`, `_offerEditorChoice()
 Shown next to `#post-button` whenever `currentLoadedPage` carries a publication
 location (see "Currently loaded page" indicator above) — not merely whenever
 `currentLoadedPage` is set. `playRepublish()`
-(`js/publish.js`) dispatches the same way `playPost()` does: if
+(`js/publishing/publish.js`) dispatches the same way `playPost()` does: if
 `currentLoadedPage.kind === 'collection'`, it calls `window.republishCollection()`
-(`js/collections.js`); otherwise it republishes the standalone page directly via the
+(`js/collections/collections.js`); otherwise it republishes the standalone page directly via the
 bin publisher's `update()` adapter method. Either path saves the current editor
 content to the page's *existing* published URL — no new kvstore entry is created, and
 no second published URL exists afterward. See `docs/collection-publishing.md`'s

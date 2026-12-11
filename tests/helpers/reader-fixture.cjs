@@ -1,6 +1,7 @@
+const {scriptPath}=require('./script-paths.cjs');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 function fixture() {
     const events = [], contexts = [], timers = [], errors = [], commits = [];
     let token = 'private-token';

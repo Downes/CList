@@ -6,7 +6,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 
 function fixture() {
     const ctx = vm.createContext({ console: { error() {} } });
-    vm.runInContext(fs.readFileSync('js/ics.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/calendar/ics.js', 'utf8'), ctx);
     return ctx;
 }
 

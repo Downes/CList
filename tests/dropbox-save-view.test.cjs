@@ -15,7 +15,7 @@ function fixture() {
             disconnect() { this.disconnected = true; }
         },
     });
-    vm.runInContext(fs.readFileSync('js/dropbox_save_view.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/services/dropbox/dropbox_save_view.js', 'utf8'), ctx);
     return { ctx, target, errors, observers, ui: ctx.window.CList.ui.dropboxSave,
         button: (view, label) => view.root.querySelectorAll('button').find(button => button.textContent === label) };
 }

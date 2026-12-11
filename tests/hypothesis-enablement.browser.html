@@ -2,31 +2,31 @@
 <meta charset="utf-8"><title>Hypothesis enablement checks</title>
 <pre id="result">Running…</pre>
 <script>window.CList={state:{},config:{},ui:{},publishers:{},readers:{}};const editorHandlers={};</script>
-<script src="../js/utilities.js?v=2026-12-07.23"></script>
-<script src="../js/feature-plan.js?v=2026-12-08.4"></script>
-<script src="../js/feature-loader.js?v=2026-12-07.14"></script>
-<script src="../js/app-startup.js?v=2026-12-08.4"></script>
-<script src="../js/service-catalog.js?v=2026-12-10.11"></script>
-<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
-<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
-<script src="../js/account-state.js?v=2026-12-07.23"></script>
-<script src="../js/session-lifecycle-workflow.js?v=2026-12-07.14"></script>
-<script src="../js/session-lifecycle.js?v=2026-12-07.14"></script>
-<script src="../js/service-preferences.js?v=2026-12-08.1"></script>
-<script src="../js/service-preferences-view.js?v=2026-12-07.23"></script>
-<script src="../js/annotation-workflow.js?v=2026-12-07.14"></script>
-<script src="../js/annotation-publishing.js?v=2026-12-08.1"></script>
-<script src="../js/annotate_send.js?v=2026-12-08.1"></script>
-<script src="../js/annotate.js?v=2026-12-07.27"></script>
-<script src="../js/annotation-context.js?v=2026-12-08.1"></script>
-<script src="../js/annotation-quotes.js?v=2026-12-07.27"></script>
-<script src="../js/annotate_requests.js?v=2026-12-08.1"></script>
-<script src="../js/hypothesis.js?v=2026-12-07.14"></script>
-<script src="../js/hypothesis_publish.js?v=2026-12-07.14"></script>
-<script src="helpers/startup-foundation-fixture.js?v=2026-12-07.14"></script>
-<script src="helpers/service-settings-fixture.js?v=2026-12-07.14"></script>
-<script src="helpers/discord-loading-fixture.js?v=2026-12-07.14"></script>
-<script src="helpers/hypothesis-enablement-fixture.js?v=2026-12-07.14"></script>
+<script src="../js/core/utilities.js?v=2026-12-11.2"></script>
+<script src="../js/core/feature-plan.js?v=2026-12-11.2"></script>
+<script src="../js/core/feature-loader.js?v=2026-12-11.2"></script>
+<script src="../js/core/app-startup.js?v=2026-12-11.2"></script>
+<script src="../js/core/service-catalog.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/service-preferences-state.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/service-preferences-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/account-state.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/session-lifecycle-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/session-lifecycle.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/service-preferences.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/service-preferences-view.js?v=2026-12-11.2"></script>
+<script src="../js/annotations/annotation-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/annotations/annotation-publishing.js?v=2026-12-11.2"></script>
+<script src="../js/editors/annotation/annotate_send.js?v=2026-12-11.2"></script>
+<script src="../js/services/annotate/annotate.js?v=2026-12-11.2"></script>
+<script src="../js/annotations/annotation-context.js?v=2026-12-11.2"></script>
+<script src="../js/annotations/annotation-quotes.js?v=2026-12-11.2"></script>
+<script src="../js/services/annotate/annotate_requests.js?v=2026-12-11.2"></script>
+<script src="../js/services/hypothesis/hypothesis.js?v=2026-12-11.2"></script>
+<script src="../js/services/hypothesis/hypothesis_publish.js?v=2026-12-11.2"></script>
+<script src="helpers/startup-foundation-fixture.js?v=2026-12-11.2"></script>
+<script src="helpers/service-settings-fixture.js?v=2026-12-11.2"></script>
+<script src="helpers/discord-loading-fixture.js?v=2026-12-11.2"></script>
+<script src="helpers/hypothesis-enablement-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{const result=document.getElementById('result');let count=0;try{for(const [name,run] of hypothesisEnablementCases){result.textContent='Checking: '+name;await run((value,message)=>{if(!value)throw Error(name+': '+message);count++;});}result.textContent='PASS: '+count+' checks';}catch(error){console.error(error);result.textContent='FAIL: '+error.message;}})();
 </script>

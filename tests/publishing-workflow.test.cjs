@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 function fixture() {
     const ctx = vm.createContext({ structuredClone });
-    vm.runInContext(fs.readFileSync('js/publishing-workflow.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/publishing/publishing-workflow.js', 'utf8'), ctx);
     const events = [];
     const request = { title: 'Title', content: 'Article '.repeat(100), references: [{ url: 'https://source.test', metadata: { value: 1 } }],
         selectedAccountKeys: ['short', 'full'], accountStoreUrl: 'https://kv.test' };

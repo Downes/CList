@@ -36,7 +36,7 @@ In CList, WebMention fires after a successful publish for every reference that h
 
 **WebMention is opt-in.** It is disabled by default and must be enabled in CList Options. When enabled, it fires silently after publish; failures are logged but do not block the post.
 
-WebMention is implemented in `js/webmention.js`.
+WebMention is implemented in `js/publishing/webmention.js`.
 
 ---
 

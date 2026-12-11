@@ -9,7 +9,7 @@ function fixture() {
         removeHtml: content => content.replace(/<[^>]*>/g, ''),
         fetch: async (url, options) => { calls.push({ url, ...options }); return { ok: true, status: 200, json: async () => ({ ok: true, url: 'https://discord.com/channels/server/channel/message' }) }; },
     });
-    vm.runInContext(fs.readFileSync('js/discord.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/services/discord/discord.js', 'utf8'), ctx);
     return { ctx, CList, calls, publish: CList.publishers.Discord.publish };
 }
 test('Discord publishes selected account channel and plain text using the existing bridge auth without DOM or modals', async () => {
@@ -42,7 +42,7 @@ test('a successful bridge response without a URL retains the optional-link retur
 });
 test('ordinary workflow emits one failed destination for a Discord error and continues other destinations', async () => {
     const f = fixture(), events = [];
-    vm.runInContext(fs.readFileSync('js/publishing-workflow.js', 'utf8'), f.ctx);
+    vm.runInContext(fs.readFileSync('js/publishing/publishing-workflow.js', 'utf8'), f.ctx);
     f.ctx.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: 'Not authorized' }) });
     f.CList.publishers.Other = { publish: async () => 'https://other/post' };
     const result = await f.ctx.runPublishingWorkflow({ title: '', content: 'body', references: [], selectedAccountKeys: ['discord', 'other'] }, {

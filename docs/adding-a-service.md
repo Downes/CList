@@ -153,7 +153,7 @@ action cross-calls unconditional dependencies. S03 still requests every group af
 shell/session paint. `interface.js` remains last in the shell list. See [Startup sequence](startup.md).
 
 Account recognition is now independent of runtime schemas. Add a type/label/icon
-descriptor to `js/service-catalog.js` for a built-in integration. Trusted extensions
+descriptor to `js/core/service-catalog.js` for a built-in integration. Trusted extensions
 may call `CList.serviceCatalog.registerAccountType({type, label, icon})` before
 account discovery; duplicate registrations throw. Schema-only custom integrations
 must add this metadata registration. Reader-only keys/search providers are not
@@ -498,7 +498,7 @@ Adds an entry to the **Load** right pane. Use to pull content from a remote sour
 
 The **Load** and **Save** right panes are both populated straight from the `window.CList.loaders`
 and `window.CList.savers` arrays — every registered entry, filtered by one shared gate:
-`window.CList.ui.isHandlerVisible(handler)` (defined in `js/ui.js`). Every loader and saver should
+`window.CList.ui.isHandlerVisible(handler)` (defined in `js/core/ui.js`). Every loader and saver should
 declare its requirements with these two booleans:
 
 ```javascript
@@ -660,7 +660,7 @@ Custom forms register a factory at `window.CList.accountFlows[serviceType]`.
 The Accounts panel creates and caches one instance per panel; the factory
 returns `{ open() }`. `open()` renders into the provided `context.container`.
 Factories themselves perform no I/O. See `CListAccountFlowContext` and
-`CListAccountFlow` in `js/clist-types.js` for the callback contract.
+`CListAccountFlow` in `js/core/clist-types.js` for the callback contract.
 
 Use `context.back()` for the type picker, `context.finish()` to close the add
 flow, `context.getAccounts()` for current panel accounts, and await
@@ -683,7 +683,7 @@ Schema forms use optional hooks registered in `window.CList.accountHooks[type]`:
 - `reauthorize(request)` receives captured `{key, data}` and calls the existing
   OAuth helper. It may return a promise; the generic form presents failures.
 
-The hook types and scoped callbacks are documented in `js/clist-types.js`.
+The hook types and scoped callbacks are documented in `js/core/clist-types.js`.
 PublicFeed uses `context.updateAccount(data)` after creating a personal copy;
 Discord delegates to `context.getAccountFlow('Discord').manageChannels(...)`.
 LocalRSS passes `context.root` to its existing OPML control. Generic code should

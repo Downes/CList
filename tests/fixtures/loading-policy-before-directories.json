@@ -1,0 +1,1107 @@
+[
+  {
+    "id": "catalog",
+    "requires": [],
+    "scripts": [
+      "js/service-catalog.js?v=2026-12-10.11"
+    ],
+    "foundation": true
+  },
+  {
+    "id": "external-libraries",
+    "requires": [],
+    "scripts": [
+      "js/external-libraries.js?v=2026-11-27.13"
+    ],
+    "foundation": true
+  },
+  {
+    "id": "account-transfer",
+    "requires": [],
+    "scripts": [
+      "js/account-transfer-workflow.js?v=2026-11-23.14",
+      "js/account-transfer-controller.js?v=2026-11-23.14",
+      "js/account-transfer.js?v=2026-11-23.14"
+    ],
+    "foundation": true
+  },
+  {
+    "id": "references",
+    "requires": [],
+    "scripts": [
+      "js/references-state.js?v=2026-11-20.1",
+      "js/references-view.js?v=2026-11-24.1",
+      "js/references.js?v=2026-12-08.8"
+    ],
+    "foundation": true
+  },
+  {
+    "id": "storage-account-data",
+    "requires": [
+      "catalog"
+    ],
+    "scripts": [
+      "js/crypto_utils.js",
+      "js/storage.js",
+      "js/kvstore-remote.js",
+      "js/kvstore-local.js",
+      "js/service-preferences-state.js?v=2026-12-08.1",
+      "js/service-preferences-workflow.js?v=2026-12-07.23",
+      "js/account-state.js?v=2026-12-07.23"
+    ],
+    "foundation": true
+  },
+  {
+    "id": "account-management",
+    "requires": [
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/account-reauthorization.js?v=2026-12-06.7",
+      "js/account-form.js?v=2026-12-06.7",
+      "js/account-panel.js?v=2026-12-10.11"
+    ]
+  },
+  {
+    "id": "personal-options",
+    "requires": [
+      "account-transfer",
+      "account-management"
+    ],
+    "scripts": [
+      "js/personal-options-workflow.js?v=2026-11-23.13",
+      "js/service-preferences.js?v=2026-12-08.1",
+      "js/service-preferences-view.js?v=2026-12-07.23",
+      "js/personal-options.js?v=2026-12-07.20",
+      "js/personal-options-view.js?v=2026-12-07.20",
+      "js/personal-options-transfer.js?v=2026-12-06.6"
+    ]
+  },
+  {
+    "id": "auth-onboarding",
+    "requires": [
+      "account-management"
+    ],
+    "scripts": [
+      "js/auth-panel-state.js?v=2026-11-20.20",
+      "js/auth-panel-view.js?v=2026-11-20.20",
+      "js/auth-panel.js?v=2026-11-20.20",
+      "js/auth-credentials-workflow.js?v=2026-11-20.20",
+      "js/auth-session-workflow.js?v=2026-11-20.20",
+      "js/auth-credentials.js?v=2026-11-20.20",
+      "js/post-login-workflow.js?v=2026-12-08.1",
+      "js/post-login-view.js?v=2026-11-20.20",
+      "js/post-login.js?v=2026-12-08.1"
+    ]
+  },
+  {
+    "id": "admin-settings",
+    "onDemand": true,
+    "requires": [
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/admin-settings-apps.js?v=2026-11-20.20",
+      "js/admin-settings-workflow.js?v=2026-11-20.20",
+      "js/admin-settings-view.js?v=2026-11-20.20",
+      "js/admin-settings.js?v=2026-12-11.1"
+    ]
+  },
+  {
+    "id": "password-confirmation",
+    "requires": [
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/password-confirmation-workflow.js?v=2026-11-20.9",
+      "js/password-confirmation-view.js?v=2026-11-24.1",
+      "js/password-confirmation.js?v=2026-11-20.11"
+    ]
+  },
+  {
+    "id": "identity",
+    "onDemand": true,
+    "requires": [
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/did-identity-workflow.js?v=2026-11-20.13",
+      "js/did-identity-view.js?v=2026-12-11.1",
+      "js/did-identity.js?v=2026-12-11.1",
+      "js/did-proof-workflow.js?v=2026-11-20.11",
+      "js/did-proof-view.js?v=2026-11-20.7",
+      "js/did-proof.js?v=2026-11-20.11",
+      "js/did-publication-workflow.js?v=2026-11-20.11",
+      "js/did-publication-view.js?v=2026-11-20.8",
+      "js/did-publication.js?v=2026-11-20.12",
+      "js/did-generation-workflow.js?v=2026-11-20.10",
+      "js/did-generation-view.js?v=2026-11-20.10",
+      "js/did-generation.js?v=2026-11-20.12",
+      "js/did-rotation-workflow.js?v=2026-11-20.11",
+      "js/did-rotation-view.js?v=2026-11-20.11",
+      "js/did-rotation.js?v=2026-11-20.12",
+      "js/did-removal-workflow.js?v=2026-11-20.12",
+      "js/did-removal-view.js?v=2026-11-20.12",
+      "js/did-removal.js?v=2026-11-20.12",
+      "js/did-update-workflow.js?v=2026-11-20.13",
+      "js/did-update-view.js?v=2026-11-20.13",
+      "js/did-update.js?v=2026-11-20.13"
+    ]
+  },
+  {
+    "id": "migration",
+    "onDemand": true,
+    "requires": [
+      "identity"
+    ],
+    "scripts": [
+      "js/migration-preparation-workflow.js?v=2026-11-20.15",
+      "js/migration-preparation-view.js?v=2026-12-11.1",
+      "js/migration-preparation.js?v=2026-11-20.15",
+      "js/migration-identity-workflow.js?v=2026-11-20.15",
+      "js/migration-execution-workflow.js?v=2026-11-20.15",
+      "js/migration-execution-view.js?v=2026-11-20.15",
+      "js/migration-execution.js?v=2026-12-11.1"
+    ]
+  },
+  {
+    "id": "following",
+    "requires": [
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/following-workflow.js?v=2026-11-20.5",
+      "js/following-view.js?v=2026-11-20.5",
+      "js/following.js?v=2026-11-20.5"
+    ]
+  },
+  {
+    "id": "editor-framework",
+    "requires": [
+      "references"
+    ],
+    "scripts": [
+      "js/editors.js?v=2026-12-07.9",
+      "js/editor-feature-catalog.js?v=2026-12-08.3",
+      "js/editor-state.js?v=2026-11-20.1",
+      "js/editor-switch-view.js?v=2026-12-07.12",
+      "js/editor-switch.js?v=2026-12-08.5",
+      "js/editor-controls-state.js?v=2026-11-20.1",
+      "js/editor-controls-view.js?v=2026-12-07.7",
+      "js/editor-controls.js?v=2026-11-20.1",
+      "js/editor-panes-state.js?v=2026-11-20.1",
+      "js/editor-panes-view.js?v=2026-11-20.1",
+      "js/editor-panes.js?v=2026-12-07.13",
+      "js/editor-load-state.js?v=2026-11-20.1",
+      "js/editor-load-view.js?v=2026-11-24.1",
+      "js/editor-load.js?v=2026-12-08.3"
+    ]
+  },
+  {
+    "id": "reader-menus",
+    "requires": [
+      "editor-framework"
+    ],
+    "scripts": [
+      "js/reader-state.js",
+      "js/action-menu-view.js?v=2026-11-20.23",
+      "js/action-menu.js?v=2026-11-20.23",
+      "js/menu-shell-view.js?v=2026-11-21.2",
+      "js/menu-shell.js?v=2026-11-21.1",
+      "js/reader-view.js?v=2026-11-24.1",
+      "js/reader.js?v=2026-12-06.13"
+    ]
+  },
+  {
+    "id": "find-framework",
+    "requires": [
+      "reader-menus"
+    ],
+    "scripts": [
+      "js/search-provider-catalog.js?v=2026-12-10.1",
+      "js/find-state.js?v=2026-11-20.1",
+      "js/find-view.js?v=2026-12-10.4",
+      "js/find.js?v=2026-12-10.4"
+    ]
+  },
+  {
+    "id": "oauth-shared",
+    "requires": [
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/oauth-config.js?v=2026-11-23.5",
+      "js/oauth-strategies.js",
+      "js/oauth_start_workflow.js?v=2026-11-23.5",
+      "js/oauth_account_workflow.js?v=2026-11-23.16",
+      "js/oauth_account.js?v=2026-12-06.6",
+      "js/oauth_account_view.js?v=2026-11-23.4",
+      "js/oauth_callback_workflow.js?v=2026-11-23.5",
+      "js/oauth_callback.js?v=2026-12-06.12",
+      "js/oauth_callback_view.js?v=2026-11-23.5",
+      "js/oauth-client.js?v=2026-12-07.7"
+    ]
+  },
+  {
+    "id": "mastodon-core",
+    "accountType": "Mastodon",
+    "requires": [
+      "oauth-shared",
+      "reader-menus"
+    ],
+    "scripts": [
+      "js/mastodon.js?v=2026-11-23.16",
+      "js/mastodon_publish.js?v=2026-12-06.12",
+      "js/mastodon_requests.js?v=2026-12-06.12",
+      "js/mastodon_view.js?v=2026-11-20.1",
+      "js/mastodon_actions.js?v=2026-11-20.1",
+      "js/mastodon_reader.js?v=2026-11-20.1"
+    ]
+  },
+  {
+    "id": "account-setup-shared",
+    "requires": [
+      "account-management"
+    ],
+    "scripts": [
+      "js/account-setup.js?v=2026-12-07.5",
+      "js/account-setup-view.js?v=2026-11-23.8"
+    ]
+  },
+  {
+    "id": "mastodon-setup",
+    "accountType": "Mastodon",
+    "requires": [
+      "mastodon-core",
+      "account-setup-shared"
+    ],
+    "scripts": [
+      "js/mastodon_setup.js?v=2026-11-23.8",
+      "js/mastodon_setup_view.js?v=2026-11-23.8",
+      "js/mastodon_account.js?v=2026-11-23.16"
+    ]
+  },
+  {
+    "id": "bluesky",
+    "accountType": "Bluesky",
+    "requires": [
+      "reader-menus"
+    ],
+    "scripts": [
+      "js/bluesky.js?v=2026-12-06.12",
+      "js/bluesky_publish.js?v=2026-12-06.12",
+      "js/bluesky_requests.js?v=2026-12-06.12",
+      "js/bluesky_view.js?v=2026-11-20.1",
+      "js/bluesky_reader.js?v=2026-12-06.12"
+    ]
+  },
+  {
+    "id": "discord",
+    "accountType": "Discord",
+    "requires": [
+      "reader-menus",
+      "account-management"
+    ],
+    "scripts": [
+      "js/discord.js?v=2026-12-07.4",
+      "js/discord_view.js?v=2026-11-20.1",
+      "js/discord_reader.js?v=2026-12-07.4",
+      "js/discord_setup_requests.js?v=2026-12-07.4",
+      "js/discord_setup.js?v=2026-12-06.6",
+      "js/discord_setup_view.js?v=2026-11-24.1",
+      "js/discord_admin.js?v=2026-11-23.12",
+      "js/discord_admin_view.js?v=2026-11-23.12",
+      "js/discord_account.js?v=2026-12-07.4"
+    ]
+  },
+  {
+    "id": "opml",
+    "requires": [],
+    "scripts": [
+      "js/opml.js"
+    ]
+  },
+  {
+    "id": "localrss-shared",
+    "requires": [],
+    "scripts": [
+      "js/localrss_shared.js?v=2026-12-07.8"
+    ]
+  },
+  {
+    "id": "localrss",
+    "accountType": "LOCALRSS",
+    "requires": [
+      "reader-menus",
+      "opml",
+      "localrss-shared"
+    ],
+    "scripts": [
+      "js/localrss.js?v=2026-12-07.8",
+      "js/localrss_requests.js?v=2026-12-07.8",
+      "js/localrss_view.js?v=2026-11-20.1",
+      "js/localrss_row_view.js?v=2026-11-20.1",
+      "js/localrss_reader.js",
+      "js/localrss_actions.js?v=2026-12-07.8",
+      "js/localrss_options_view.js?v=2026-11-21.2",
+      "js/localrss_options.js?v=2026-12-07.8",
+      "js/localrss_feeds_view.js",
+      "js/localrss_feeds.js",
+      "js/localrss_opml_requests.js?v=2026-12-07.8",
+      "js/localrss_opml_view.js?v=2026-12-07.8",
+      "js/localrss_opml.js?v=2026-12-07.8"
+    ]
+  },
+  {
+    "id": "public-feed-catalog",
+    "requires": [
+      "reader-menus",
+      "localrss-shared"
+    ],
+    "scripts": [
+      "js/public-feeds.js?v=2026-12-10.39"
+    ]
+  },
+  {
+    "id": "public-feed-presentation",
+    "requires": [
+      "public-feed-catalog"
+    ],
+    "scripts": [
+      "js/public-feed-view.js?v=2026-11-24.1"
+    ]
+  },
+  {
+    "id": "public-feeds",
+    "onDemand": true,
+    "requires": [
+      "public-feed-catalog",
+      "public-feed-presentation"
+    ],
+    "scripts": [
+      "js/public-feed-requests.js?v=2026-11-20.1",
+      "js/public-feed-reader.js?v=2026-12-10.39"
+    ]
+  },
+  {
+    "id": "public-feed-membership",
+    "onDemand": true,
+    "requires": [
+      "public-feed-catalog"
+    ],
+    "scripts": [
+      "js/public-feed-editor.js?v=2026-12-10.37"
+    ]
+  },
+  {
+    "id": "video-sources",
+    "requires": [
+      "reader-menus"
+    ],
+    "scripts": [
+      "js/youtube.js",
+      "js/peertube.js"
+    ]
+  },
+  {
+    "id": "search-providers",
+    "requires": [
+      "find-framework"
+    ],
+    "scripts": [
+      "js/search-provider-view.js?v=2026-11-20.2"
+    ]
+  },
+  {
+    "id": "search-google",
+    "onDemand": true,
+    "requires": [
+      "search-providers"
+    ],
+    "scripts": [
+      "js/googlesearch.js?v=2026-11-20.2"
+    ]
+  },
+  {
+    "id": "search-duckduckgo",
+    "onDemand": true,
+    "requires": [
+      "search-providers"
+    ],
+    "scripts": [
+      "js/duckduckgo.js?v=2026-11-20.2"
+    ]
+  },
+  {
+    "id": "search-commons",
+    "onDemand": true,
+    "requires": [
+      "search-providers"
+    ],
+    "scripts": [
+      "js/commons.js?v=2026-11-20.3"
+    ]
+  },
+  {
+    "id": "search-oasis",
+    "onDemand": true,
+    "requires": [
+      "search-providers"
+    ],
+    "scripts": [
+      "js/oasis.js?v=2026-12-07.23"
+    ]
+  },
+  {
+    "id": "search-openalex",
+    "onDemand": true,
+    "requires": [
+      "search-providers"
+    ],
+    "scripts": [
+      "js/openalex.js?v=2026-11-20.3"
+    ]
+  },
+  {
+    "id": "local-pages-files",
+    "requires": [
+      "editor-framework",
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/page-store-idb.js",
+      "js/page-store.js?v=2026-11-23.1",
+      "js/page-store-save-workflow.js?v=2026-11-22.3",
+      "js/page-store-save-view.js?v=2026-11-22.3",
+      "js/page-store-save.js?v=2026-11-22.3",
+      "js/page-store-browser-workflow.js?v=2026-11-22.4",
+      "js/page-store-browser-view.js?v=2026-11-24.1",
+      "js/page-store-bundle-workflow.js?v=2026-11-22.5",
+      "js/page-store-bundle-view.js?v=2026-11-22.5",
+      "js/page-store-bundle.js?v=2026-11-22.5",
+      "js/page-store-browser.js?v=2026-11-22.5",
+      "js/file-recognition.js?v=2026-11-20.1",
+      "js/files.js?v=2026-11-22.1",
+      "js/file-save-workflow.js?v=2026-11-20.1",
+      "js/file-save-view.js?v=2026-11-20.1",
+      "js/file-save.js?v=2026-11-20.1"
+    ]
+  },
+  {
+    "id": "wordpress",
+    "accountType": "WordPress",
+    "requires": [
+      "oauth-shared",
+      "account-setup-shared"
+    ],
+    "scripts": [
+      "js/wordpress_auth_workflow.js?v=2026-11-23.6",
+      "js/wordpress_auth.js?v=2026-12-07.6",
+      "js/wordpress_auth_view.js?v=2026-11-23.6",
+      "js/wordpress_setup.js?v=2026-12-07.6",
+      "js/wordpress_setup_view.js?v=2026-11-23.9",
+      "js/wordpress.js?v=2026-12-07.6"
+    ]
+  },
+  {
+    "id": "blogger",
+    "accountType": "Blogger",
+    "requires": [
+      "account-setup-shared"
+    ],
+    "scripts": [
+      "js/blogger_setup.js?v=2026-11-23.8",
+      "js/blogger_setup_view.js?v=2026-11-23.8",
+      "js/blogger.js?v=2026-12-07.5"
+    ]
+  },
+  {
+    "id": "html-editor",
+    "onDemand": true,
+    "requires": [
+      "editor-framework",
+      "external-libraries"
+    ],
+    "scripts": [
+      "js/tinymce.js?v=2026-12-08.8"
+    ]
+  },
+  {
+    "id": "etherpad-entry",
+    "requires": [
+      "editor-framework"
+    ],
+    "scripts": [
+      "js/etherpad_entry.js?v=2026-12-07.23"
+    ]
+  },
+  {
+    "id": "etherpad",
+    "accountType": "Etherpad",
+    "requires": [
+      "editor-framework"
+    ],
+    "scripts": [
+      "js/etherpad_requests.js?v=2026-12-07.23",
+      "js/etherpad_document_requests.js?v=2026-12-07.23",
+      "js/etherpad_document_workflow.js?v=2026-11-22.12",
+      "js/etherpad_document.js?v=2026-12-07.23",
+      "js/etherpad_document_view.js?v=2026-11-25.17",
+      "js/etherpad_connection.js?v=2026-12-07.23",
+      "js/etherpad_connection_view.js?v=2026-11-22.12",
+      "js/etherpad.js?v=2026-12-07.23"
+    ]
+  },
+  {
+    "id": "collab-entry",
+    "requires": [
+      "editor-framework"
+    ],
+    "scripts": [
+      "js/collab_opening_workflow.js?v=2026-11-21.26",
+      "js/collab_creation_workflow.js?v=2026-12-10.27",
+      "js/collab-entry.js?v=2026-12-10.33"
+    ]
+  },
+  {
+    "id": "collab-core",
+    "onDemand": true,
+    "requires": [
+      "collab-entry",
+      "editor-framework",
+      "references"
+    ],
+    "scripts": [
+      "js/collab_documents_requests.js?v=2026-11-21.19",
+      "js/collab_documents_view.js?v=2026-12-10.35",
+      "js/collab_documents.js?v=2026-11-21.19",
+      "js/collab_connection_preparation.js?v=2026-11-21.23",
+      "js/collab_connection_view.js?v=2026-11-21.21",
+      "js/collab_connection.js?v=2026-11-21.21",
+      "js/collab_format_view.js?v=2026-11-21.22",
+      "js/collab_format.js?v=2026-11-21.22",
+      "js/collab_title_requests.js?v=2026-11-21.23",
+      "js/collab_title_view.js?v=2026-11-21.23",
+      "js/collab_title.js?v=2026-11-21.23",
+      "js/collab_share_requests.js?v=2026-11-21.24",
+      "js/collab_share_view.js?v=2026-11-25.17",
+      "js/collab_share.js?v=2026-11-25.17",
+      "js/collab_composer_view.js?v=2026-11-21.25",
+      "js/collab_composer.js?v=2026-11-27.6",
+      "js/collab_opening_view.js?v=2026-11-21.26",
+      "js/collab_opening.js?v=2026-12-10.26",
+      "js/collab_creation_view.js?v=2026-12-10.30",
+      "js/collab_creation.js?v=2026-12-10.30",
+      "js/collab_header_view.js?v=2026-11-21.28",
+      "js/collab_header.js?v=2026-11-21.28",
+      "js/collab_content_workflow.js?v=2026-11-22.1",
+      "js/collab_content_view.js?v=2026-11-22.1",
+      "js/collab_content.js?v=2026-11-22.1",
+      "js/collab_mount_view.js?v=2026-12-10.34",
+      "js/collab_mount.js?v=2026-11-22.2",
+      "js/collab.js?v=2026-12-10.33"
+    ]
+  },
+  {
+    "id": "account-registration-shared",
+    "requires": [
+      "account-setup-shared"
+    ],
+    "scripts": [
+      "js/account-registration-setup.js?v=2026-11-23.11"
+    ]
+  },
+  {
+    "id": "collab-setup",
+    "accountType": "Collab",
+    "requires": [
+      "account-registration-shared"
+    ],
+    "scripts": [
+      "js/collab_setup_workflow.js?v=2026-11-23.10",
+      "js/collab_setup.js?v=2026-11-23.11",
+      "js/collab_setup_view.js?v=2026-11-23.10",
+      "js/collab_account.js?v=2026-12-10.32"
+    ]
+  },
+  {
+    "id": "latex",
+    "onDemand": true,
+    "requires": [
+      "collab-core"
+    ],
+    "scripts": [
+      "js/latex_connection_preparation.js?v=2026-11-22.13",
+      "js/latex_resource.js?v=2026-11-22.14",
+      "js/latex_resource_view.js?v=2026-11-22.14",
+      "js/latex_controls_workflow.js?v=2026-11-22.16",
+      "js/latex_content.js?v=2026-11-22.16",
+      "js/latex_controls.js?v=2026-11-22.16",
+      "js/latex_controls_view.js?v=2026-11-22.16",
+      "js/latex.js?v=2026-11-25.19"
+    ]
+  },
+  {
+    "id": "slides",
+    "onDemand": true,
+    "requires": [
+      "editor-framework",
+      "local-pages-files"
+    ],
+    "scripts": [
+      "js/slides_layout_workflow.js?v=2026-11-23.1",
+      "js/slides_layout.js?v=2026-11-23.1",
+      "js/slides_layout_view.js?v=2026-11-23.1",
+      "js/slides_io_workflow.js?v=2026-11-23.2",
+      "js/slides_io.js?v=2026-11-23.2",
+      "js/slides_io_view.js?v=2026-11-23.2",
+      "js/slides.js?v=2026-11-25.19"
+    ]
+  },
+  {
+    "id": "tags",
+    "requires": [
+      "references",
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/tags-state.js?v=2026-11-20.1",
+      "js/tags-workflow.js?v=2026-11-20.1",
+      "js/tags-view.js?v=2026-11-20.1",
+      "js/tags.js?v=2026-11-27.11"
+    ]
+  },
+  {
+    "id": "annotation-shared",
+    "requires": [
+      "references"
+    ],
+    "scripts": [
+      "js/annotation-workflow.js",
+      "js/annotation-view.js",
+      "js/annotation-publishing.js?v=2026-12-08.1"
+    ]
+  },
+  {
+    "id": "annotate",
+    "accountType": "Annotate",
+    "requires": [
+      "annotation-shared",
+      "account-registration-shared",
+      "reader-menus"
+    ],
+    "scripts": [
+      "js/annotate_publish.js?v=2026-12-08.1",
+      "js/annotate.js?v=2026-12-07.27"
+    ]
+  },
+  {
+    "id": "annotation-context",
+    "requires": [
+      "annotation-shared",
+      "reader-menus"
+    ],
+    "scripts": [
+      "js/annotation-context.js?v=2026-12-08.1",
+      "js/annotation-quotes.js?v=2026-12-07.27",
+      "js/annotate_requests.js?v=2026-12-08.1",
+      "js/annotate_view.js?v=2026-12-08.1",
+      "js/annotate_reader.js?v=2026-12-08.1"
+    ]
+  },
+  {
+    "id": "annotate-setup",
+    "accountType": "Annotate",
+    "requires": [
+      "annotate",
+      "annotation-context",
+      "account-registration-shared"
+    ],
+    "scripts": [
+      "js/annotate_setup_workflow.js?v=2026-12-08.1",
+      "js/annotate_setup.js?v=2026-11-23.11",
+      "js/annotate_setup_view.js?v=2026-11-23.11",
+      "js/annotate_account.js?v=2026-12-08.1"
+    ]
+  },
+  {
+    "id": "annotation-editor",
+    "onDemand": true,
+    "requires": [
+      "annotation-context",
+      "editor-framework",
+      "external-libraries"
+    ],
+    "scripts": [
+      "js/annotate_draft_state.js?v=2026-11-22.6",
+      "js/annotate_draft_view.js?v=2026-11-22.6",
+      "js/annotate_draft.js?v=2026-11-22.6",
+      "js/annotate_body_view.js?v=2026-11-22.7",
+      "js/annotate_body.js?v=2026-11-22.7",
+      "js/annotate_send_view.js?v=2026-11-22.8",
+      "js/annotate_send.js?v=2026-12-08.1",
+      "js/annotate-editor.js?v=2026-12-08.8"
+    ]
+  },
+  {
+    "id": "collections",
+    "requires": [
+      "local-pages-files",
+      "references",
+      "oauth-shared"
+    ],
+    "scripts": [
+      "js/collection-formats.js?v=2026-11-24.1",
+      "js/collections.js?v=2026-12-07.23",
+      "js/collection-session.js?v=2026-11-20.1",
+      "js/collection-workflow.js?v=2026-11-20.1",
+      "js/collection-members-view.js?v=2026-11-20.1",
+      "js/collection-members.js?v=2026-12-10.46",
+      "js/collection-browser-view.js?v=2026-11-20.1",
+      "js/collection-browser.js?v=2026-12-10.27",
+      "js/collection-import-workflow.js?v=2026-11-20.1",
+      "js/collection-import-view.js?v=2026-11-24.1",
+      "js/collection-import.js?v=2026-11-20.1",
+      "js/collection-opening-workflow.js?v=2026-11-20.1",
+      "js/collection-opening-view.js?v=2026-11-20.1",
+      "js/collection-opening.js?v=2026-11-20.1",
+      "js/collection-entry-workflow.js?v=2026-11-20.1",
+      "js/collection-entry-view.js?v=2026-11-20.1",
+      "js/collection-entry.js?v=2026-11-20.1",
+      "js/collection-draft-state.js?v=2026-11-22.10",
+      "js/collection-draft.js?v=2026-11-22.10",
+      "js/collection-draft-view.js?v=2026-11-22.10",
+      "js/collection-editor.js?v=2026-11-22.10"
+    ]
+  },
+  {
+    "id": "calendar-events",
+    "requires": [
+      "collections"
+    ],
+    "scripts": [
+      "js/calendar.js?v=2026-11-24.1",
+      "js/calendar-browser-view.js?v=2026-11-23.1",
+      "js/calendar-browser.js?v=2026-12-10.46",
+      "js/ics.js?v=2026-11-21.1"
+    ]
+  },
+  {
+    "id": "calendar-subscriptions",
+    "accountType": "Calendar",
+    "requires": [
+      "calendar-events"
+    ],
+    "scripts": [
+      "js/calendar-subscription.js?v=2026-11-21.1",
+      "js/calendar-subscriptions.js?v=2026-12-07.24"
+    ]
+  },
+  {
+    "id": "calendar-publishing",
+    "requires": [
+      "calendar-events"
+    ],
+    "scripts": [
+      "js/calendar-publish.js?v=2026-11-24.1"
+    ]
+  },
+  {
+    "id": "calendar-tools",
+    "onDemand": true,
+    "requires": [
+      "calendar-events",
+      "calendar-publishing"
+    ],
+    "scripts": [
+      "js/event-editor.js?v=2026-12-10.46"
+    ]
+  },
+  {
+    "id": "collection-publication",
+    "requires": [
+      "collections"
+    ],
+    "scripts": [
+      "js/collection-publishing-workflow.js?v=2026-12-07.16",
+      "js/collection-publishing-view.js?v=2026-11-24.1",
+      "js/collection-publishing.js?v=2026-12-07.20",
+      "js/collection-entry-publishing.js?v=2026-12-07.20"
+    ]
+  },
+  {
+    "id": "jsonbin",
+    "requires": [
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/jsonbin.js?v=2026-12-07.16"
+    ],
+    "accountType": "JSONBin"
+  },
+  {
+    "id": "gist",
+    "accountType": "Gist",
+    "requires": [
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/gist.js?v=2026-12-07.17"
+    ]
+  },
+  {
+    "id": "zero-bin",
+    "accountType": "0x0",
+    "requires": [
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/0x0.js?v=2026-12-07.18"
+    ]
+  },
+  {
+    "id": "clistbin",
+    "accountType": "CListBin",
+    "requires": [
+      "storage-account-data",
+      "collections"
+    ],
+    "scripts": [
+      "js/clistbin.js?v=2026-12-07.20"
+    ]
+  },
+  {
+    "id": "dropbox",
+    "accountType": "Dropbox",
+    "requires": [
+      "oauth-shared",
+      "local-pages-files"
+    ],
+    "scripts": [
+      "js/dropbox.js?v=2026-12-07.7",
+      "js/dropbox_session.js?v=2026-12-07.7",
+      "js/dropbox_save_workflow.js?v=2026-11-20.1",
+      "js/dropbox_save_view.js?v=2026-11-20.1",
+      "js/dropbox_save.js?v=2026-11-20.1",
+      "js/dropbox_picker_view.js?v=2026-11-24.1",
+      "js/dropbox_picker.js?v=2026-11-20.1",
+      "js/dropbox_setup.js?v=2026-12-07.7",
+      "js/dropbox_setup_view.js?v=2026-11-23.3",
+      "js/dropbox_account.js?v=2026-11-23.16"
+    ]
+  },
+  {
+    "id": "hypothesis",
+    "accountType": "Hypothesis",
+    "requires": [
+      "annotation-shared"
+    ],
+    "scripts": [
+      "js/hypothesis.js?v=2026-12-07.14",
+      "js/hypothesis_publish.js"
+    ]
+  },
+  {
+    "id": "grsshopper",
+    "accountType": "gRSShopper",
+    "requires": [
+      "annotation-shared",
+      "editor-framework",
+      "external-libraries"
+    ],
+    "scripts": [
+      "js/grsshopper_publish.js?v=2026-12-07.13",
+      "js/grsshopper-editor.js?v=2026-12-07.13"
+    ]
+  },
+  {
+    "id": "ai-entry",
+    "requires": [
+      "editor-framework"
+    ],
+    "scripts": [
+      "js/chatgpt.js?v=2026-12-07.15"
+    ]
+  },
+  {
+    "id": "ai-assistant",
+    "requires": [
+      "ai-entry"
+    ],
+    "scripts": [
+      "js/chatgpt_requests.js?v=2026-12-07.15",
+      "js/chatgpt_template_requests.js?v=2026-12-07.15",
+      "js/chatgpt_template_view.js?v=2026-11-24.1",
+      "js/chatgpt_template_form.js?v=2026-12-07.15"
+    ],
+    "accountType": "AI"
+  },
+  {
+    "id": "summary-entry",
+    "requires": [
+      "reader-menus"
+    ],
+    "scripts": [
+      "js/summarize-view.js?v=2026-11-21.15",
+      "js/summarize.js?v=2026-12-10.42"
+    ]
+  },
+  {
+    "id": "summarization",
+    "onDemand": true,
+    "requires": [
+      "summary-entry"
+    ],
+    "scripts": [
+      "js/summarize-workflow.js?v=2026-12-07.15",
+      "js/summarize-controller.js?v=2026-12-10.42"
+    ]
+  },
+  {
+    "id": "translation-entry",
+    "requires": [
+      "reader-menus"
+    ],
+    "scripts": [
+      "js/translate-view.js?v=2026-11-21.16",
+      "js/translate-controller.js?v=2026-12-07.15",
+      "js/translate.js?v=2026-12-10.45"
+    ]
+  },
+  {
+    "id": "translation",
+    "onDemand": true,
+    "requires": [
+      "translation-entry"
+    ],
+    "scripts": [
+      "js/translate-workflow.js?v=2026-12-10.45"
+    ]
+  },
+  {
+    "id": "discussions-account",
+    "requires": [
+      "storage-account-data"
+    ],
+    "scripts": [
+      "js/discussions-account.js?v=2026-12-10.14"
+    ]
+  },
+  {
+    "id": "chat-entry",
+    "requires": [
+      "discussions-account"
+    ],
+    "scripts": [
+      "js/dynamicp2p_share_view.js?v=2026-12-10.20",
+      "js/chat-entry.js?v=2026-12-10.20"
+    ]
+  },
+  {
+    "id": "chat",
+    "onDemand": true,
+    "requires": [
+      "chat-entry",
+      "discussions-account",
+      "storage-account-data",
+      "reader-menus"
+    ],
+    "scripts": [
+      "js/dynamicp2p_session_view.js?v=2026-11-21.3",
+      "js/dynamicp2p_session.js?v=2026-11-27.9",
+      "js/dynamicp2p_session_bridge.js?v=2026-12-10.17",
+      "js/dynamicp2p_discussions_requests.js?v=2026-12-08.2",
+      "js/dynamicp2p_discussions_view.js?v=2026-12-10.13",
+      "js/dynamicp2p_discussions.js?v=2026-12-10.14",
+      "js/dynamicp2p_discussion_workflow.js?v=2026-12-08.2",
+      "js/dynamicp2p_discussion_view.js?v=2026-12-10.23",
+      "js/dynamicp2p_discussion_actions.js?v=2026-12-10.15",
+      "js/dynamicp2p_discussion_bridge.js?v=2026-12-10.15",
+      "js/dynamicp2p_popup.js?v=2026-11-27.9",
+      "js/dynamicp2p_cards_view.js?v=2026-11-24.1",
+      "js/dynamicp2p_cards.js?v=2026-12-10.26",
+      "js/dynamicp2p_share_workflow.js?v=2026-11-21.8",
+      "js/dynamicp2p_share.js?v=2026-12-10.20",
+      "js/dynamicp2p_message_workflow.js?v=2026-11-21.14",
+      "js/dynamicp2p_message_view.js?v=2026-11-21.14",
+      "js/dynamicp2p_messages.js?v=2026-11-21.9",
+      "js/dynamicp2p_control_workflow.js?v=2026-11-21.10",
+      "js/dynamicp2p_control_view.js?v=2026-11-21.10",
+      "js/dynamicp2p_control.js?v=2026-11-21.10",
+      "js/dynamicp2p_identity_workflow.js?v=2026-11-21.11",
+      "js/dynamicp2p_identity_view.js?v=2026-11-21.11",
+      "js/dynamicp2p_identity.js?v=2026-12-10.17",
+      "js/dynamicp2p_heartbeat_workflow.js?v=2026-12-08.2",
+      "js/dynamicp2p_heartbeat_view.js?v=2026-11-21.12",
+      "js/dynamicp2p_heartbeat.js?v=2026-12-10.16",
+      "js/dynamicp2p_collaboration_workflow.js?v=2026-11-21.13",
+      "js/dynamicp2p_collaboration_view.js?v=2026-11-21.13",
+      "js/dynamicp2p_collaboration.js?v=2026-12-10.27",
+      "js/dynamicp2p.js?v=2026-12-10.20"
+    ]
+  },
+  {
+    "id": "publishing-save",
+    "requires": [
+      "references",
+      "editor-framework"
+    ],
+    "scripts": [
+      "js/publishing-workflow.js?v=2026-12-06.12",
+      "js/publishing-view.js?v=2026-11-24.1",
+      "js/web-page-records.js",
+      "js/web-page-workflow.js?v=2026-12-07.16",
+      "js/my-pages-state.js?v=2026-11-20.1",
+      "js/my-pages-workflow.js?v=2026-11-20.1",
+      "js/my-pages-view.js?v=2026-11-20.1",
+      "js/my-pages.js?v=2026-12-07.16",
+      "js/web-page-view.js?v=2026-11-24.1",
+      "js/web-page-publishing.js?v=2026-12-07.16",
+      "js/save-state.js?v=2026-11-20.1",
+      "js/save-view.js?v=2026-12-07.7",
+      "js/save-panel.js?v=2026-12-10.29",
+      "js/publish.js?v=2026-12-06.13"
+    ]
+  },
+  {
+    "id": "webmention",
+    "requires": [
+      "publishing-save"
+    ],
+    "scripts": [
+      "js/webmention.js?v=2026-11-23.13"
+    ]
+  },
+  {
+    "id": "navigation",
+    "requires": [
+      "reader-menus",
+      "annotation-context"
+    ],
+    "scripts": [
+      "js/navigation-state.js?v=2026-11-20.23",
+      "js/navigation-view.js?v=2026-11-20.23",
+      "js/navigation.js?v=2026-11-20.23"
+    ]
+  },
+  {
+    "id": "editor-sharing-entry",
+    "requires": [
+      "editor-framework"
+    ],
+    "scripts": [
+      "js/editor-sharing.js?v=2026-12-10.25"
+    ]
+  },
+  {
+    "id": "editor-sharing",
+    "onDemand": true,
+    "requires": [
+      "editor-sharing-entry",
+      "collab-core"
+    ],
+    "scripts": [
+      "js/editor-sharing-panel.js?v=2026-12-10.25"
+    ]
+  }
+]

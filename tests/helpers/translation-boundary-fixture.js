@@ -11,7 +11,7 @@ async function runTranslationBoundaryChecks(check){
  const C=window.CList,plan=createFeaturePlan(translationBoundaryGroups),entry=translationBoundaryGroups.find(g=>g.id==='translation-entry'),impl=translationBoundaryGroups.find(g=>g.id==='translation');
  check(entry.scripts.length===3&&impl.scripts.length===1&&!entry.onDemand&&impl.onDemand,'preference/view/API3 common and transport1 demand-only');
  check(impl.scripts.every(url=>!plan.resolve(['translation-entry']).scripts.includes(url)),'common entry closure independent of transport');
- check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'selection counts unchanged');
+ check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'selection counts unchanged');
  const files=new Set([...entry.scripts,...impl.scripts]),delivered=[];const loader=createFeatureLoader(translationBoundaryGroups,{loadScript:async url=>{delivered.push(url);if(files.has(url))await deliverTranslationBoundaryScript(url);}});
  await loader.loadGroups(['translation-entry']);
  const button=document.getElementById('translation-toggle-btn');

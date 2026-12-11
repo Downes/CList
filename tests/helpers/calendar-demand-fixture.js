@@ -11,7 +11,7 @@ async function runCalendarDemandChecks(check){
  const C=window.CList,plan=createFeaturePlan(calendarDemandGroups),tools=calendarDemandGroups.find(g=>g.id==='calendar-tools'),events=calendarDemandGroups.find(g=>g.id==='calendar-events'),publishing=calendarDemandGroups.find(g=>g.id==='calendar-publishing');
  check(tools.onDemand&&tools.scripts.length===1&&!publishing.onDemand,'Event implementation demand-only; publishing helpers retained');
  check(!events.onDemand&&events.scripts.length===4&&calendarDemandGroups.find(g=>g.id==='calendar-subscriptions').accountType==='Calendar','shared data/browser/ICS and configured subscriptions preserved');
- check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'production counts');
+ check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'production counts');
  for(const types of [[],null,['Calendar']])check(!plan.forAccountTypes(types).scripts.includes(tools.scripts[0]),'ordinary profile omits Event implementation');
  check(C.editorFeatures.get('event').group==='calendar-tools'&&!C.editorFeatures.get('event').requiresRegistration,'guest Event choice remains discoverable');
  const files=new Set([...events.scripts,...publishing.scripts,...tools.scripts]),delivered=[];const loader=createFeatureLoader(calendarDemandGroups,{loadScript:async url=>{delivered.push(url);if(files.has(url))await deliverCalendarDemandScript(url);}});

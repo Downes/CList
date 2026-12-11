@@ -2,13 +2,13 @@
 <meta charset="utf-8"><title>Editor metadata checks</title>
 <pre id="result">Running…</pre>
 <script>window.CList={ui:{}};</script>
-<script src="../js/editor-feature-catalog.js?v=2026-12-08.3"></script>
-<script src="../js/editor-state.js?v=2026-12-08.3"></script>
-<script src="../js/editor-switch.js?v=2026-12-08.5"></script>
-<script src="../js/editor-load-state.js?v=2026-12-08.3"></script>
-<script src="../js/editor-load.js?v=2026-12-08.3"></script>
-<script src="helpers/editor-readiness-fixture.js?v=2026-12-08.3"></script>
-<script src="helpers/editor-metadata-fixture.js?v=2026-12-08.3"></script>
+<script src="../js/editors/editor-feature-catalog.js?v=2026-12-11.2"></script>
+<script src="../js/editors/editor-state.js?v=2026-12-11.2"></script>
+<script src="../js/editors/editor-switch.js?v=2026-12-11.2"></script>
+<script src="../js/editors/editor-load-state.js?v=2026-12-11.2"></script>
+<script src="../js/editors/editor-load.js?v=2026-12-11.2"></script>
+<script src="helpers/editor-readiness-fixture.js?v=2026-12-11.2"></script>
+<script src="helpers/editor-metadata-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{const result=document.getElementById('result');let count=0;try{
 for(const [name,run] of editorMetadataCases){let timer;try{await Promise.race([run((value,message)=>{if(!value)throw Error(name+': '+message);count++;}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),5000);})]);}finally{clearTimeout(timer);}}

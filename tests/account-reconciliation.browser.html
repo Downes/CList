@@ -10,15 +10,15 @@ writes and views are mocked. No network requests, real imports or account writes
 window.CList={};
 window.fetch=()=>{throw Error('Unexpected network request');};
 </script>
-<script src="../js/utilities.js?v=2026-12-07.23"></script>
-<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
-<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
-<script src="../js/account-state.js?v=2026-12-07.23"></script>
-<script src="../js/oauth_account_workflow.js?v=2026-11-23.17"></script>
-<script src="../js/oauth_account.js?v=2026-12-06.6"></script>
-<script src="../js/personal-options-transfer.js?v=2026-12-06.6"></script>
-<script src="../js/discord_setup.js?v=2026-12-06.6"></script>
-<script src="helpers/account-reconciliation-fixture.js?v=2026-12-06.10"></script>
+<script src="../js/core/utilities.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/service-preferences-state.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/service-preferences-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/account-state.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/oauth_account_workflow.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/oauth_account.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/personal-options-transfer.js?v=2026-12-11.2"></script>
+<script src="../js/services/discord/discord_setup.js?v=2026-12-11.2"></script>
+<script src="helpers/account-reconciliation-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{
     const result=document.getElementById('result');let count=0;

@@ -44,12 +44,12 @@ window._fetchAllPublishedPages=async()=>[{id:'page',title:'Saved page',url:'http
 window._wouldCreateCycle=async()=>cycle;
 Object.defineProperty(URL,'createObjectURL',{configurable:true,value:file=>{blobs.push(file.name);return'blob:fixture';}});
 </script>
-<script src="../js/collection-opening-workflow.js"></script>
-<script src="../js/collection-opening-view.js"></script>
-<script src="../js/collection-opening.js"></script>
-<script src="../js/collection-entry-workflow.js"></script>
-<script src="../js/collection-entry-view.js"></script>
-<script src="../js/collection-entry.js"></script>
+<script src="../js/collections/collection-opening-workflow.js"></script>
+<script src="../js/collections/collection-opening-view.js"></script>
+<script src="../js/collections/collection-opening.js"></script>
+<script src="../js/collections/collection-entry-workflow.js"></script>
+<script src="../js/collections/collection-entry-view.js"></script>
+<script src="../js/collections/collection-entry.js"></script>
 <script>
 (async()=>{
  let checks=0;const check=(value,label)=>{if(!value)throw Error(label);checks++;};

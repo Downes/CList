@@ -180,7 +180,7 @@ try {
 }
 ```
 
-**Common root cause**: `crypto_utils.js` not loaded in the page. If every entry fails to decrypt, check that `<script src="js/crypto_utils.js"></script>` is present.
+**Common root cause**: `crypto_utils.js` not loaded in the page. If every entry fails to decrypt, check that `<script src="js/core/crypto_utils.js"></script>` is present.
 
 ---
 

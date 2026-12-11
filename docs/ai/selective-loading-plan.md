@@ -1,5 +1,39 @@
 # Account-aware JavaScript loading â€” AI plan and progress
 
+## JavaScript directories (2026-12-11)
+
+Moved410 owned files into service/feature directories while retaining filenames.
+Main/standalone entries, source-relative imports/JSDoc, Node/browser test paths
+and documentation are updated. Vendor bundles unchanged. Loading policy/order
+retained:389 feature scripts/15 foundation/174 common/87 account-dependent/
+261 all-account automatic/128 demand scripts in20 groups.
+
+Full combined Node suite PASS:2109/2109, zero failures/skips (outputs/js-organization-validation.txt). Initial run found five remaining test path/stub assumptions (27 failed cases); corrected the test references and reran the full suite successfully. File/import/entry/inline-syntax checks passed; User confirmed PASS:18 combined browser fixtures and all normal CList checks (2026-12-11). Directory reorganization is complete. This is separate from automated Node evidence and does not assert untested live writes. Local server HTTP read of combined fixture returned200; this is asset delivery, not browser execution. One user browser URL:
+https://localhost:51888/tests/js-organization.browser.html?v=2026-12-11.2
+Expected PASS:18 fixtures plus aggregate count. Mocked services/peers/storage;
+layout cases measure fixture geometry. Normal application confirmation remains
+user-run. See [directory guide](../js-organization.md) and [AI progress plan](js-organization-plan.md).
+
+## Identity, migration and administration loading (2026-12-11)
+
+Implemented all three approved groups before one combined validation checkpoint.
+Identity21, migration7 and App Settings4 now load on demand. Common entries retain
+menus/loading/retry; migration is opened separately inside hosted Identity.
+Following and Chat no longer depend on identity management; common crypto remains.
+Existing operation coordination, write receipts and explicit recovery remain.
+
+Current feature counts:389 total/15 foundation/174 common/87 account-dependent/
+261 all-configured automatic;20 demand groups defer128 scripts. Foundation is
+included in common; shell/vendor scripts are outside these feature counts.
+No speed measurement or live-write claim. See [management loading plan](management-loading-plan.md).
+Combined full Node suite PASS:2104/2104, zero failures/skips (outputs/management-loading-validation.txt). Initial run exposed missing methods in the new synthetic DOM fixture; corrected its HTML-model setup and reran the full suite successfully. User confirmed PASS:43 browser checks and normal CList:Identity, migration form and App Settings open correctly; Following and Chat still work (2026-12-11). This phase is complete. This confirms opening/reading behavior, not live identity mutations, migration execution or settings writes.
+
+Browser URL: https://localhost:51888/tests/management-demand.browser.html?v=2026-12-11.1
+Expected PASS:43 checks. Actual modules/controller/view mounting with synthetic
+HTTP/storage/crypto; no identity, migration or administration writes.
+Normal checks:Identity/status, explicit migration form (no Preview/Run), App Settings
+picker if authorized, Following and Chat identity display. No destructive checks.
+
 ## Selective-loading closeout - complete: Node and user checks passed (2026-12-10)
 
 User confirmed translation entry fixture19 and normal preference/toggle/translation,

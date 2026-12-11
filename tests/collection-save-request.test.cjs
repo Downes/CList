@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function model() {
-    const source = fs.readFileSync(path.join(__dirname, '../js/collections.js'), 'utf8');
+    const source = fs.readFileSync(path.join(__dirname, '../js/collections/collections.js'), 'utf8');
     const calls = [];
     // No document, window, editor controls, modal, or storage is available.
     const context = vm.createContext({

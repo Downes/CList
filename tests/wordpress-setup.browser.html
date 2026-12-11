@@ -6,32 +6,32 @@
 <p>Real WordPress setup state/controller/view/factory and existing authorization workflow. Cookie sessions, fingerprint, random generation, navigation and storage mocked. No external requests, redirects or real writes. Live WordPress, actual cryptography, deployed relay and full account-panel integration not exercised. Test 2026-11-23.9.</p>
 <pre id="result">Checking…</pre>
 <script>window.CList={state:{},config:{}};</script>
-<script src="../js/service-catalog.js?v=2026-12-10.11"></script>
-<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
-<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
-<script src="../js/account-state.js?v=2026-12-07.23"></script>
-<script src="../js/ui.js?v=2026-12-10.20"></script>
-<script src="../js/oauth_account_workflow.js?v=2026-11-23.4"></script>
-<script src="../js/oauth_account.js?v=2026-12-06.6"></script>
-<script src="../js/oauth_account_view.js?v=2026-11-23.4"></script>
-<script src="../js/oauth_callback.js?v=2026-12-06.12"></script>
-<script src="../js/oauth_callback_view.js?v=2026-11-23.5"></script>
-<script src="../js/oauth-client.js?v=2026-12-07.7"></script>
-<script src="../js/wordpress_auth_workflow.js?v=2026-11-23.6"></script>
-<script src="../js/wordpress_auth.js?v=2026-12-07.6"></script>
-<script src="../js/wordpress_auth_view.js?v=2026-11-23.6"></script>
+<script src="../js/core/service-catalog.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/service-preferences-state.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/service-preferences-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/account-state.js?v=2026-12-11.2"></script>
+<script src="../js/core/ui.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/oauth_account_workflow.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/oauth_account.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/oauth_account_view.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/oauth_callback.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/oauth_callback_view.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/oauth-client.js?v=2026-12-11.2"></script>
+<script src="../js/services/wordpress/wordpress_auth_workflow.js?v=2026-12-11.2"></script>
+<script src="../js/services/wordpress/wordpress_auth.js?v=2026-12-11.2"></script>
+<script src="../js/services/wordpress/wordpress_auth_view.js?v=2026-12-11.2"></script>
 <script>
 let wordPressAuthHandler;
 const savedOAuthCallbackRegistration = OAuthClient.onCallback;
 OAuthClient.onCallback = (type, handler) => { wordPressAuthHandler = handler; };
 </script>
-<script src="../js/wordpress_setup.js?v=2026-12-07.6"></script>
-<script src="../js/wordpress_setup_view.js?v=2026-11-23.9"></script>
-<script src="../js/wordpress.js?v=2026-12-07.6"></script>
+<script src="../js/services/wordpress/wordpress_setup.js?v=2026-12-11.2"></script>
+<script src="../js/services/wordpress/wordpress_setup_view.js?v=2026-12-11.2"></script>
+<script src="../js/services/wordpress/wordpress.js?v=2026-12-11.2"></script>
 <script>OAuthClient.onCallback = savedOAuthCallbackRegistration;</script>
-<script src="helpers/oauth-account-fixture.js?v=2026-12-06.10"></script>
-<script src="helpers/wordpress-auth-fixture.js?v=2026-12-07.6"></script>
-<script src="helpers/wordpress-setup-fixture.js?v=2026-11-23.9"></script>
+<script src="helpers/oauth-account-fixture.js?v=2026-12-11.2"></script>
+<script src="helpers/wordpress-auth-fixture.js?v=2026-12-11.2"></script>
+<script src="helpers/wordpress-setup-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async () => {
     const result = document.getElementById('result'); let count = 0;

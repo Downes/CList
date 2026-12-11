@@ -1,5 +1,13 @@
 // Real startup/loader/editor/file routing; delivery, mounts, storage and views mocked.
-const slidesDemandScripts=['slides_layout_workflow','slides_layout','slides_layout_view','slides_io_workflow','slides_io','slides_io_view','slides'].map(name=>'js/'+name+'.js');
+const slidesDemandScripts=[
+    'js/editors/slides/slides_layout_workflow.js',
+    'js/editors/slides/slides_layout.js',
+    'js/editors/slides/slides_layout_view.js',
+    'js/editors/slides/slides_io_workflow.js',
+    'js/editors/slides/slides_io.js',
+    'js/editors/slides/slides_io_view.js',
+    'js/editors/slides/slides.js'
+];
 function slidesDemandDefinitions(){return[
  {id:'catalog',foundation:true,requires:[],scripts:['catalog.js']},
  {id:'storage',foundation:true,requires:['catalog'],scripts:['storage.js']},
@@ -12,7 +20,7 @@ function slidesDemandEditorFixture(){
  globalThis.removeHtml=value=>String(value).replace(/<[^>]*>/g,'');
  const loader=createFeatureLoader(slidesDemandDefinitions(),{loadScript:async url=>{
    calls.push(url);if(behavior.script)await behavior.script(url);
-   if(url==='js/slides.js'){const handler=f.handler('slides',{label:'Slides',icon:'slideshow',contentTypes:window.CList.editorFeatures.get('slides').contentTypes});delete handler.setContent;}
+   if(url==='js/editors/slides/slides.js'){const handler=f.handler('slides',{label:'Slides',icon:'slideshow',contentTypes:window.CList.editorFeatures.get('slides').contentTypes});delete handler.setContent;}
  }});
  f.C.startup={ensureGroups:async(ids,current=()=>true)=>{if(!current())return false;await(ids===null?loader.loadAccountTypes([]):loader.loadGroups(ids));return current();}};
  return{...f,calls,behavior,loader};
@@ -37,7 +45,7 @@ const slidesDemandCases=[
    check(currentEditor==='slides'&&f.calls.filter(url=>slidesDemandScripts.includes(url)).length===7,'Picker loads all seven before mounting');
    check(f.bodies.slides==='Source draft','Original source transfers after explicit insert choice');
    await switchToEditor('texteditor');await switchToEditor('slides',{type:'text/plain',value:'Transferred'});
-   check(f.bodies.slides.endsWith('Transferred')&&f.calls.filter(url=>url==='js/slides.js').length===1,'Return and transfer do not reload implementation');
+   check(f.bodies.slides.endsWith('Transferred')&&f.calls.filter(url=>url==='js/editors/slides/slides.js').length===1,'Return and transfer do not reload implementation');
  }],
  ['native snapshot and layout files load with original metadata while Slides is initially absent',async check=>{
    for(const format of ['clist-slides-yjs-v1','clist-slide-layout-v1']){
@@ -64,11 +72,11 @@ const slidesDemandCases=[
    check(currentEditor==='texteditor'&&f.bodies.texteditor==='Source draft','Closing picker preserves original source');
  }],
  ['failed implementation download is visible and explicit reopening retries safely',async check=>{
-   const f=slidesDemandEditorFixture();let fail=true;f.behavior.script=async url=>{if(url==='js/slides_io.js'&&fail)throw Error('Slides download failed');};
+   const f=slidesDemandEditorFixture();let fail=true;f.behavior.script=async url=>{if(url==='js/editors/slides/slides_io.js'&&fail)throw Error('Slides download failed');};
    check(await switchToEditor('slides')===false&&f.errors.includes('Slides download failed'),'Failure reaches editor feedback');
    check(currentEditor==='texteditor'&&f.bodies.texteditor==='Source draft','Failed load preserves source');
-   await f.C.startup.ensureGroups(null);check(f.calls.filter(url=>url==='js/slides_io.js').length===1,'Common readiness does not retry Slides');
+   await f.C.startup.ensureGroups(null);check(f.calls.filter(url=>url==='js/editors/slides/slides_io.js').length===1,'Common readiness does not retry Slides');
    fail=false;check(await switchToEditor('slides')===true,'Explicit reopening succeeds');
-   check(f.calls.filter(url=>url===slidesDemandScripts[0]).length===1&&f.calls.filter(url=>url==='js/slides_io.js').length===2,'Only failed download retried');
+   check(f.calls.filter(url=>url===slidesDemandScripts[0]).length===1&&f.calls.filter(url=>url==='js/editors/slides/slides_io.js').length===2,'Only failed download retried');
  }],
 ];

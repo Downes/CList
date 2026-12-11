@@ -27,9 +27,9 @@ window.fetch=async(url,options={})=>{
  throw Error('Unexpected external request: '+url);
 };
 </script>
-<script src="../js/annotate.js?v=2026-12-07.27"></script>
-<script src="../js/annotation-context.js?v=2026-12-08.1"></script>
-<script src="../js/annotation-quotes.js?v=2026-12-07.27"></script><script src="../js/annotate_requests.js?v=2026-12-08.1"></script><script src="../js/annotate_view.js?v=2026-12-08.1"></script><script src="../js/annotate_reader.js?v=2026-12-08.1"></script>
+<script src="../js/services/annotate/annotate.js?v=2026-12-11.2"></script>
+<script src="../js/annotations/annotation-context.js?v=2026-12-11.2"></script>
+<script src="../js/annotations/annotation-quotes.js?v=2026-12-11.2"></script><script src="../js/services/annotate/annotate_requests.js?v=2026-12-11.2"></script><script src="../js/services/annotate/annotate_view.js?v=2026-12-11.2"></script><script src="../js/services/annotate/annotate_reader.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{
  let checks=0;const check=(ok,label)=>{if(!ok)throw Error(label);checks++;};const tick=()=>new Promise(resolve=>setTimeout(resolve,0));

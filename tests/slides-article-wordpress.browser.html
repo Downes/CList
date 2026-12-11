@@ -5,7 +5,7 @@
 <div id="host"></div><div id="write-title">Article test</div><div id="writeReferences"><p>Reference text</p></div>
 <div id="post-options"><button class="account-button" data-key="leftish" data-selected="false">Leftish</button></div><div id="post-result"></div><pre id="result">Checking article publishing...</pre>
 <button id="final-post-button" class="btn">Publish</button>
-<script src="../js/ui.js"></script>
+<script src="../js/core/ui.js"></script>
 <script>
 window.CList={schemas:{},publishers:{},loaders:[],savers:[],config:{flaskSiteUrl:'https://store.invalid'},ui:{...window.CList.ui,view:{writeTitle:document.getElementById('write-title'),postResult:document.getElementById('post-result')}}};
 window.CList.state = {
@@ -20,7 +20,7 @@ window.parseAccountValue=account=>account.parsedValue;
 window.getAccounts=async()=>[{key:'leftish',parsedValue:{type:'WordPress',title:'Leftish',instance:'tester@leftish.invalid',id:'dummy-password',permissions:'w'}}];
 window.derivePlainTitle=title=>title;window.extractBaseUrl=()=> 'https://leftish.invalid';window.extractAccountName=()=> 'tester';
 </script>
-<script src="../js/files.js"></script><script src="../js/wordpress.js?v=2026-12-07.6"></script><script src="../js/publishing-workflow.js?v=2026-12-06.12"></script><script src="../js/publishing-view.js"></script><script src="../js/web-page-records.js"></script><script src="../js/web-page-workflow.js?v=2026-12-07.16"></script><script src="../js/web-page-view.js"></script><script src="../js/web-page-publishing.js?v=2026-12-07.16"></script><script src="../js/publish.js?v=2026-12-06.13"></script>
+<script src="../js/files/files.js"></script><script src="../js/services/wordpress/wordpress.js?v=2026-12-11.2"></script><script src="../js/publishing/publishing-workflow.js?v=2026-12-11.2"></script><script src="../js/publishing/publishing-view.js"></script><script src="../js/publishing/web-page-records.js"></script><script src="../js/publishing/web-page-workflow.js?v=2026-12-11.2"></script><script src="../js/publishing/web-page-view.js"></script><script src="../js/publishing/web-page-publishing.js?v=2026-12-11.2"></script><script src="../js/publishing/publish.js?v=2026-12-11.2"></script>
 <script type="module">
 import * as dependencies from '../js/vendor/collab-editor-bundle.js'
 import { createSlideEditor } from '../slides/clist-slides-poc/dist-embed/editor.js'

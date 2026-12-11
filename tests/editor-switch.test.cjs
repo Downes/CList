@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -25,7 +26,7 @@ function fixture() {
         makeEditorButton(label, icon, select) { const button = new Element('button'); button.textContent = label; button.onclick = select; return button; },
         buildDialogModal(title, message, buttons) { draft = buttons; },
     });
-    for (const name of ['editor-state', 'editor-switch-view', 'editor-switch']) vm.runInContext(fs.readFileSync(`js/${name}.js`, 'utf8'), ctx);
+    for (const name of ['editor-state', 'editor-switch-view', 'editor-switch']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), ctx);
     function handler(key, extra = {}) {
         bodies[key] = '';
         return ctx.editorHandlers[key] = {label: key, contentTypes: ['text/plain'],
@@ -44,7 +45,7 @@ function fixture() {
 }
 
 test('pure switch state snapshots metadata without DOM, account credentials or input mutation', () => {
-    const ctx = vm.createContext({structuredClone}); vm.runInContext(fs.readFileSync('js/editor-state.js', 'utf8'), ctx);
+    const ctx = vm.createContext({structuredClone}); vm.runInContext(fs.readFileSync('js/editors/editor-state.js', 'utf8'), ctx);
     const first = ctx.beginEditorSwitch(null, 'texteditor'), refs = [{url:'a', replyToken:{id:'1'}}];
     const parked = ctx.parkEditorMetadata(first, 'texteditor', {kind:'file',title:'A'}, refs);
     refs[0].replyToken.id = 'changed';
@@ -186,7 +187,7 @@ test('failed mounting restores source visibility and toolbar controls with their
 
 test('Load blank does not clear another editor after a failed or superseded switch', async () => {
     const f=fixture();
-    for(const name of ['editor-controls-state','editor-controls-view','editor-controls']) vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),f.ctx);
+    for(const name of ['editor-controls-state','editor-controls-view','editor-controls']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),f.ctx);
     f.seed({title:'Source'},[{url:'source'}]); f.bodies.texteditor='Keep';
     f.ctx.switchToEditor=async()=>false;
     f.ctx.clearReferences=()=>{throw Error('Must not clear references');};

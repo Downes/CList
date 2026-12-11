@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -142,16 +143,16 @@ function fixture() {
     context._localrssAuthHeaders = () => ({ Authorization: 'Bearer ' + user, 'X-Kvstore-Url': 'https://kv.example' });
     vm.createContext(context);
     for (const file of ['collection-formats.js', 'public-feeds.js', 'public-feed-editor.js', 'collection-draft-state.js', 'collection-draft.js', 'collection-draft-view.js', 'collection-editor.js']) {
-        vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/', file), 'utf8'), context);
+        vm.runInContext(fs.readFileSync(scriptPath(file), 'utf8'), context);
     }
-    for (const name of ['public-feed-requests','public-feed-view','public-feed-reader']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
-    const utilitiesSource = fs.readFileSync('js/utilities.js', 'utf8');
+    for (const name of ['public-feed-requests','public-feed-view','public-feed-reader']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), context);
+    const utilitiesSource = fs.readFileSync('js/core/utilities.js', 'utf8');
     vm.runInContext(utilitiesSource.slice(utilitiesSource.indexOf('function _parseCollectionData('), utilitiesSource.indexOf('// Lists kvstore records')), context);
-    vm.runInContext(fs.readFileSync('js/service-catalog.js', 'utf8'), context);
-    vm.runInContext(fs.readFileSync('js/service-preferences-state.js', 'utf8'), context); vm.runInContext(fs.readFileSync('js/service-preferences-workflow.js', 'utf8'), context); vm.runInContext(fs.readFileSync('js/account-state.js', 'utf8'), context);
-    const collectionSource = fs.readFileSync(path.join(__dirname, '../js/collections.js'), 'utf8');
+    vm.runInContext(fs.readFileSync('js/core/service-catalog.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('js/accounts/service-preferences-state.js', 'utf8'), context); vm.runInContext(fs.readFileSync('js/accounts/service-preferences-workflow.js', 'utf8'), context); vm.runInContext(fs.readFileSync('js/accounts/account-state.js', 'utf8'), context);
+    const collectionSource = fs.readFileSync(path.join(__dirname, '../js/collections/collections.js'), 'utf8');
     vm.runInContext(collectionSource.slice(collectionSource.indexOf('function _newCollectionIdentity()'), collectionSource.indexOf('// Fetches and decrypts all of the user')), context);
-    for (const name of ['collection-session', 'collection-workflow', 'collection-opening-workflow', 'collection-opening-view', 'collection-opening', 'collection-browser-view', 'collection-browser']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
+    for (const name of ['collection-session', 'collection-workflow', 'collection-opening-workflow', 'collection-opening-view', 'collection-opening', 'collection-browser-view', 'collection-browser']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), context);
     vm.runInContext(collectionSource.slice(collectionSource.indexOf('function captureCollectionSaveRequest('), collectionSource.indexOf('window.republishCollection =')), context);
     return { context, key, account, publicFeeds, owned, records, requests, errors, listings, editor, saveOptions, writeTitle, openedWebsites, ownedPages, loadedPages,
         setUser: value => { user = value; }, imports: () => imports,
@@ -410,12 +411,12 @@ test('registered Read menu opens saved Collections and its edit action reveals t
     c.revealEditorPane = () => { revealed++; };
     c._collectionsPopstateHandler = null;
     f.records.set('alice:collection:empty', JSON.stringify({ id: 'urn:uuid:empty', title: 'Empty collection', items: [], publishedUrls: [] }));
-    const collectionSource = fs.readFileSync(path.join(__dirname, '../js/collections.js'), 'utf8');
+    const collectionSource = fs.readFileSync(path.join(__dirname, '../js/collections/collections.js'), 'utf8');
 
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/reader-view.js'), 'utf8'), c);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/reader/reader-view.js'), 'utf8'), c);
     c.invalidateReader = () => {};
     c.switchReaderAccount = () => {};
-    const readerSource = fs.readFileSync(path.join(__dirname, '../js/reader.js'), 'utf8');
+    const readerSource = fs.readFileSync(path.join(__dirname, '../js/reader/reader.js'), 'utf8');
     vm.runInContext(readerSource.slice(readerSource.indexOf('function populateReadAccountList('), readerSource.indexOf('// Function to switch accounts')), c);
     c.populateReadAccountList([]);
     const collections = find(accountList, node => node.tagName === 'button' && node.textContent.includes('Collections'));
@@ -438,7 +439,7 @@ function loadCollectionsView(f) {
     c._collectionsPopstateHandler = null;
     c.revealEditorPane = () => {};
     c.updateUIVisibility = () => {};
-    const source = fs.readFileSync(path.join(__dirname, '../js/collections.js'), 'utf8');
+    const source = fs.readFileSync(path.join(__dirname, '../js/collections/collections.js'), 'utf8');
 
 }
 
@@ -529,7 +530,7 @@ test('a user with only feed collections sees them in Collections and can edit or
 test('Collections includes saved, public-feed and LocalRSS collections with registered edit operations', async () => {
     const f = fixture(), c = f.context;
     c.publishServicePreferencePolicy(c.createServiceTypePreferences(),()=>true);
-    const source = fs.readFileSync(path.join(__dirname, '../js/localrss.js'), 'utf8');
+    const source = fs.readFileSync(path.join(__dirname, '../js/services/localrss/localrss.js'), 'utf8');
     vm.runInContext(source.slice(0, source.indexOf('// ---- Module state ----')), c);
     c._localrssResolveServiceUrl = async account => { account._effectiveServiceUrl = 'https://rss.example'; };
     const local = { type: 'LOCALRSS', title: 'Local Feeds', permissions: 'r', serviceUrl: 'https://configured.example', database: 'local-db' };

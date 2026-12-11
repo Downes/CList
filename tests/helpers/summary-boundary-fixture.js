@@ -6,7 +6,7 @@ async function runSummaryBoundaryChecks(check){
  const C=window.CList,plan=createFeaturePlan(summaryBoundaryGroups),entry=summaryBoundaryGroups.find(g=>g.id==='summary-entry'),impl=summaryBoundaryGroups.find(g=>g.id==='summarization');
  check(entry.scripts.length===2&&impl.scripts.length===2,'entry/view and request/controller split2/2');
  check(!entry.onDemand&&impl.onDemand,'entry common and implementation demand-only');
- check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'selection counts unchanged');
+ check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'selection counts unchanged');
  check(impl.scripts.every(url=>!plan.resolve(['summary-entry']).scripts.includes(url)),'entry closure does not force implementation');
  check(entry.scripts.every(url=>plan.forAccountTypes([]).scripts.includes(url)),'ordinary startup retains entry');
  const targets=new Set([...entry.scripts,...impl.scripts]),delivered=[];const loader=createFeatureLoader(summaryBoundaryGroups,{loadScript:async url=>{delivered.push(url);if(targets.has(url))await deliverSummaryBoundaryScript(url);}});

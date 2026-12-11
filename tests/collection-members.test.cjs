@@ -1,9 +1,10 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const copy = value => JSON.parse(JSON.stringify(value));
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 function fixture(values = {}) {
     const records = new Map(Object.entries(values).map(([key,value])=>[key,JSON.stringify(value)]));
     const writes=[],errors=[],messages=[]; let seq=0, encrypt=async text=>text;

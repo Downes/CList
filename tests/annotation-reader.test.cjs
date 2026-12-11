@@ -1,5 +1,6 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const read=name=>fs.readFileSync('js/'+name+'.js','utf8');
+const read=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const defer=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
 function fixture(){
  let token='a-token',nodes=[],localAccounts=[],records=[],getter=async()=> 'key',http=async()=>({ok:true,json:async()=>({items:[]})});

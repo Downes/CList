@@ -2,15 +2,15 @@
 <meta charset="utf-8"><title>Chat demand loading</title>
 <pre id="result">Running…</pre>
 <script>window.CList={};</script>
-<script src="../js/utilities.js?v=2026-12-10.22"></script>
-<script src="../js/annotation-context.js?v=2026-12-10.22"></script>
-<script src="../js/service-catalog.js?v=2026-12-10.22"></script>
-<script src="../js/discussions-account.js?v=2026-12-10.22"></script>
-<script src="../js/feature-plan.js?v=2026-12-10.22"></script>
-<script src="../js/feature-loader.js?v=2026-12-10.22"></script>
-<script src="../js/dynamicp2p_share_view.js?v=2026-12-10.22"></script>
-<script src="../js/chat-entry.js?v=2026-12-10.22"></script>
-<script src="helpers/chat-demand-fixture.js?v=2026-12-10.22"></script>
+<script src="../js/core/utilities.js?v=2026-12-11.2"></script>
+<script src="../js/annotations/annotation-context.js?v=2026-12-11.2"></script>
+<script src="../js/core/service-catalog.js?v=2026-12-11.2"></script>
+<script src="../js/services/discussions/discussions-account.js?v=2026-12-11.2"></script>
+<script src="../js/core/feature-plan.js?v=2026-12-11.2"></script>
+<script src="../js/core/feature-loader.js?v=2026-12-11.2"></script>
+<script src="../js/chat/dynamicp2p_share_view.js?v=2026-12-11.2"></script>
+<script src="../js/chat/chat-entry.js?v=2026-12-11.2"></script>
+<script src="helpers/chat-demand-fixture.js?v=2026-12-11.2"></script>
 <script>
 function deliverChatDemandScript(url){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='../'+url;script.onload=resolve;script.onerror=()=>reject(Error('Could not deliver '+url));document.head.appendChild(script);});}
 (async()=>{let count=0;const result=document.getElementById('result');try{

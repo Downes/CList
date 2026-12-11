@@ -1,11 +1,12 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element}=require('./helpers/account-fixture.cjs');
 const index=fs.readFileSync('index.html','utf8'),shell=index.slice(index.indexOf('<div id="authModal"'),index.lastIndexOf('</body>'));
 const ctx=vm.createContext({window:{CList:{ui:{}}},URL,console:{error(){}},AUTH_PANEL_HTML:shell,document:{createElement:tag=>new Element(tag)},fixtureAttach:root=>{root.isConnected=true;},fixtureDetach:root=>{root.isConnected=false;}});
-for(const name of ['auth-panel-state','auth-panel-view','auth-panel'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx);
+for(const name of ['auth-panel-state','auth-panel-view','auth-panel'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx);
 vm.runInContext(fs.readFileSync('tests/helpers/auth-panel-fixture.js','utf8'),ctx);
 for(const [name,run] of vm.runInContext('authPanelCases',ctx))test(name,()=>run((condition,message)=>assert.ok(condition,message)));
-const source=fs.readFileSync('js/kvstore.js','utf8');vm.runInContext(source.slice(source.indexOf('        async function submitAuthModal('),source.indexOf('        function displayUsername()')),ctx);
+const source=fs.readFileSync('js/accounts/kvstore.js','utf8');vm.runInContext(source.slice(source.indexOf('        async function submitAuthModal('),source.indexOf('        function displayUsername()')),ctx);
 function legacyFixture(){
  const f=ctx.authPanelFixture(),p=f.open(),events=[];
  Object.assign(ctx,{KVregisterWithCredentials:async(u,p)=>events.push(['register',u,p]),KVloginWithCredentials:async(u,p)=>events.push(['login',u,p]),updateIdentityDiv:()=>events.push(['identity']),acceptLogin:()=>events.push(['accept']),seedPublicFeedAccounts:async()=>events.push(['seed']),getAccounts:async()=>[],autoRegisterCollab:async()=>{},autoRegisterAnnotations:async()=>{},autoSeedCListBin:async()=>{},updateUIVisibility(){},playRead:async()=>{},populateReadAccountList(){},showOnboardingNudge(){},showErrorModal(){}});

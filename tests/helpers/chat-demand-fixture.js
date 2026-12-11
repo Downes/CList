@@ -8,8 +8,8 @@ const chatDemandCases=[
             check(chat.scripts.every(url=>!selected.includes(url)),'automatic selection excludes Chat');
         }
         const common=plan.forAccountTypes([]).scripts;
-        check(common.some(url=>url.startsWith('js/chat-entry.js'))&&common.some(url=>url.startsWith('js/dynamicp2p_share_view.js')),'menu/captured item entry stays common');
-        check(common.some(url=>url.startsWith('js/discussions-account.js')),'directory account remains discoverable');
+        check(common.some(url=>url.startsWith('js/chat/chat-entry.js'))&&common.some(url=>url.startsWith('js/chat/dynamicp2p_share_view.js')),'menu/captured item entry stays common');
+        check(common.some(url=>url.startsWith('js/services/discussions/discussions-account.js')),'directory account remains discoverable');
     }],
     ['fresh menu delivers actual Chat once and owns replacement sessions',async check=>{
         const C=window.CList={...window.CList,state:{username:'Alice',authEpoch:1},accounts:[],config:{flaskSiteUrl:'https://store.invalid'},

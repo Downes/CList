@@ -13,7 +13,7 @@ CList.storage.kv.list=async()=>behavior.list?behavior.list():entries;
 CList.storage.kv.remove=async key=>{writes.push(key);if(behavior.remove)return behavior.remove(key);entries=entries.filter(entry=>entry.key!==key);};
 window.fetch=()=>{throw Error('Unexpected network request');};
 </script>
-<script src="../js/following-workflow.js?v=2026-11-20.5"></script><script src="../js/following-view.js?v=2026-11-20.5"></script><script src="../js/following.js?v=2026-11-20.5"></script>
+<script src="../js/identity/following-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/following-view.js?v=2026-12-11.2"></script><script src="../js/identity/following.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{let checks=0;const check=(ok,label)=>{if(!ok)throw Error(label);checks++;};const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
  const until=async fn=>{for(let i=0;i<40&&!fn();i++)await tick();if(!fn())throw Error('Async fixture did not settle');};

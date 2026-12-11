@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -45,8 +46,8 @@ function setup() {
     context.captureReaderSurface = () => ({ isCurrent: () => true, isAccountCurrent: () => true, commit: callback => callback(),
         render: async (items, options) => { for (const item of items) context.makeListing(await options.normalize(item)); } });
     vm.createContext(context);
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/public-feeds.js'), 'utf8'), context);
-    for (const name of ['public-feed-requests','public-feed-view','public-feed-reader']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/reader/public-feeds.js'), 'utf8'), context);
+    for (const name of ['public-feed-requests','public-feed-view','public-feed-reader']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), context);
     return { context, records, listings, failDiscovery: () => { discoveryFails = true; }, url: () => requestedUrl };
 }
 

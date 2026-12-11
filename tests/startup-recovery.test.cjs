@@ -21,7 +21,7 @@ function fixture() {
         },
         sessionLifecycle: () => ({logout: options => {resetOptions = options;}})
     });
-    vm.runInContext(fs.readFileSync('js/startup-recovery.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('js/core/startup-recovery.js', 'utf8'), context);
     return {context, pending: () => pending, delay: () => delay, modal: () => modal, options: () => resetOptions};
 }
 test('five-second recovery uses modal, dismisses on completion, and preserves drafts', () => {
@@ -61,7 +61,7 @@ test('initial HTML makes no guest or authenticated claim before restoration', ()
 
 test('real UI namespace initialization preserves early recovery and completion cancels its timer', () => {
     const f = fixture(), hook = f.context.window.CList.ui.startupRecovery;
-    const source = fs.readFileSync('js/ui.js', 'utf8');
+    const source = fs.readFileSync('js/core/ui.js', 'utf8');
     vm.runInContext(source.slice(0, source.indexOf('window.CList.ui.view =')), f.context);
     assert.equal(f.context.window.CList.ui.startupRecovery, hook);
     hook.update('ready');

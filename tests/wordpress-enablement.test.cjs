@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {menuShellDocument}=require('./helpers/menu-shell-dom.cjs');
 const {Element}=require('./helpers/account-fixture.cjs'),{NavigationElement}=require('./helpers/navigation-dom.cjs');Element.prototype.matches=NavigationElement.prototype.matches;
@@ -10,10 +11,10 @@ const context=vm.createContext({document:menuShellDocument(),structuredClone,URL
 const files=['feature-plan','feature-loader','app-startup','service-catalog','service-preferences-state','service-preferences-workflow','account-state','session-lifecycle-workflow','session-lifecycle',
     'service-preferences','service-preferences-view','ui','oauth_account_workflow','oauth_account','oauth_account_view','oauth_callback','oauth_callback_view','oauth-client',
     'wordpress_auth_workflow','wordpress_auth','wordpress_auth_view','wordpress_setup','wordpress_setup_view'];
-for(const name of files)vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),context,{filename:name+'.js'});
+for(const name of files)vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),context,{filename:name+'.js'});
 context.buildDialogModal=context.window.CList.ui.buildDialogModal;
 vm.runInContext('let wordPressAuthHandler;OAuthClient.onCallback=(_type,handler)=>{wordPressAuthHandler=handler;};',context);
-vm.runInContext(fs.readFileSync('js/wordpress.js','utf8'),context);
+vm.runInContext(fs.readFileSync('js/services/wordpress/wordpress.js','utf8'),context);
 for(const name of ['startup-foundation','service-settings','oauth-account','wordpress-auth','wordpress-setup','discord-loading','wordpress-enablement'])vm.runInContext(fs.readFileSync('tests/helpers/'+name+'-fixture.js','utf8'),context);
 let count=0;
 for(const [name,run] of vm.runInContext('wordPressEnablementCases',context))test(name,{timeout:3000},()=>run((condition,message)=>{assert.ok(condition,message);count++;}));
@@ -24,7 +25,7 @@ test('all thirty-two production profiles preserve order and WordPress late regis
     for(let mask=0;mask<32;mask++){
         const enabled=['Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate',...types.filter((_type,i)=>mask&(1<<i))],omitted=new Set(groups.filter(g=>g.onDemand||(g.accountType&&!enabled.includes(g.accountType))).flatMap(g=>g.scripts));
         assert.deepEqual(Array.from(plan.forAccountTypes(enabled).scripts),all.filter(url=>!omitted.has(url)));
-        assert.equal(plan.forAccountTypes(enabled).scripts.length,261+counts.reduce((n,count,i)=>n+(mask&(1<<i)?count:0),0));
+        assert.equal(plan.forAccountTypes(enabled).scripts.length,229+counts.reduce((n,count,i)=>n+(mask&(1<<i)?count:0),0));
     }
     const files=groups.find(g=>g.id==='wordpress').scripts,C={schemas:{},publishers:{}},callbacks=[];
     const late=vm.createContext({window:{CList:C},OAuthClient:{onCallback:(type,handler)=>callbacks.push([type,handler])},fetch:()=>{throw Error('Unexpected service effect');}});

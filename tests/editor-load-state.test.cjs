@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-function fixture(){const ctx=vm.createContext({structuredClone});vm.runInContext(fs.readFileSync('js/editor-load-state.js','utf8'),ctx);return ctx;}
+function fixture(){const ctx=vm.createContext({structuredClone});vm.runInContext(fs.readFileSync('js/editors/editor-load-state.js','utf8'),ctx);return ctx;}
 const plain=value=>JSON.parse(JSON.stringify(value));
 test('editor loading transitions are immutable and reject superseded completion without DOM or globals',()=>{
  const ctx=fixture(),first=ctx.beginEditorLoad(),second=ctx.beginEditorLoad(first);

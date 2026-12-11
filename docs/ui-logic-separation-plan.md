@@ -509,11 +509,11 @@ Original assessment examples (the implementation updates above supersede migrate
 
 | Location | Current responsibility crossing | Proposed boundary |
 |---|---|---|
-| `js/publish.js`: `populatePostOptions`, `_postAllSelected` | Selection is written to and read from button `data-selected` attributes | State owns selected account keys; buttons reflect state |
-| `js/mastodon.js`: `postMastodonStatus` | API operation accepts `responseDiv` | Data operation returns a result; controller presents it |
-| `js/ui.js`: `window.CList.ui.listing` | Shared renderer inserts service-provided `statusActions` HTML | Renderer consumes action definitions, with legacy fallback |
-| `js/interface.js`: `setupFeedButtons` | Existing registry already supplies feed actions | Extend this contract rather than introduce another dispatcher |
-| `js/localrss.js`: feed-options panel | Service constructs panel controls and pop-out affordance | Feature view supplies definitions to a reusable navigation component |
+| `js/publishing/publish.js`: `populatePostOptions`, `_postAllSelected` | Selection is written to and read from button `data-selected` attributes | State owns selected account keys; buttons reflect state |
+| `js/services/mastodon/mastodon.js`: `postMastodonStatus` | API operation accepts `responseDiv` | Data operation returns a result; controller presents it |
+| `js/core/ui.js`: `window.CList.ui.listing` | Shared renderer inserts service-provided `statusActions` HTML | Renderer consumes action definitions, with legacy fallback |
+| `js/core/interface.js`: `setupFeedButtons` | Existing registry already supplies feed actions | Extend this contract rather than introduce another dispatcher |
+| `js/services/localrss/localrss.js`: feed-options panel | Service constructs panel controls and pop-out affordance | Feature view supplies definitions to a reusable navigation component |
 
 Not every DOM reference is misplaced. `editors.js` manages UI components, so editor mounting
 and control lookup belong there. Separate reusable document operations from editor controls,
@@ -600,7 +600,7 @@ into the implementation of every screen.
 
 ### 1. Pilot state ownership in publishing
 
-Start with `populatePostOptions` and `_postAllSelected` in `js/publish.js`. Introduce the
+Start with `populatePostOptions` and `_postAllSelected` in `js/publishing/publish.js`. Introduce the
 small publishing state contract at namespace initialization in `index.html`, and explicit
 state actions/selectors in `publish.js`. Change account clicks to update state and render
 selection. Publishing reads state, never buttons. Keep the current visual layout and registry.

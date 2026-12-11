@@ -21,7 +21,7 @@ function fixture(withContent=false){
         }}
     });
     ctx.window=ctx;
-    vm.runInContext(fs.readFileSync('js/tinymce.js','utf8'),ctx);
+    vm.runInContext(fs.readFileSync('js/editors/html/tinymce.js','utf8'),ctx);
     return{ctx,calls,editors,behavior,resolve,handler:ctx.editorHandlers.tinymce,initialized:()=>vm.runInContext('TinyMCE_Intialized',ctx)};
 }
 test('real HTML handler waits for TinyMCE readiness before delivering content or declaring success',async()=>{

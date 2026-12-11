@@ -26,7 +26,7 @@ class LauncherStartupTest(unittest.TestCase):
         connection = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=3)
         try:
             socket = None
-            for path in ['/js/ui.js', '/runtime-config.js', '/js/kvstore.js']:
+            for path in ['/js/core/ui.js', '/runtime-config.js', '/js/accounts/kvstore.js']:
                 connection.request('GET', path)
                 response = connection.getresponse()
                 self.assertEqual(response.status, 200)

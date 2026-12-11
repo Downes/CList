@@ -16,16 +16,16 @@ nothing re-verifies it automatically.
 
 | File | Purpose |
 |---|---|
-| `js/storage.js` | The KVStore facade: `window.CList.storage.kv.{list,get,add,update,remove,put}`, `window.CList.storage.mode`. Backend-agnostic — callers never know or care whether they're talking to Flask or IndexedDB. |
-| `js/kvstore-remote.js` | Facade adapter: HTTP calls to Flask's `/get_kvs/`, `/add_kv/`, `/update_kv/`, `/delete_kv/`, given an explicit `{baseUrl, token}` context. |
-| `js/kvstore-local.js` | Facade adapter: talks to IndexedDB directly via `window.CList._localKvStore` (exported by `local-kvstore.js`), not through `fetch`. |
-| `js/page-store.js` | PageStore's public API (`save`/`get`/`list`/`remove`/`exportPages`/`importPages`/`recordPublication`) plus its `savers`/`loaders` registry entries and the "CList (local)" loader's export/import UI. Always-local, independent of KVStore identity. |
-| `js/page-store-idb.js` | PageStore's IndexedDB implementation (`clist_pages` database), including the revision-based optimistic-concurrency check and the shared `_pageStoreReadThenWrite()` primitive `recordPublication()` relies on. |
+| `js/accounts/storage.js` | The KVStore facade: `window.CList.storage.kv.{list,get,add,update,remove,put}`, `window.CList.storage.mode`. Backend-agnostic — callers never know or care whether they're talking to Flask or IndexedDB. |
+| `js/accounts/kvstore-remote.js` | Facade adapter: HTTP calls to Flask's `/get_kvs/`, `/add_kv/`, `/update_kv/`, `/delete_kv/`, given an explicit `{baseUrl, token}` context. |
+| `js/accounts/kvstore-local.js` | Facade adapter: talks to IndexedDB directly via `window.CList._localKvStore` (exported by `local-kvstore.js`), not through `fetch`. |
+| `js/files/page-store.js` | PageStore's public API (`save`/`get`/`list`/`remove`/`exportPages`/`importPages`/`recordPublication`) plus its `savers`/`loaders` registry entries and the "CList (local)" loader's export/import UI. Always-local, independent of KVStore identity. |
+| `js/files/page-store-idb.js` | PageStore's IndexedDB implementation (`clist_pages` database), including the revision-based optimistic-concurrency check and the shared `_pageStoreReadThenWrite()` primitive `recordPublication()` relies on. |
 | `docs/storage-migration-summary.md` | This document. |
 
 ## Modified files
 
-### `js/local-kvstore.js`
+### `js/accounts/local-kvstore.js`
 
 - Added an additive export, `window.CList._localKvStore`, exposing the file's internal IndexedDB
   helpers (`idbGet`, `idbPut`, `idbDelete`, `idbGetAllByIndex`, `usernameForToken`) so
@@ -40,7 +40,7 @@ nothing re-verifies it automatically.
   behavior (status codes, JSON bodies) is unchanged. Both functions are also exposed on
   `window.CList._localKvStore` alongside the existing helpers.
 
-### `js/kvstore.js`
+### `js/accounts/kvstore.js`
 
 - **Caller migration (step 4):** all ~19 direct KV call sites (single-key `put`/`add`/`remove`/`update`)
   now go through `window.CList.storage.kv.*` instead of calling `fetch` on the four raw endpoints
@@ -66,7 +66,7 @@ nothing re-verifies it automatically.
   `sessionStorage` write are unchanged in either branch — only the transport for the
   register/login round trip itself differs. Remote-mode behavior is byte-for-byte unchanged.
 
-### `js/publish.js`
+### `js/publishing/publish.js`
 
 - `_performWebPagePublish()`'s non-overwrite branch and `postAll()`'s per-account social-publish
   loop both call `pageStore.recordPublication(id, { service, accountId, url })` for a page whose

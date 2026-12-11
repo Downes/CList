@@ -57,21 +57,21 @@ window.buildDialogModal = (title, content, buttons) => {
 };
 CList.ui.view = { loadOptions: document.getElementById('load-options') };
 </script>
-<script src="../js/collection-formats.js?v=2026-11-19.2"></script>
-<script src="../js/collections.js?v=2026-12-07.23"></script>
-<script src="../js/editor-load-state.js?v=2026-11-19.2"></script>
-<script src="../js/editor-load-view.js?v=2026-11-19.2"></script>
-<script src="../js/editor-load.js?v=2026-12-08.3"></script>
+<script src="../js/collections/collection-formats.js?v=2026-12-11.2"></script>
+<script src="../js/collections/collections.js?v=2026-12-11.2"></script>
+<script src="../js/editors/editor-load-state.js?v=2026-12-11.2"></script>
+<script src="../js/editors/editor-load-view.js?v=2026-12-11.2"></script>
+<script src="../js/editors/editor-load.js?v=2026-12-11.2"></script>
 <script>
 const realLoadSavedPage = loadSavedPage;
 window.loadSavedPage = async (...args) => loads.push(args);
 _collectionFormatParsers.RSS = text => ({ title: text, items: [{ url: 'https://entry.invalid' }] });
 </script>
-<script src="../js/web-page-workflow.js?v=2026-12-07.16"></script>
-<script src="../js/my-pages-state.js?v=2026-11-19.2"></script>
-<script src="../js/my-pages-workflow.js?v=2026-11-19.2"></script>
-<script src="../js/my-pages-view.js?v=2026-11-19.2"></script>
-<script src="../js/my-pages.js?v=2026-12-07.16"></script>
+<script src="../js/publishing/web-page-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/files/my-pages-state.js?v=2026-12-11.2"></script>
+<script src="../js/files/my-pages-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/files/my-pages-view.js?v=2026-12-11.2"></script>
+<script src="../js/files/my-pages.js?v=2026-12-11.2"></script>
 <script>
 (async () => {
  let checks = 0;

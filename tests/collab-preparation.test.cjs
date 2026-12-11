@@ -1,6 +1,7 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {menuShellDocument}=require('./helpers/menu-shell-dom.cjs');
-const ctx=vm.createContext({structuredClone});vm.runInContext(fs.readFileSync('js/collab_connection_preparation.js','utf8'),ctx);
+const ctx=vm.createContext({structuredClone});vm.runInContext(fs.readFileSync('js/services/collab/collab_connection_preparation.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync('tests/helpers/collab-preparation-fixture.js','utf8'),ctx);
 for(const [name,run]of vm.runInContext('collabPreparationCases',ctx))test(name,()=>run((condition,message)=>assert.ok(condition,message)));
 
@@ -24,8 +25,8 @@ test('real Collab local/remote initialization uses captured preparation before r
     let reviewChoice='Start';
     context.playSaveAndWait=async()=>{calls.push(['save-controls']);return null;};
     context.buildDialogModal=(title,body,buttons)=>{calls.push(['creation-review',buttons.map(button=>button.label)]);queueMicrotask(()=>buttons.find(button=>button.label===reviewChoice).onClick());return {close(){}};};
-    for(const name of ['collab_connection_preparation','collab_connection_view','collab_connection','collab_format_view','collab_format','collab_title_requests','collab_title_view','collab_title','collab_share_requests','collab_share_view','collab_share','collab_composer_view','collab_composer','collab_opening_workflow','collab-entry','collab_opening_view','collab_opening','collab_creation_workflow','collab_creation_view','collab_creation','collab_header_view','collab_header','collab_content_workflow','collab_content_view','collab_content','collab_mount_view','collab_mount'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),context);
-    let code=fs.readFileSync('js/collab.js','utf8');
+    for(const name of ['collab_connection_preparation','collab_connection_view','collab_connection','collab_format_view','collab_format','collab_title_requests','collab_title_view','collab_title','collab_share_requests','collab_share_view','collab_share','collab_composer_view','collab_composer','collab_opening_workflow','collab-entry','collab_opening_view','collab_opening','collab_creation_workflow','collab_creation_view','collab_creation','collab_header_view','collab_header','collab_content_workflow','collab_content_view','collab_content','collab_mount_view','collab_mount'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),context);
+    let code=fs.readFileSync('js/services/collab/collab.js','utf8');
     code=code.replace('editorHandlers.collab = collabHandler',`editorHandlers.collab = collabHandler;
         loadDeps=()=>fixtureLoad();getCollabWsUrl=()=>fixtureServer();
         window.fixtureCollab={connect:connectToDoc,local:initLocalEditor,title:getTitleController,header:menu=>mountCollabHeader(menu)};`);

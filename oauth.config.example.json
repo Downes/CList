@@ -1,5 +1,5 @@
 {
-    "_comment": "OAuth configuration example for CList. This file documents the OAuthProviders structure defined in js/oauth-config.js. Copy and modify js/oauth-config.js to add new providers.",
+    "_comment": "OAuth configuration example for CList. This file documents the OAuthProviders structure defined in js/accounts/oauth-config.js. Copy and modify js/accounts/oauth-config.js to add new providers.",
 
     "providers": {
         "Mastodon": {

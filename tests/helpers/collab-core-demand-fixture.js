@@ -5,7 +5,7 @@ function readerSession(){return {storeUrl:'https://store.invalid',token:'synthet
 async function runCollabCoreDemandChecks(check){
  const C=window.CList,plan=createFeaturePlan(collabCoreDemandGroups),core=collabCoreDemandGroups.find(g=>g.id==='collab-core');
  check(core.onDemand&&core.scripts.length===28,'28 implementation files are demand-only');
- check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'production counts');
+ check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'production counts');
  for(const types of [[],null,['Collab'],['Collab','Annotate']])check(core.scripts.every(url=>!plan.forAccountTypes(types).scripts.includes(url)),'ordinary account selection omits core');
  check(core.scripts.every(url=>plan.resolve(['latex']).scripts.includes(url)),'LaTeX retains complete core dependency');
  check(core.scripts.every(url=>!plan.resolve(['slides']).scripts.includes(url)),'Slides remains independent');

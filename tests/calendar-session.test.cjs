@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,7 +17,7 @@ function fixture() {
         buildIcsCalendar: (events, options) => JSON.stringify({ events, options }), kvErrorMessage: error => error.message,
         fetch: async (url, init) => { requests.push({ url, ...init }); return { ok: true, json: async () => ({ accepted: true }) }; },
     });
-    for (const name of ['storage', 'collection-session', 'calendar', 'calendar-publish']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
+    for (const name of ['storage', 'collection-session', 'calendar', 'calendar-publish']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), context);
     context.session = vm.runInContext('beginCollectionSession()', context); context.session.isCurrent = () => valid;
     return { writes, requests, behavior, clist,
         save: () => vm.runInContext("saveCalendarEvent({title:'Captured event', extension:{kept:true}}, session)", context),

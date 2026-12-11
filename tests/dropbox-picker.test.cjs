@@ -33,7 +33,7 @@ function fixture() {
         restorePostContent: (text, type, name) => ({ value: text, type: 'text/plain', page: { kind: 'file', title: name } }),
         loadSavedPage: async (...args) => { loads.push(args); }, populateLoadOptions: () => events.push({ sources: true }),
     });
-    vm.runInContext(fs.readFileSync('js/dropbox_picker.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/services/dropbox/dropbox_picker.js', 'utf8'), ctx);
     return { ctx, cList, loads, events, views, requests, open: () => ctx.loadDropboxFiles(), current: () => views.at(-1),
         token(value) { token = value; }, account(value) { accountValue = value; },
         list(value) { listing = value; }, next(value) { next = value; }, download(value) { downloading = value; } };

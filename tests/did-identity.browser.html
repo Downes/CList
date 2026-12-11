@@ -28,22 +28,22 @@ window.fetch=async(url,options={})=>{if(options.method&&options.method!=='GET'){
  }requests.push({url:String(url),options});
  if(behavior.published&&String(url)===CList.config.flaskSiteUrl+'/users/'+encodeURIComponent(CList.state.username)+'/did.json')return{ok:true,json:async()=>structuredClone(behavior.published)};return behavior.http?behavior.http(url,options):{ok:true,json:async()=>({id:'did:web:store.invalid:users:alice',alsoKnownAs:['did:key:public']})};};
 </script>
-<script src="../js/kvstore.js?v=2026-12-07.23"></script>
-<script src="../js/did-identity-workflow.js?v=2026-11-20.13"></script><script src="../js/did-identity-view.js?v=2026-11-20.13"></script><script src="../js/did-identity.js?v=2026-11-20.13"></script>
-<script src="../js/did-proof-workflow.js?v=2026-11-20.11"></script><script src="../js/did-proof-view.js?v=2026-11-20.7"></script><script src="../js/did-proof.js?v=2026-11-20.11"></script>
-<script src="../js/did-publication-workflow.js?v=2026-11-20.11"></script><script src="../js/did-publication-view.js?v=2026-11-20.8"></script><script src="../js/did-publication.js?v=2026-11-20.12"></script>
-<script src="../js/did-generation-workflow.js?v=2026-11-20.10"></script><script src="../js/did-generation-view.js?v=2026-11-20.10"></script><script src="../js/did-generation.js?v=2026-11-20.12"></script>
-<script src="../js/password-confirmation-workflow.js?v=2026-11-20.9"></script><script src="../js/password-confirmation-view.js?v=2026-11-20.9"></script><script src="../js/password-confirmation.js?v=2026-11-20.11"></script>
-<script src="../js/did-rotation-workflow.js?v=2026-11-20.11"></script><script src="../js/did-rotation-view.js?v=2026-11-20.11"></script><script src="../js/did-rotation.js?v=2026-11-20.12"></script>
-<script src="../js/did-removal-workflow.js?v=2026-11-20.12"></script><script src="../js/did-removal-view.js?v=2026-11-20.12"></script><script src="../js/did-removal.js?v=2026-11-20.12"></script>
-<script src="../js/did-update-workflow.js?v=2026-11-20.13"></script><script src="../js/did-update-view.js?v=2026-11-20.13"></script><script src="../js/did-update.js?v=2026-11-20.13"></script>
-<script src="../js/migration-preparation-workflow.js?v=2026-11-20.15"></script>
-<script src="../js/migration-preparation-view.js?v=2026-11-20.15"></script>
-<script src="../js/migration-preparation.js?v=2026-11-20.15"></script>
-<script src="../js/migration-identity-workflow.js?v=2026-11-20.15"></script>
-<script src="../js/migration-execution-workflow.js?v=2026-11-20.15"></script>
-<script src="../js/migration-execution-view.js?v=2026-11-20.15"></script>
-<script src="../js/migration-execution.js?v=2026-11-20.15"></script>
+<script src="../js/accounts/kvstore.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-identity-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-identity-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-identity.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-proof-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-proof-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-proof.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-publication-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-publication-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-publication.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-generation-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-generation-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-generation.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/password-confirmation-workflow.js?v=2026-12-11.2"></script><script src="../js/accounts/password-confirmation-view.js?v=2026-12-11.2"></script><script src="../js/accounts/password-confirmation.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-rotation-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-rotation-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-rotation.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-removal-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-removal-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-removal.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-update-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-update-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-update.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-preparation-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-preparation-view.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-preparation.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-identity-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-execution-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-execution-view.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-execution.js?v=2026-12-11.2"></script>
 <script>
 // Isolate unrelated page bootstrap and cryptography; keep the actual DID panel builder.
 window.hasValidSession=()=>false;window.getAccounts=async()=>[];window.displayUsername=()=>{};window.updateUIVisibility=()=>{};
@@ -51,7 +51,7 @@ window.getEncKey=async()=>behavior.key?behavior.key():'fixture-key';window.decry
 window.derivePublicKeyJwkAndDidKey=async()=>({didKey:'did:key:<literal>',privateKey:'never-display'});
 (async()=>{let checks=0;const check=(ok,label)=>{if(!ok)throw Error(label);checks++;};const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
  const until=async fn=>{for(let i=0;i<40&&!fn();i++)await tick();if(!fn())throw Error('Async fixture did not settle');};
- const host=document.getElementById('left-content'),open=()=>{const panel=kvstoreDidPanel();host.replaceChildren(panel);return panel;};
+ const host=document.getElementById('left-content'),open=()=>{const panel=createDidManagementPanel();host.replaceChildren(panel);return panel;};
  const settled=()=>until(()=>CList.state.identityDisplay.identity.phase!=='loading'&&CList.state.identityDisplay.identity.phase!=='idle'&&(behavior.local||CList.state.identityDisplay.accounts.phase==='ready'||CList.state.identityDisplay.accounts.phase==='failed'));
  try{
  records=[{key:'account:<literal>',value:JSON.stringify({type:'Mastodon',title:'<img src=x>',id:'private-api-key',public:true})},{key:'broken',value:'bad'},{key:'_private',value:'ignored'}];

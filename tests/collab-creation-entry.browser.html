@@ -4,11 +4,11 @@
 <h1>Collab creation entry readiness</h1>
 <p>Actual common entry and input capture. Synthetic sessions and editors; loading and creation implementation mocked. No remote documents, live chat, editor mounting or external writes.</p>
 <pre id="result">Checking…</pre>
-<script src="helpers/collab-entry-fixture.js?v=2026-12-10.27"></script>
-<script src="../js/collab_opening_workflow.js?v=2026-11-21.26"></script>
-<script src="../js/collab_creation_workflow.js?v=2026-12-10.27"></script>
-<script src="../js/collab-entry.js?v=2026-12-10.27"></script>
-<script src="helpers/collab-creation-entry-fixture.js?v=2026-12-10.27"></script>
+<script src="helpers/collab-entry-fixture.js?v=2026-12-11.2"></script>
+<script src="../js/services/collab/collab_opening_workflow.js?v=2026-12-11.2"></script>
+<script src="../js/services/collab/collab_creation_workflow.js?v=2026-12-11.2"></script>
+<script src="../js/services/collab/collab-entry.js?v=2026-12-11.2"></script>
+<script src="helpers/collab-creation-entry-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{let count=0;try{await runCollabCreationEntryChecks((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
 </script>

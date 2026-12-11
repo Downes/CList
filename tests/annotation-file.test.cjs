@@ -1,10 +1,11 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { NavigationElement: Element } = require('./helpers/navigation-dom.cjs');
 const {createAnnotationTinyFake}=require('./helpers/annotation-tiny-fixture.js');
-const source = fs.readFileSync('js/annotate-editor.js', 'utf8');
+const source = fs.readFileSync('js/editors/annotation/annotate-editor.js', 'utf8');
 const nativeType = 'application/vnd.clist.annotation+json';
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -27,7 +28,7 @@ function fixture({ liveEditor = true, sanitizer = true } = {}) {
         cleanHTMLContent: value => value.replace(/<[^>]+>/g, ''),
     });
     ctx.window.CList={state:{},config:{}};
-    for(const name of ['annotate_draft_state', 'annotate_draft_view', 'annotate_draft', 'annotate_body_view', 'annotate_body', 'annotate_send_view', 'annotate_send'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx);
+    for(const name of ['annotate_draft_state', 'annotate_draft_view', 'annotate_draft', 'annotate_body_view', 'annotate_body', 'annotate_send_view', 'annotate_send'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx);
     vm.runInContext(source, ctx);
     if(liveEditor){ctx.tinymce=createAnnotationTinyFake({read:()=>html,write:value=>{html=value;}});vm.runInContext('_initAnnotateTinyMCE()',ctx);}
     return { ctx, handler: ctx.editorHandlers['annotate-edit'], textarea, fields, sanitized,
@@ -147,7 +148,7 @@ function switchingFixture() {
     };
     f.ctx.EDITOR_TEST_VERSION = 'fixture';
     for (const name of ['editor-state', 'editor-switch']) {
-        vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), f.ctx);
+        vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), f.ctx);
     }
     // Use the real mount/controller, suppress only picker rendering and metadata DOM.
     f.ctx.populateEditorList = async () => {};

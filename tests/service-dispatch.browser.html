@@ -12,10 +12,20 @@ service requests, writes or authorization. Normal application checks are separat
     try{
         // Evaluate real sources against a private mock window. Never replace the
         // browser's location, native storage, crypto or fetch with test doubles.
-        const files=['js/service-preferences-state.js?v=2026-12-08.1
-            ...['mastodon_publish','mastodon_requests','bluesky','bluesky_publish','bluesky_requests',
-            'publishing-workflow','collection-publishing-workflow','oauth_callback','oauth_start_workflow','oauth-client'].map(name=>'js/'+name+'.js?v=2026-12-06.12'),
-            'tests/helpers/service-dispatch-fixture.js?v=2026-12-06.12'];
+        const files=[
+            'js/accounts/service-preferences-state.js?v=2026-12-08.1',
+            'js/services/mastodon/mastodon_publish.js?v=2026-12-06.12',
+            'js/services/mastodon/mastodon_requests.js?v=2026-12-06.12',
+            'js/services/bluesky/bluesky.js?v=2026-12-06.12',
+            'js/services/bluesky/bluesky_publish.js?v=2026-12-06.12',
+            'js/services/bluesky/bluesky_requests.js?v=2026-12-06.12',
+            'js/publishing/publishing-workflow.js?v=2026-12-06.12',
+            'js/publishing/collections/collection-publishing-workflow.js?v=2026-12-06.12',
+            'js/accounts/oauth_callback.js?v=2026-12-06.12',
+            'js/accounts/oauth_start_workflow.js?v=2026-12-06.12',
+            'js/accounts/oauth-client.js?v=2026-12-06.12',
+            'tests/helpers/service-dispatch-fixture.js?v=2026-12-06.12'
+        ];
         const sources=await Promise.all(files.map(async path=>{const response=await fetch('../'+path);if(!response.ok)throw Error('Cannot load '+path);return response.text();}));
         const cases=new Function('window',
             'let fetch,sessionStorage,localStorage,OAuthProviders,OAuthStrategies,getSiteSpecificCookie;'+

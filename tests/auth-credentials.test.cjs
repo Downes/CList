@@ -1,7 +1,8 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element}=require('./helpers/account-fixture.cjs');const index=fs.readFileSync('index.html','utf8'),shell=index.slice(index.indexOf('<div id="authModal"'),index.lastIndexOf('</body>'));
 const ctx=vm.createContext({window:{CList:{ui:{}}},URL,Date,setTimeout,Uint8Array,btoa:value=>Buffer.from(value,'binary').toString('base64'),console:{error(){}},AUTH_PANEL_HTML:shell,document:{createElement:tag=>new Element(tag)},fixtureAttach:root=>{root.isConnected=true;},fixtureDetach:root=>{root.isConnected=false;}});
-for(const name of ['auth-panel-state','auth-panel-view','auth-panel','auth-credentials-workflow','auth-session-workflow','auth-credentials'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx,{filename:name+'.js'});
+for(const name of ['auth-panel-state','auth-panel-view','auth-panel','auth-credentials-workflow','auth-session-workflow','auth-credentials'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx,{filename:name+'.js'});
 vm.runInContext(fs.readFileSync('tests/helpers/auth-credentials-fixture.js','utf8'),ctx);
 for(const [name,run] of vm.runInContext('authCredentialCases',ctx))test(name,()=>run((condition,message)=>assert.ok(condition,message)));
 test('logout epoch rejects a pending direct login even when source cookies were already empty',async()=>{

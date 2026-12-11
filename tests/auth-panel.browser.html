@@ -75,8 +75,8 @@
 
 </template>
 <script>window.CList={ui:{}};const AUTH_PANEL_HTML=document.getElementById('auth-shell').innerHTML;window.fixtureAttach=root=>document.getElementById('fixture').replaceChildren(root);window.fixtureDetach=root=>root.remove();window.fetch=()=>{throw Error('Unexpected network request');};window.submitAuthModal=()=>{};</script>
-<script src="../js/auth-panel-state.js?v=2026-11-20.17"></script>
-<script src="../js/auth-panel-view.js?v=2026-11-20.17"></script>
-<script src="../js/auth-panel.js?v=2026-11-20.17"></script>
-<script src="helpers/auth-panel-fixture.js?v=2026-11-20.17"></script>
+<script src="../js/accounts/auth-panel-state.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/auth-panel-view.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/auth-panel.js?v=2026-12-11.2"></script>
+<script src="helpers/auth-panel-fixture.js?v=2026-12-11.2"></script>
 <script>try{let checks=0;for(const [name,run] of authPanelCases)run((condition,message)=>{if(!condition)throw Error(name+': '+message);checks++;});document.getElementById('result').textContent='PASS: '+checks+' checks. Real login/register panel state/controller/view, validation and private captured inputs, state-owned mode/server choice, Local labels, preference/refresh failure separation, duplicate/rebuilt/pending/expired guards, secret clearing and accepted-login feedback. Storage and reader effects mocked; credential transport/session installation not exercised. No external requests or real writes.';}catch(error){document.getElementById('result').textContent='FAIL: '+error.stack;console.error(error);}</script>

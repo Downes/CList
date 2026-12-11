@@ -1,8 +1,8 @@
 <!doctype html>
 <meta charset="utf-8"><title>Chat menu readiness</title>
 <pre id="result">Running…</pre>
-<script src="../js/chat-entry.js?v=2026-12-10.20"></script>
-<script src="helpers/chat-entry-fixture.js?v=2026-12-10.19"></script>
+<script src="../js/chat/chat-entry.js?v=2026-12-11.2"></script>
+<script src="helpers/chat-entry-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{let count=0;const result=document.getElementById('result');try{
 for(const [name,run] of chatEntryCases)await run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;});

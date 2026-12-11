@@ -26,10 +26,10 @@ window.fetch=async(url,options)=>{requests.push({url,options});if(behavior.fetch
  throw Error('Unexpected request: '+url);
 };
 </script>
-<script src="../js/did-identity.js?v=2026-11-20.15"></script>
-<script src="../js/migration-preparation-workflow.js?v=2026-11-20.15"></script>
-<script src="../js/migration-preparation-view.js?v=2026-11-20.15"></script>
-<script src="../js/migration-preparation.js?v=2026-11-20.15"></script>
+<script src="../js/identity/did-identity.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-preparation-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-preparation-view.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-preparation.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{
  let checks=0;const check=(condition,label)=>{if(!condition)throw Error(label);checks++;};

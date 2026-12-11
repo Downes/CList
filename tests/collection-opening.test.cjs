@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -23,7 +24,7 @@ function fixture() {
         fetch: async url => { events.push(['fetch', url]); return { ok: true, text: async () => 'Exact <xml>' }; },
         loadSavedPage: async (...args) => events.push(['route', ...args]),
     });
-    for (const name of ['collection-opening-workflow', 'collection-opening']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), ctx);
+    for (const name of ['collection-opening-workflow', 'collection-opening']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), ctx);
     return { ctx, cList, view, events, choices, token: value => { token = value; }, content: value => { hasContent = value; }, draft: value => { draft = value; } };
 }
 const collection = () => ({ key: 'collection:one', id: 'urn:uuid:one', name: 'Original', items: [{ url: 'https://one.invalid', title: 'One', summary: '<Body>', author_name: 'Author', membershipId: 'm1' }] });

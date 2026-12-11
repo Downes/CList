@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const { menuShellDocument } = require('./helpers/menu-shell-dom.cjs');
 const document = menuShellDocument(), create = document.createElement;
@@ -12,6 +13,6 @@ document.createElement = tag => {
     } }); return node;
 };
 const context = vm.createContext({ document, console: { error() {} }, window: { CList: { state: {}, config: {}, ui: {} } } });
-for (const name of ['latex_resource', 'latex_resource_view']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
+for (const name of ['latex_resource', 'latex_resource_view']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync('tests/helpers/latex-resource-fixture.js', 'utf8'), context);
 for (const [name, run] of vm.runInContext('latexResourceCases', context)) test(name, () => run((condition, message) => assert.ok(condition, message)));

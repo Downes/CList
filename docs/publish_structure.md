@@ -177,11 +177,11 @@ own operations through the registry rather than calling another service's helper
 
 | Operation | Location |
 |---|---|
-| `publishPost(instance, username, password, title, content, options)` | [wordpress.js](https://github.com/Downes/CList/blob/main/js/wordpress.js) |
-| `publishBloggerPost(blogid, clientid, title, content)` | [blogger.js](https://github.com/Downes/CList/blob/main/js/blogger.js) |
-| `publishMastodonStatus(token, baseUrl, text, replyToId, options)` | [mastodon_publish.js](https://github.com/Downes/CList/blob/main/js/mastodon_publish.js) |
-| `createBlueskyAccountSession(accountData)` | [bluesky_publish.js](https://github.com/Downes/CList/blob/main/js/bluesky_publish.js) |
-| `publishBlueskyRecord(session, text, reply, options)` | [bluesky_publish.js](https://github.com/Downes/CList/blob/main/js/bluesky_publish.js) |
+| `publishPost(instance, username, password, title, content, options)` | [wordpress.js](https://github.com/Downes/CList/blob/main/js/services/wordpress/wordpress.js) |
+| `publishBloggerPost(blogid, clientid, title, content)` | [blogger.js](https://github.com/Downes/CList/blob/main/js/services/blogger/blogger.js) |
+| `publishMastodonStatus(token, baseUrl, text, replyToId, options)` | [mastodon_publish.js](https://github.com/Downes/CList/blob/main/js/services/mastodon/mastodon_publish.js) |
+| `createBlueskyAccountSession(accountData)` | [bluesky_publish.js](https://github.com/Downes/CList/blob/main/js/services/bluesky/bluesky_publish.js) |
+| `publishBlueskyRecord(session, text, reply, options)` | [bluesky_publish.js](https://github.com/Downes/CList/blob/main/js/services/bluesky/bluesky_publish.js) |
 
 ### What stays outside a service operation
 
@@ -227,7 +227,7 @@ schemas are covered by [adding-a-service.md](adding-a-service.md).
 
 ### Ordinary post workflow
 
-`postAll()` in `js/publish.js` guards the operation with
+`postAll()` in `js/publishing/publish.js` guards the operation with
 `CList.state.publishing.busy`. It captures a request, invokes `_postAllSelected`,
 and always restores busy/progress presentation in `finally`. It calls the
 `CList.ui.publishing` interface from `publishing-view.js`; the workflow itself
@@ -256,7 +256,7 @@ post, web-page, and native-document content getters.
 
 `_postAllSelected(request)` reloads accounts through `getAccounts(request.accountStoreUrl)`,
 snapshots the records, then invokes
-`runPublishingWorkflow(request, dependencies)` in `js/publishing-workflow.js`.
+`runPublishingWorkflow(request, dependencies)` in `js/publishing/publishing-workflow.js`.
 The dependencies are `accounts`, `publishers`, `parseAccount`, `toText`, and
 `onUpdate`. The HTML-to-text converter is an output transformation, not a
 control reader. The workflow:

@@ -1,9 +1,10 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = name => fs.readFileSync(path.join(__dirname, '../js', name), 'utf8');
+const source = name => fs.readFileSync(path.resolve(__dirname, '..', scriptPath(name)), 'utf8');
 const files = ['mastodon_account.js', 'dropbox_account.js', 'blogger.js',
     'wordpress.js', 'collab_account.js', 'annotate_account.js', 'discord_account.js'];
 

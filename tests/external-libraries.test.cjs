@@ -7,7 +7,7 @@ function fixture() {
         document: {createElement: () => ({remove() {this.removed = true;}}), head: {appendChild(script) {scripts.push(script);}}},
         setTimeout(fn) {timers.set(++id, fn); return id;}, clearTimeout(id) {timers.delete(id);}
     });
-    vm.runInContext(fs.readFileSync('js/external-libraries.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/core/external-libraries.js', 'utf8'), ctx);
     return {ctx, scripts, timers, tiny: () => ctx.window.ensureTinyMCE(), google: () => ctx.window.ensureGoogleIdentity()};
 }
 test('no startup loads; concurrent TinyMCE requests coalesce and existing API is reused', async () => {

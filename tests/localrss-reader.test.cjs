@@ -1,10 +1,11 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { fixture: readerFixture } = require('./helpers/reader-fixture.cjs');
 const { Element } = require('./helpers/account-fixture.cjs');
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 const response = data => ({ ok: true, json: async () => data });
 function fixture() {
     const f = readerFixture(), calls = [], rendered = [], writes = [], playlist = new Element('div');
@@ -164,8 +165,8 @@ test('LocalRSS new scripts remain below 500 lines and load after their registere
     const html = fs.readFileSync('index.html', 'utf8');
     for (const name of ['localrss_requests', 'localrss_view', 'localrss_row_view', 'localrss_reader', 'localrss_actions', 'localrss_options_view', 'localrss_options', 'localrss_opml_requests', 'localrss_opml_view', 'localrss_opml']) {
         new vm.Script(source(name)); assert.ok(source(name).split('\n').length < 500);
-        assert.ok(html.indexOf('js/' + name + '.js') > html.indexOf('js/localrss.js'));
-        assert.ok(html.indexOf('js/' + name + '.js') < html.indexOf('js/interface.js'));
+        assert.ok(html.indexOf(scriptPath(name + '.js')) > html.indexOf('js/services/localrss/localrss.js'));
+        assert.ok(html.indexOf(scriptPath(name + '.js')) < html.indexOf('js/core/interface.js'));
     }
 });
 

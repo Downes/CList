@@ -18,7 +18,7 @@ added in 1.7, not yet updated for 1.8 or 1.9's changes). PageStore's full surfac
 end-to-end including UI (§6, §6a, §7 item 4).
 
 **Changes in 1.9:** Closed the two remaining §5 gaps flagged in 1.8's audit:
-1. **Value-domain validation (§5 "Value domain"):** `js/storage.js`'s `kv.add`/`kv.update`/
+1. **Value-domain validation (§5 "Value domain"):** `js/accounts/storage.js`'s `kv.add`/`kv.update`/
    `kv.put` now call a new `requireValue(value, operation)` check, and `kv.add`/`kv.update`/
    `kv.remove`/`kv.get`/`kv.put` all call a new `requireKey(key, operation)` check, both throwing
    `KvStoreError('InvalidData', operation, ...)` for an absent/non-string/empty `key` or `value` —
@@ -43,11 +43,11 @@ end-to-end including UI (§6, §6a, §7 item 4).
    `KvStoreError('NotFound', operation, ...)`. `kvstore-local.js`'s header comment, which claimed
    this divergence was intentional and documented, is corrected accordingly.
 
-**Changes in 1.7:** Implemented §8 step 5(b): `js/local-kvstore.js` now exposes `registerUser(username, authHash)`
+**Changes in 1.7:** Implemented §8 step 5(b): `js/accounts/local-kvstore.js` now exposes `registerUser(username, authHash)`
 and `loginUser(username, authHash)` on `window.CList._localKvStore` (alongside the existing
 `idbGet`/`idbPut`/etc.) — pulled out of `handleLocalRequest`'s `/auth/register`/`/auth/login`
 branches, which now call them too and wrap the result/`LocalAuthError` back into a `Response`,
-so the fetch-interception path's behavior is unchanged. `js/kvstore.js`'s
+so the fetch-interception path's behavior is unchanged. `js/accounts/kvstore.js`'s
 `KVregisterWithCredentials`/`KVloginWithCredentials` now check `window.CList.isLocalMode()` and,
 when true, call `registerUser`/`loginUser` directly instead of `fetch`-ing
 `${flaskSiteUrl}/auth/register`/`/auth/login` — PBKDF2 derivation, cookie storage, and the
@@ -82,7 +82,7 @@ found during an audit of the plan against the current code (not previously repor
    `put`) — see "Changes in 1.9".
 
 **Changes in 1.6:** Implemented the `exportPages()`/`importPages()` UI that 1.5 identified as the
-one remaining PageStore gap. Added to `js/page-store.js`'s existing "CList (local)" loader (the
+one remaining PageStore gap. Added to `js/files/page-store.js`'s existing "CList (local)" loader (the
 one surface that already lists every locally saved page): an "Export all pages" button
 (`_exportAllPages()` — calls `exportPages()`, `JSON.stringify`s the bundle, triggers a browser
 download via the same Blob/`createObjectURL`/anchor-click pattern `collections.js`'s "Save to
@@ -91,17 +91,17 @@ file" already uses) and an "Import pages..." button (`_showImportPagesPicker()` 
 `importPages()`, and reports the `ImportResult` counts via `showStatusMessage`/`showErrorModal`
 per `docs/error-handling.md`, with `console.error` alongside on any failure). Reuses existing
 button classes (`btn`, `btn-small`, `btn-secondary`) and the `published-page-confirm` row class —
-no new CSS. Verified via `node --check js/page-store.js`.
+no new CSS. Verified via `node --check js/files/page-store.js`.
 
 **Changes in 1.5:** Cross-referenced this plan against actual file state (code, not just doc
 headers, which had drifted) — see CLAUDE.md's "Keeping CLAUDE.md Files Current" spirit applied to
-this living plan doc too. §8 step 4 (caller migration): done — all `js/kvstore.js` call sites
+this living plan doc too. §8 step 4 (caller migration): done — all `js/accounts/kvstore.js` call sites
 (~19) now go through `window.CList.storage.kv.*`; the only raw `get_kvs`/`add_kv`/`update_kv`
 fetches left are the explicitly-excluded cross-server migration block (§3's scoped-adapter
 exception), keyed on an explicit `serverUrl` param rather than `flaskSiteUrl`. §8 step 1's
 allowlist-by-schema flip: done, in `getAccounts()` (`kvstore.js`), gated on
-`window.CList.schemas[type]`. §8 step 6 / §6a: found already implemented — `js/page-store.js`,
-`js/page-store-idb.js` exist, are loaded in `index.html`, and are wired through
+`window.CList.schemas[type]`. §8 step 6 / §6a: found already implemented — `js/files/page-store.js`,
+`js/files/page-store-idb.js` exist, are loaded in `index.html`, and are wired through
 `window.CList.savers`/`loaders`; both named `publish.js` call sites (`_performWebPagePublish()`'s
 non-overwrite branch and `postAll()`'s per-account loop) call `recordPublication()` exactly as
 specified. This was done in a prior pass not reflected in this doc's previous revision — doc text
@@ -128,7 +128,7 @@ corresponding acceptance tests (§9).
 
 Refactor CList so that persistent key–value operations use one explicit interface with interchangeable **local IndexedDB** and **remote Flask KVStore** adapters. Independently, introduce a **local PageStore** using IndexedDB so the contents of any supported editor can be saved and reopened as a CList page without direct filesystem access.
 
-**Recommended names:** `js/storage.js` for the KVStore facade and selection logic; `js/kvstore-remote.js` and `js/kvstore-local.js` for its adapters; `js/page-store.js` for the local page API and `js/page-store-idb.js` for its IndexedDB implementation. Keep the existing `js/kvstore.js` as the account/UI and identity orchestration layer while migrating its direct storage calls.
+**Recommended names:** `js/accounts/storage.js` for the KVStore facade and selection logic; `js/accounts/kvstore-remote.js` and `js/accounts/kvstore-local.js` for its adapters; `js/files/page-store.js` for the local page API and `js/files/page-store-idb.js` for its IndexedDB implementation. Keep the existing `js/accounts/kvstore.js` as the account/UI and identity orchestration layer while migrating its direct storage calls.
 
 This is a refactor of responsibilities, **not** a redesign of authentication, encryption, page representation, federation, or existing stored data. Do not introduce Node.js, npm, React, or a build step; maintain CList's plain browser JavaScript approach.
 
@@ -136,7 +136,7 @@ This is a refactor of responsibilities, **not** a redesign of authentication, en
 
 The supplied `routes.py` shows that the remote service exposes `/get_kvs/`, `/add_kv/`, `/update_kv/`, and `/delete_kv/` for arbitrary key–value pairs belonging to an authenticated user. Consequently, KVStore **must not** be modeled merely as an account database.
 
-The current public `js/kvstore.js` provides concrete examples of KVStore records:
+The current public `js/accounts/kvstore.js` provides concrete examples of KVStore records:
 
 - **Service configuration and accounts:** encrypted records describing external readers, publishers, services, permissions, and credentials (including integrations such as Mastodon, Bluesky, WordPress, and others).
 - **Collections:** per `docs/collection-conceptual-model-v1.08.md` (v1.09), a collection's own properties live in a `collection:{id}` record; its members live in separate `membership:{collectionId}:{membershipId}` records, one per entry, each carrying an embedded member snapshot or a `{ ref: ... }` pointer into another collection or into PageStore. Do not assume a collection is one KV record containing all its entries — that was the pre-1.09 shape and this refactor should not reintroduce it.
@@ -158,16 +158,16 @@ Keep these services and their externally verifiable identities separate from gen
 Keep four concerns distinct:
 
 1. **Authentication/session handling:** login, registration, session and encryption-key lifecycle. Preserve existing user-facing login functions and the current hosted authentication mechanisms (JWT and legacy opaque tokens). The existing local registration/login behavior can remain local. Do not assume local credentials are interchangeable with server credentials.
-2. **KVStore facade:** `js/storage.js` owns the stable general-purpose API and chooses the backend for the active KVStore identity/configuration. It does not know whether a record is an account, feed collection, DID secret, or follow record.
-3. **KVStore adapters:** `js/kvstore-remote.js` makes authenticated HTTP requests to the Flask API; `js/kvstore-local.js` uses the existing IndexedDB `clist_local_kvstore` database and its user-scoped `kv` records. Adapters receive already-encoded/encrypted values; they must not unexpectedly encrypt, decrypt, reinterpret, or rewrite them.
-4. **PageStore:** `js/page-store.js` exposes a page API, backed by `js/page-store-idb.js`, separate from the per-user KV records. It is **always local** in this phase, whether the selected KVStore account is local or remote, and should be usable without a KVStore login.
+2. **KVStore facade:** `js/accounts/storage.js` owns the stable general-purpose API and chooses the backend for the active KVStore identity/configuration. It does not know whether a record is an account, feed collection, DID secret, or follow record.
+3. **KVStore adapters:** `js/accounts/kvstore-remote.js` makes authenticated HTTP requests to the Flask API; `js/accounts/kvstore-local.js` uses the existing IndexedDB `clist_local_kvstore` database and its user-scoped `kv` records. Adapters receive already-encoded/encrypted values; they must not unexpectedly encrypt, decrypt, reinterpret, or rewrite them.
+4. **PageStore:** `js/files/page-store.js` exposes a page API, backed by `js/files/page-store-idb.js`, separate from the per-user KV records. It is **always local** in this phase, whether the selected KVStore account is local or remote, and should be usable without a KVStore login.
 
 At initialization, determine the KV backend from the existing configuration, retaining compatibility with the `http://local.clist` sentinel until a deliberate configuration migration. A local or remote KV backend is a choice about *account-related KV persistence*, not a choice about whether local page storage exists.
 
-`storage.mode` (§4) must be a derived, read-only value from this same sentinel check — e.g. a getter returning `isLocalMode() ? 'local' : 'remote'` — never a second, independently-set flag. `isLocalMode()` already drives the cookie/localStorage split for auth-token storage (see the `project_clist_file_protocol` memory's six-storage-configuration matrix); letting `storage.mode` diverge from it would reproduce the same class of bug just fixed between `getAccounts()` and `getSite()` — two independently-maintained answers to the same question quietly drifting apart. This also means the remote adapter (`js/kvstore-remote.js`) inherits the already-deferred, accepted `file://` + remote-KVStore CORS gap (case 6 of that matrix): Caddy's CORS allowlist for `kvstore.mooc.ca` has no entry for `file://`'s null origin, so that combination fails today and is not something this refactor needs to fix.
+`storage.mode` (§4) must be a derived, read-only value from this same sentinel check — e.g. a getter returning `isLocalMode() ? 'local' : 'remote'` — never a second, independently-set flag. `isLocalMode()` already drives the cookie/localStorage split for auth-token storage (see the `project_clist_file_protocol` memory's six-storage-configuration matrix); letting `storage.mode` diverge from it would reproduce the same class of bug just fixed between `getAccounts()` and `getSite()` — two independently-maintained answers to the same question quietly drifting apart. This also means the remote adapter (`js/accounts/kvstore-remote.js`) inherits the already-deferred, accepted `file://` + remote-KVStore CORS gap (case 6 of that matrix): Caddy's CORS allowlist for `kvstore.mooc.ca` has no entry for `file://`'s null origin, so that combination fails today and is not something this refactor needs to fix.
 
 **Every facade operation must snapshot its backend context once, at the start, and never re-read it
-mid-operation.** `js/storage.js` resolves `mode`, the server base URL, and the active auth
+mid-operation.** `js/accounts/storage.js` resolves `mode`, the server base URL, and the active auth
 token/session exactly once per `list/get/add/update/remove` call, and threads that snapshot through
 to completion — it does not call `isLocalMode()` or re-read the active session a second time while
 the promise is pending. Concretely: each adapter function receives `{ mode, baseUrl, token }` as an
@@ -200,7 +200,7 @@ The local/remote choice above exists to serve a concrete progression, not a stan
 
 **Deferred, not resolved here:** which remote-dependent features require a verified remote identity vs. just "some account to act as"; native desktop packaging and whether it reproduces the `file://` CORS gap; the local→remote migration UX and implementation.
 
-## 4. Explicit KVStore interface (`js/storage.js`)
+## 4. Explicit KVStore interface (`js/accounts/storage.js`)
 
 Expose a simple promise-based interface, for example:
 
@@ -246,7 +246,7 @@ The facade itself stays UI-agnostic and must not call UI helpers directly. Every
 
 If a convenience **upsert** operation is desired, name it `put(key, value)` and document it explicitly as add-or-update. Do **not** conflate it with `update` or change existing caller behavior without review.
 
-Keep authentication/token access internal to the relevant auth or remote-adapter path. Preserve callers that currently obtain a session key for client-side cryptography. `js/kvstore.js` should ultimately deal with account records and UI, not construct endpoint URLs for standard KV operations.
+Keep authentication/token access internal to the relevant auth or remote-adapter path. Preserve callers that currently obtain a session key for client-side cryptography. `js/accounts/kvstore.js` should ultimately deal with account records and UI, not construct endpoint URLs for standard KV operations.
 
 ## 5. Semantics that must be reconciled
 
@@ -281,9 +281,9 @@ interleave between the check and the write.
 
 Fix robustness issues during the migration only where demonstrably needed: rejected database-open promises, blocked upgrades, multi-tab changes, and partial failures should be surfaced without falsely reporting successful saves.
 
-Collections are the one KV data kind where the record-size assumption behind this section matters: pre-1.09, a single `collection:*` record could grow to tens of KB as entries accumulated, forcing a decrypt-modify-reencrypt-rewrite of the whole thing on every single membership change, and exposing concurrent edits to lost-update races on that one row. The `collection:*`/`membership:*` split (`docs/collection-conceptual-model-v1.08.md` §"Storage split") resolves this by keeping every KV record small and independently writable — `js/storage.js`'s `add`/`update`/`remove` are already the right shape for this; no new facade operation is needed.
+Collections are the one KV data kind where the record-size assumption behind this section matters: pre-1.09, a single `collection:*` record could grow to tens of KB as entries accumulated, forcing a decrypt-modify-reencrypt-rewrite of the whole thing on every single membership change, and exposing concurrent edits to lost-update races on that one row. The `collection:*`/`membership:*` split (`docs/collection-conceptual-model-v1.08.md` §"Storage split") resolves this by keeping every KV record small and independently writable — `js/accounts/storage.js`'s `add`/`update`/`remove` are already the right shape for this; no new facade operation is needed.
 
-## 6. Local page persistence: `js/page-store.js`
+## 6. Local page persistence: `js/files/page-store.js`
 
 This is the immediate user-facing motivation for the work. Saving an editor page into IndexedDB replaces the need for Firefox to write directly to arbitrary filesystem paths. **It does not remove or prevent a separate export-to-file feature.**
 
@@ -359,7 +359,7 @@ An IndexedDB page is restricted to the browser profile and origin that wrote it.
 
 ### 6a. Publication-status tracking on `PageRecord`
 
-A local page that has been published somewhere (CListBin/Pastebin via `js/clistbin.js`, any other
+A local page that has been published somewhere (CListBin/Pastebin via `js/services/clistbin/clistbin.js`, any other
 `binPublishers` adapter, or an ordinary social publisher such as Mastodon/Bluesky) should carry that
 fact on its own record, so an editor UI can later show "last published to X on date Y" alongside the
 page itself, instead of that information living only in a separate, harder-to-correlate KVStore
@@ -400,7 +400,7 @@ window.CList.pageStore.recordPublication(id, { service, accountId, url });
 - `url`: the published URL, exactly as returned by the publish call.
 - `publishedAt` and `revision` are **not** supplied by the caller — PageStore stamps them itself,
   reading the page's current stored `revision` fresh inside the same transaction, via the existing
-  `_pageStoreReadThenWrite()` primitive (`js/page-store-idb.js`). This keeps "record what revision was
+  `_pageStoreReadThenWrite()` primitive (`js/files/page-store-idb.js`). This keeps "record what revision was
   actually published" accurate even if the caller's own in-memory copy of the page is stale.
 - Not-found behaves like `get()`/`remove()`: returns `null`, does not throw. (A caller publishing a
   page that was deleted out from under it has nothing sensible to annotate.)
@@ -479,10 +479,10 @@ Migration requirements:
 
    Both are denylists: "exclude everything I currently know isn't an account," with everything else falling through and being shown as an account by default. This is why unrelated records (e.g. page-save test data added later under a `page:` prefix no one had added to either list) silently appeared in Manage Accounts — any future new key prefix will do the same unless someone remembers to update the list by hand. That's worth fixing properly as part of the storage refactor rather than patching the list again: flip it from a denylist to an allowlist — only show rows whose decrypted `type` matches a registered account schema in `window.CList.schemas` — which is exactly the facade/registry model this plan is already proposing (§4). Then a new data kind is invisible to the account list by construction, not by someone remembering to update a filter.
 2. **Establish a baseline:** back up data, capture a few anonymized record shapes, and create focused tests against current remote and local behavior. Do not print real secrets in test results.
-3. **Introduce `js/storage.js`:** define the facade and configuration selection; add `js/kvstore-remote.js` and `js/kvstore-local.js` using existing data and auth sessions. Expose normalized errors without changing ciphertext. **Done, 2026-10-28** — see `docs/storage-model.md`'s Implementation status table and "KVStore facade — target interface" for the shipped API (`put()` added as a first-class upsert, not deferred). `kvstore-local.js` calls `local-kvstore.js`'s IndexedDB helpers directly via a small additive export (`window.CList._localKvStore`), not through `fetch` — the global override itself is untouched and step 5 below is unaffected.
-4. **Migrate KV callers:** change `js/kvstore.js` and other modules to use `CList.storage.kv`. Preserve public login/registration methods, encryption, UI behavior, and remote non-KV requests. **Done, 2026-10-28** — all ~19 `js/kvstore.js` call sites (single-key `put`/`add`/`remove`/`update` plus the three `list()`-then-filter sites: `loadFollowing()`, the DID panel's `loadAccounts()`, `updateDid()`) now go through `window.CList.storage.kv.*`. `updateDid()`'s per-checkbox `update()` call is wrapped in its own try/catch that swallows a failure (`console.warn`) rather than aborting the loop or the later `/auth/did` PUT, preserving the original fire-and-forget-per-item behavior; same treatment for `removeDid()`'s key-delete call, which must never block DID-document removal. Verified via `node --check` and a grep audit: the only remaining raw `get_kvs`/`add_kv`/`update_kv`/`delete_kv` fetches are inside the explicitly-excluded cross-server migration block (step 3's/§3's scoped-adapter exception), keyed on `serverUrl`, not `flaskSiteUrl`. The other 8 modules named in `docs/storage-model.md`'s "Caller migration (9 files)" row (`collections.js`, `publish.js`, `tags.js`, `annotate.js`, `dynamicp2p.js`, `wordpress.js`, `mastodon.js`, `dropbox.js`) have now been checked (grepped each for the four raw endpoint names): zero hits in all 8. **Caller migration (step 4) is confirmed fully done project-wide**, not just for `kvstore.js`. A repo-wide grep confirms the only files still naming `get_kvs`/`add_kv`/`update_kv`/`delete_kv` are `kvstore-remote.js`, `kvstore-local.js`, and `kvstore.js`'s explicitly-excluded cross-server migration block.
+3. **Introduce `js/accounts/storage.js`:** define the facade and configuration selection; add `js/accounts/kvstore-remote.js` and `js/accounts/kvstore-local.js` using existing data and auth sessions. Expose normalized errors without changing ciphertext. **Done, 2026-10-28** — see `docs/storage-model.md`'s Implementation status table and "KVStore facade — target interface" for the shipped API (`put()` added as a first-class upsert, not deferred). `kvstore-local.js` calls `local-kvstore.js`'s IndexedDB helpers directly via a small additive export (`window.CList._localKvStore`), not through `fetch` — the global override itself is untouched and step 5 below is unaffected.
+4. **Migrate KV callers:** change `js/accounts/kvstore.js` and other modules to use `CList.storage.kv`. Preserve public login/registration methods, encryption, UI behavior, and remote non-KV requests. **Done, 2026-10-28** — all ~19 `js/accounts/kvstore.js` call sites (single-key `put`/`add`/`remove`/`update` plus the three `list()`-then-filter sites: `loadFollowing()`, the DID panel's `loadAccounts()`, `updateDid()`) now go through `window.CList.storage.kv.*`. `updateDid()`'s per-checkbox `update()` call is wrapped in its own try/catch that swallows a failure (`console.warn`) rather than aborting the loop or the later `/auth/did` PUT, preserving the original fire-and-forget-per-item behavior; same treatment for `removeDid()`'s key-delete call, which must never block DID-document removal. Verified via `node --check` and a grep audit: the only remaining raw `get_kvs`/`add_kv`/`update_kv`/`delete_kv` fetches are inside the explicitly-excluded cross-server migration block (step 3's/§3's scoped-adapter exception), keyed on `serverUrl`, not `flaskSiteUrl`. The other 8 modules named in `docs/storage-model.md`'s "Caller migration (9 files)" row (`collections.js`, `publish.js`, `tags.js`, `annotate.js`, `dynamicp2p.js`, `wordpress.js`, `mastodon.js`, `dropbox.js`) have now been checked (grepped each for the four raw endpoint names): zero hits in all 8. **Caller migration (step 4) is confirmed fully done project-wide**, not just for `kvstore.js`. A repo-wide grep confirms the only files still naming `get_kvs`/`add_kv`/`update_kv`/`delete_kv` are `kvstore-remote.js`, `kvstore-local.js`, and `kvstore.js`'s explicitly-excluded cross-server migration block.
 5. **Remove interception safely:** `local-kvstore.js`'s global `window.fetch` override is not just KV plumbing — it is also the *only* thing currently answering local registration and login requests (they're HTTP calls to the `http://local.clist` sentinel, intercepted the same way KV calls are). Before removing the override, `kvstore-local.js` (or an equivalent explicit module) must already implement local register/login directly against IndexedDB — not routed through `fetch` at all — and that replacement must be in place and tested *first*. Only once (a) every KV call site is migrated (step 4) and (b) local register/login has a working non-`fetch` implementation, remove the global `window.fetch` wrapper. Skipping (b) means local auth silently starts issuing a real network request to `http://local.clist`, which fails. Retain `CList.isLocalMode()` or migrate its callers to a compatible capability check so local-only feature restrictions remain correct. **Status, 2026-10-28:** (a) is done — all 9 caller files (`kvstore.js` plus the other 8) confirmed migrated, see step 4. **(b) is now done too, 2026-10-28** — `kvstore.js`'s `KVregisterWithCredentials`/`KVloginWithCredentials` call `window.CList._localKvStore.registerUser`/`loginUser` directly when `isLocalMode()` is true, bypassing `fetch` entirely; verified via `node --check` on both files (no browser-level regression test performed — that's step 7, still deferred). The global `window.fetch` override itself has **not** been removed — the plan's own text above requires it be "in place and tested *first*," and step 7's regression testing hasn't happened, so the override is left in place as a no-longer-load-bearing safety net pending that testing, rather than removed on the strength of a syntax check alone.
-6. **Add PageStore:** implement `js/page-store.js` and `js/page-store-idb.js`; wire editor integration through the `window.CList.savers`/`window.CList.loaders` registries as described in §6, not per-editor hooks, then add page listing and export/import using existing button/error conventions. As a later, separately approved step, add `recordPublication()` (§6a) and wire its two `publish.js` call sites. **Mostly done, found already implemented 2026-10-28** (not part of this plan revision's own work — discovered during a status cross-check, so treat as unreviewed by this doc until confirmed with the user): `js/page-store.js`/`js/page-store-idb.js` exist and are loaded in `index.html`; `save`/`get`/`list`/`remove` are wired into `window.CList.savers` ("Save to CList (local)") and `window.CList.loaders` ("CList (local)"), including `RevisionConflict` handling in the saver. `recordPublication()` (§6a) is implemented and wired into both named `publish.js` call sites exactly as specified. **Export/import UI added 2026-10-28** (see "Changes in 1.6" above): "Export all pages" and "Import pages..." buttons on the "CList (local)" loader call `exportPages()`/`importPages()` — the page-library backup/restore path (§6, §7 item 4) is now fully wired, closing out step 6.
+6. **Add PageStore:** implement `js/files/page-store.js` and `js/files/page-store-idb.js`; wire editor integration through the `window.CList.savers`/`window.CList.loaders` registries as described in §6, not per-editor hooks, then add page listing and export/import using existing button/error conventions. As a later, separately approved step, add `recordPublication()` (§6a) and wire its two `publish.js` call sites. **Mostly done, found already implemented 2026-10-28** (not part of this plan revision's own work — discovered during a status cross-check, so treat as unreviewed by this doc until confirmed with the user): `js/files/page-store.js`/`js/files/page-store-idb.js` exist and are loaded in `index.html`; `save`/`get`/`list`/`remove` are wired into `window.CList.savers` ("Save to CList (local)") and `window.CList.loaders` ("CList (local)"), including `RevisionConflict` handling in the saver. `recordPublication()` (§6a) is implemented and wired into both named `publish.js` call sites exactly as specified. **Export/import UI added 2026-10-28** (see "Changes in 1.6" above): "Export all pages" and "Import pages..." buttons on the "CList (local)" loader call `exportPages()`/`importPages()` — the page-library backup/restore path (§6, §7 item 4) is now fully wired, closing out step 6.
 7. **Regression test both modes:** verify browser reload, account switching, different tabs, offline KV reads in local mode, remote KV reads when online, failed network requests, missing session keys, and error responses. Treat local pages as available regardless of KV mode.
 8. **Document actual changes:** provide a file-by-file change summary, compatibility notes, manual tests, and any issues intentionally deferred. Avoid unrelated refactoring. **Done, 2026-10-28** — see `docs/storage-migration-summary.md`.
 
@@ -532,7 +532,7 @@ Do **not** change the remote Flask API without necessity; do **not** move DID do
 
 Claude should inspect the current editor-management code before selecting exact integration points. The provided `routes.py` is sufficient to define the existing server KV contract, but it is not sufficient to enumerate every KV record actually present in live databases. Any proposed new key conventions, per-user page namespaces, remote page synchronization, or page encryption should be presented as a separate decision rather than silently introduced.
 
-Referential-membership resolution (a collection's member living in PageStore, or vice versa via a page's `references`) is resolved design, not an open boundary question — see `docs/collection-conceptual-model-v1.08.md` — but implementation of that resolution belongs in `collections.js`, never inside `js/storage.js` or `js/page-store.js`. Those two keep no knowledge of each other.
+Referential-membership resolution (a collection's member living in PageStore, or vice versa via a page's `references`) is resolved design, not an open boundary question — see `docs/collection-conceptual-model-v1.08.md` — but implementation of that resolution belongs in `collections.js`, never inside `js/accounts/storage.js` or `js/files/page-store.js`. Those two keep no knowledge of each other.
 
 **Explicitly deferred: the editor-state contract for page identity.** This plan defines how a page
 *record* behaves (§6's save/revision semantics) but deliberately does not define what happens to the
@@ -566,7 +566,7 @@ an existing remote My Pages document into local storage — is still open and st
 ## Source material consulted
 
 - Supplied `local-kvstore.js` and `routes.py` in this conversation (authoritative for the supplied code, not proof of a deployed server version).
-- CList public `js/kvstore.js`: https://raw.githubusercontent.com/Downes/CList/main/js/kvstore.js (reviewed 27 October 2026).
-- CList public `js/local-kvstore.js`: https://raw.githubusercontent.com/Downes/CList/main/js/local-kvstore.js (reviewed 27 October 2026).
+- CList public `js/accounts/kvstore.js`: https://raw.githubusercontent.com/Downes/CList/main/js/accounts/kvstore.js (reviewed 27 October 2026).
+- CList public `js/accounts/local-kvstore.js`: https://raw.githubusercontent.com/Downes/CList/main/js/accounts/local-kvstore.js (reviewed 27 October 2026).
 - CList repository: https://github.com/Downes/CList (reviewed 27 October 2026).
 
