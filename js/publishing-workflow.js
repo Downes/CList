@@ -7,7 +7,7 @@
  * @param {CListPublishingDependencies} dependencies
  * @returns {Promise<CListPublishingOutcome>}
  */
-async function runPublishingWorkflow(request, { accounts, publishers, parseAccount, toText, annotationSession, onUpdate = () => {} }) {
+async function runPublishingWorkflow(request, { accounts, publishers, parseAccount, toText, annotationSession, captureService, onUpdate = () => {} }) {
     const snapshot = structuredClone(request);
     const capturedSession = annotationSession && structuredClone(annotationSession);
     const handlers = { ...publishers };
@@ -16,7 +16,7 @@ async function runPublishingWorkflow(request, { accounts, publishers, parseAccou
         const data = record && parseAccount(record);
         if (!data || !(data.permissions || '').includes('w')) return null;
         const limit = parseInt(data.maxlength, 10);
-        return { key, data: structuredClone(data), charLimit: !isNaN(limit) && limit > 0 ? limit : Infinity };
+        return { key, data: structuredClone(data), serviceUse: captureService?.(data.type), charLimit: !isNaN(limit) && limit > 0 ? limit : Infinity };
     }).filter(Boolean).sort((a, b) => b.charLimit - a.charLimit);
     if (!targets.length) throw new Error('No valid publishing account is selected.');
 
@@ -27,7 +27,7 @@ async function runPublishingWorkflow(request, { accounts, publishers, parseAccou
     onUpdate({ type: 'started', destinations: structuredClone(results) });
     let primaryUrl = null;
     for (let index = 0; index < targets.length; index++) {
-        const { key, data, charLimit } = targets[index];
+        const { key, data, charLimit, serviceUse } = targets[index];
         const result = results[index];
         const handler = handlers[data.type];
         if (typeof handler?.publish !== 'function') {
@@ -65,7 +65,9 @@ async function runPublishingWorkflow(request, { accounts, publishers, parseAccou
 
         let url;
         try {
+            serviceUse?.assert();
             url = await handler.publish(data, snapshot.title, content, structuredClone(snapshot.references), {
+                assertCurrent: () => serviceUse?.assert(),
                 tags: structuredClone(snapshot.tags || []), annotationSession: capturedSession && structuredClone(capturedSession),
                 onTargetResult: receipt => {
                     (result.targetResults ||= []).push(structuredClone(receipt));

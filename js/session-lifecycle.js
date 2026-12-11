@@ -1,31 +1,53 @@
 // Startup/storage-event restoration and logout share a captured request lifetime.
 function createSessionLifecycle(deps,view) {
-    let generation=0,loggingOut=false,lastCleared=null,startedAt=0;
+    let generation=0,loggingOut=false,lastCleared=null,startedAt=0,pendingRestore=null;
+    let restoreChanged,changed=new Promise(resolve=>{restoreChanged=resolve;});
     const timings={};
     const summary=(phase,error=null,stage=null)=>{const elapsedMs=Math.max(0,deps.now()-startedAt);if(stage)timings[stage]=elapsedMs;window.CList.state.sessionLifecycle={generation,phase,error,stage,elapsedMs,timings:{...timings}};window.CList.ui.startupRecovery?.update(phase,stage);};
     const snapshotCurrent=snapshot=>{try{return JSON.stringify(sessionSnapshot(deps))===JSON.stringify(snapshot);}catch{return false;}};
-    const restore=async({delay=0,navigate=false}={})=>{
-        if(loggingOut)return;const request=++generation;let snapshot,validated=false;
+    const runRestore=async({delay=0,navigate=false}={})=>{
+        if(loggingOut)return;const request=++generation;let snapshot,validated=false,accountGuard=null;
+        let discoveryNotified=false;
+        const finishDiscovery=(accounts=null)=>{if(!discoveryNotified){
+            discoveryNotified=true;let types=null;
+            if(accounts){const parsed=accounts.map(deps.parse);if(parsed.every(data=>typeof data?.type==='string'&&data.type&&data.type!=='bad'))types=[...new Set(parsed.map(data=>data.type))];}
+            deps.accountDiscoverySettled?.(types, deps.disabledTypes?.());
+        }};
         try{
             snapshot=sessionSnapshot(deps);const current=()=>generation===request&&!loggingOut&&snapshotCurrent(snapshot);
             const assertCurrent=()=>{if(!current()||!sessionSnapshotValid(snapshot,deps.now()))throw new Error('Session restoration expired.');};
             const reader=deps.reader();startedAt=deps.now();for(const key of Object.keys(timings))delete timings[key];summary('restoring',null,'key');
             if(!sessionSnapshotValid(snapshot,deps.now())){
-                view.guest();summary('guest');
+                finishDiscovery([]);view.guest();summary('guest');
                 const message=deps.get(deps.keys.LOGOUT_MESSAGE);if(message){deps.remove(deps.keys.LOGOUT_MESSAGE);view.notice(message);}return;
             }
             if(delay)await deps.wait(delay);assertCurrent();
-            const accounts=await readRestoredAccounts(snapshot,{...deps,current,assertCurrent,validated(){validated=true;view.authenticated();summary('restoring',null,window.CList.startup?.phase() !== 'ready' && window.CList.startup ? 'features' : 'accounts');},accountsStarting(){summary('restoring',null,'accounts');}});
-            assertCurrent();view.accounts(accounts);summary('ready',null,'complete');
+            const accounts=await readRestoredAccounts(snapshot,{...deps,current,assertCurrent,validated(){validated=true;view.authenticated();summary('restoring',null,window.CList.startup?.phase() !== 'ready' && window.CList.startup ? 'foundation' : 'accounts');},accountsStarting(){accountGuard=deps.captureReconciliation?.(current)||current;summary('restoring',null,'accounts');}});
+            assertCurrent();finishDiscovery(accounts);
+            if(deps.prepareAccountView){summary('restoring',null,'features');await deps.prepareAccountView();}
+            assertCurrent();
+            if(deps.reconcile){
+                const installed=await deps.reconcile(async()=>accounts,values=>view.accounts(values),accountGuard||current);
+                assertCurrent();summary('ready',null,'complete');if(!installed)return;
+            }else{view.accounts(accounts);summary('ready',null,'complete');}
             if(navigate&&deps.reader()===reader){await deps.navigate();assertCurrent();}
         }catch(error){
             if(generation!==request||(snapshot&&!snapshotCurrent(snapshot)))return;
+            if(accountGuard&&!accountGuard()){summary('ready',null,'complete');return;}
             console.error('Session restoration failed:',error);if(!validated||!sessionSnapshotValid(snapshot,deps.now()))view.guest();summary('failed',error.message);
             view.failed(error.message,()=>{if(generation===request&&(!snapshot||snapshotCurrent(snapshot)))return restore();});
-        }
+        }finally{finishDiscovery();}
+    };
+    const restore=options=>{
+        pendingRestore=runRestore(options);restoreChanged();
+        changed=new Promise(resolve=>{restoreChanged=resolve;});
+        return pendingRestore;
+    };
+    const whenRestored=async()=>{
+        while(pendingRestore){const captured=pendingRestore;await Promise.race([captured,changed]);if(captured===pendingRestore)return;}
     };
     const logout=({preserveDrafts=false}={})=>{
-        if(loggingOut||(lastCleared&&snapshotCurrent(lastCleared)))return;generation++;deps.invalidateAuth();let snapshot,cleared;
+        if(loggingOut||(lastCleared&&snapshotCurrent(lastCleared)))return;generation++;pendingRestore=null;restoreChanged();deps.accountDiscoverySettled?.();deps.invalidateAuth();let snapshot,cleared;
         try{
             snapshot=sessionSnapshot(deps);loggingOut=true;summary('logging-out');
             const result=clearCapturedSession(snapshot,{...deps,preserveDrafts});cleared=lastCleared=sessionSnapshot(deps);view.guest();summary('logged-out');
@@ -37,7 +59,7 @@ function createSessionLifecycle(deps,view) {
             else view.failed('Logout could not finish: '+error.message,snapshot?()=>{if(snapshotCurrent(snapshot))return logout({preserveDrafts});}:null);
         }finally{loggingOut=false;}
     };
-    return {restore,logout};
+    return {restore,logout,whenRestored};
 }
 let _sessionLifecycle=null;
 function sessionLifecycle(){
@@ -45,7 +67,13 @@ function sessionLifecycle(){
         keys:window.CList.keys,server:()=>window.CList.config.flaskSiteUrl,local:()=>!!window.CList.isLocalMode(),epoch:()=>window.CList.state.authEpoch||0,
         cookie:(...args)=>getSiteSpecificCookie(...args),deleteCookie:(...args)=>deleteSiteSpecificCookie(...args),
         get:key=>sessionStorage.getItem(key),set:(key,value)=>sessionStorage.setItem(key,value),remove:key=>sessionStorage.removeItem(key),listKeys:()=>Object.keys(sessionStorage),
-        prepareAccounts:()=>window.CList.startup?.whenFeaturesReady(),getKey:site=>getEncKey(site),load:session=>loadAccountRecords(session),parse:account=>parseAccountValue(account),now:()=>Date.now(),wait:ms=>new Promise(resolve=>setTimeout(resolve,ms)),
+        captureReconciliation:current=>captureAccountReconciliation(current),
+        reconcile:(...args)=>reconcileAccountRecords(...args),
+        prepareAccounts:()=>window.CList.startup?.whenFoundationReady?.()||window.CList.startup?.whenFeaturesReady(),
+        prepareAccountView:()=>window.CList.startup?.whenFeaturesReady(),
+        disabledTypes:()=>typeof serviceTypeDisabledTypes === 'function' ? serviceTypeDisabledTypes() : null,
+        accountDiscoverySettled:(types,disabled)=>window.CList.startup?.accountDiscoverySettled?.(types,disabled),
+        getKey:site=>getEncKey(site),load:session=>loadAccountRecords(session),parse:account=>parseAccountValue(account),now:()=>Date.now(),wait:ms=>new Promise(resolve=>setTimeout(resolve,ms)),
         reader:()=>window.CList.state.reader?.requestId??0,navigate:()=>playRead(),reload:()=>window.location.reload(),
         invalidateAuth(){window.CList.state.authEpoch=(window.CList.state.authEpoch||0)+1;if(typeof cancelAuthForLogout==='function')cancelAuthForLogout();}
     },window.CList.ui.sessionLifecycle);

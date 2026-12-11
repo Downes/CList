@@ -27,13 +27,16 @@ let _bskyToken = null;
 let _bskyDid   = null;
 let _bskyPds   = null;
 
-async function resolveBlueskyPds(handle) {
+async function resolveBlueskyPds(handle, assertCurrent = () => {}) {
+    const serviceUse = window.CList.serviceAccess?.capture('Bluesky');
+    serviceUse?.assert(); assertCurrent();
     const resolveResp = await fetch(
         `https://bsky.social/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`
     );
     if (!resolveResp.ok) throw new Error(`Could not resolve handle ${handle}: ${resolveResp.statusText}`);
     const { did } = await resolveResp.json();
 
+    serviceUse?.assert(); assertCurrent();
     const didResp = await fetch(`https://plc.directory/${did}`);
     if (!didResp.ok) throw new Error(`Could not fetch DID document for ${handle}: ${didResp.statusText}`);
     const didDoc = await didResp.json();
@@ -144,8 +147,11 @@ async function submitBlueskyPost(content, responseDiv, replyContentId = null, pa
     const result = document.getElementById(responseDiv);
     if (result) result.innerHTML = '';
     try {
+        const serviceUse = window.CList.serviceAccess?.capture('Bluesky');
+        serviceUse?.assert();
         const session = publishingSession || await createBlueskySession();
         const url = await publishBlueskyRecord(session, content, reply, {
+            assertCurrent: () => serviceUse?.assert(),
             onWarning: message => { if (result) showPostMessage(result, message); },
         });
         if (result) {

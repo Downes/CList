@@ -136,37 +136,6 @@ function _insertIntoTinymce(html) {
     }
 }
 
-/** Collect source attribution into the document reference list.
- * @returns {CListReference|undefined} */
-function createReference(statusID, editorDiv) {
-    const statusSpecific = document.getElementById(statusID);
-    const reference = statusSpecific?.reference;
-    if (!reference) {
-        console.error("Reference data not found for statusID:", statusID);
-        return;
-    }
-    pushReference(reference);
-    return reference;
-}
-
-// Pushes and displays an already-resolved reference (no DOM lookup) — for
-// insertLink/insertLinkVia, where the reference may come from a dragged-from window or a
-// feed entry no longer on screen, rather than a live .statusSpecific element.
-/** Add attribution to the document list and refresh its References panel only.
- * @param {CListReference} reference
- * @returns {CListReference|null} */
-function pushAndDisplayReference(reference, editorDiv) {
-    if (!reference) return null;
-    pushReference(reference);
-    displayReferences(editorDiv);
-    return reference;
-}
-
-function displayReferences(_editorDiv) {
-    _renderReferencesPanel();
-}
-
-
 // tinymce-config.js
 
 const _dm = document.documentElement.classList.contains('dark-mode');

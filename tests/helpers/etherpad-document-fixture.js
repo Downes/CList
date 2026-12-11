@@ -40,6 +40,19 @@ function etherpadDocumentFixture() {
     };
 }
 const etherpadDocumentCases = [
+ ['Etherpad link sharing remains available with Chat globals absent',async check=>{
+ const f=etherpadDocumentFixture();await f.mount();await f.api().open('Existing');
+ const previous={activeDiscussionName:globalThis.activeDiscussionName,connections:globalThis.connections,sendMessage:globalThis.sendMessage,ensureP2pSession:globalThis.ensureP2pSession};
+ const startup=window.CList.startup;let opens=0;
+ try{delete globalThis.activeDiscussionName;delete globalThis.connections;delete globalThis.sendMessage;
+ document.getElementById('chat-messages')?.remove();globalThis.ensureP2pSession=()=>{opens++;throw Error('Unexpected Chat initialization');};
+ window.CList.startup={ensureGroups:()=>{opens++;throw Error('Unexpected Chat loading');}};
+ const before=f.calls.length,url=await f.api().share();
+ check(url.includes('/p/Existing')&&f.cards.length===1,'ordinary pad link/card works without Chat');
+ check(f.messages.length===0&&opens===0,'no Chat loading/session/message side effects');
+ check(f.calls.length===before,'displaying a link requires no additional service write');
+ }finally{Object.assign(globalThis,previous);window.CList.startup=startup;f.dispose();}
+ }],
     ['Create captures request, seeds only new empty pads and consumes pending content once', async check => {
         const f = etherpadDocumentFixture(); await f.mount(); const gate = etherpadDocumentGate();
         f.behavior.createAuthorIfNotExistsFor = () => gate.promise;

@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8"><title>Captured feed Share to chat</title>
+<pre id="result">Running…</pre>
+<script>window.CList={};</script>
+<script src="../js/dynamicp2p_share_view.js?v=2026-12-10.20"></script>
+<script src="../js/chat-entry.js?v=2026-12-10.20"></script>
+<script src="helpers/chat-share-entry-fixture.js?v=2026-12-10.20"></script>
+<script>
+(async()=>{let count=0;const result=document.getElementById('result');try{
+for(const [name,run] of chatShareEntryCases)await run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;});
+previousChatItemRoot?.remove();result.textContent='PASS: '+count+' checks';}catch(error){console.error(error);result.textContent='FAIL: '+error.message;}})();
+</script>

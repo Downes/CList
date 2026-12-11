@@ -1,5 +1,6 @@
 // Discord reads use a selected account and captured bridge headers, not a module channel.
 async function requestDiscordMessages(channel, headers, signal, fetcher) {
+    window.CList.serviceAccess?.capture('Discord').assert();
     if (!channel) return [];
     const response = await fetcher(`${DISCORD_BRIDGE_URL}/messages?channel=${encodeURIComponent(channel)}`, { headers, signal });
     if (!response.ok) throw new Error(`Bridge request failed: HTTP ${response.status}`);

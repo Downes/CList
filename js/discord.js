@@ -28,8 +28,12 @@ const DISCORD_BRIDGE_URL = 'https://discord.mooc.ca';
         /** @param {CListAccountData} accountData
          * @param {string} title
          * @param {string} content
+         * @param {CListReference[]} [refs]
+         * @param {CListPublisherOptions} [options]
          * @returns {Promise<CListPublisherResult>} */
-        publish: async (accountData, title, content) => {
+        publish: async (accountData, title, content, refs = [], options = {}) => {
+            window.CList.serviceAccess?.capture('Discord').assert();
+            options.assertCurrent?.();
             if (!accountData.channel) throw new Error('This Discord account has no channel configured.');
             const resp = await fetch(`${DISCORD_BRIDGE_URL}/send`, {
                 method: 'POST',

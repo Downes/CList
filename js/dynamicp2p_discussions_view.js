@@ -12,7 +12,7 @@ function createP2pDiscussionsView(doc = document) {
             clear();
             items.forEach((item, index) => {
                 const row = doc.createElement('li'), button = doc.createElement('button');
-                row.style.listStyleType = 'none'; button.type = 'button'; button.className = 'btn';
+                row.style.listStyleType = 'none'; button.type = 'button'; button.className = 'btn-small';
                 button.textContent = 'Join ' + item.name; button.onclick = () => join(index);
                 const status = doc.createElement('span'); status.className = 'list-tip'; status.setAttribute('role', 'status');
                 row.append(button, status); root.appendChild(row); rows.push({ node: row, button, status });
@@ -23,7 +23,7 @@ function createP2pDiscussionsView(doc = document) {
         joinFailed(index, error) { if (rows[index]) { rows[index].status.className = 'error-message'; rows[index].status.textContent = error.message || String(error); } },
         failed(error, retry) {
             clear(); showServiceError(root, 'Could not load discussions', error.message || String(error));
-            const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn btn-small';
+            const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn-small';
             button.textContent = 'Retry'; button.onclick = retry;
             const row = doc.createElement('li'); row.appendChild(button); root.appendChild(row);
             rows.push({ node: row, button });

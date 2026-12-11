@@ -9,7 +9,7 @@ async function finishAuthSetup(attempt,panel) {
     };
     /** @type {CListPostLoginPlan} */
     const plan={session,steps:[],discover:attempt.input.mode==='register',discovered:false,discoveryError:null};
-    let pending=false,refreshError=null,shown=false;
+    let pending=false,refreshError=null,shown=false,preferencesPrepared=false;
     const readerVersion=()=>window.CList.state.reader?.requestId??0,initialReader=readerVersion();
     /** @returns {CListPostLoginState} */
     const summary=()=>{
@@ -18,12 +18,16 @@ async function finishAuthSetup(attempt,panel) {
             uncertainServices:plan.steps.filter(step=>step.registration==='uncertain'&&!['accepted','existing'].includes(step.record)).map(step=>({key:step.key,label:step.label}))};
     };
     const publish=()=>{assertCurrent();window.CList.state.postLoginSetup=summary();};
-    const deps={assertCurrent,fetch:(...args)=>fetch(...args),list:()=>window.CList.storage.kv.list(),add:(...args)=>window.CList.storage.kv.add(...args),encrypt:(...args)=>encryptWithKey(...args),
+    const deps={assertCurrent,captureService:step=>step.data.type==='Annotate'?window.CList.serviceAccess?.capture('Annotate'):null,fetch:(...args)=>fetch(...args),list:()=>window.CList.storage.kv.list(),add:(...args)=>window.CList.storage.kv.add(...args),encrypt:(...args)=>encryptWithKey(...args),
         discover:()=>discoverPublicFeedSetup(defaults.LOCALRSS,{assertCurrent,fetch:(...args)=>fetch(...args)}),failed:error=>console.error('Account setup step failed:',error)};
     const refresh=async()=>{
-        const accounts=await loadAccountRecords({...session,isCurrent:()=>{try{assertCurrent();return true;}catch{return false;}}});assertCurrent();
-        if(accounts.length&&accounts.every(account=>parseAccountValue(account)?.type==='bad'))throw new Error('Saved accounts could not be decrypted. Check the session key before continuing.');
-        window.CList.accounts=accounts;updateUIVisibility();populateReadAccountList(accounts);populatePostOptions(accounts);
+        const current=()=>{try{assertCurrent();return true;}catch{return false;}};
+        const installed=await reconcileAccountRecords(()=>loadAccountRecords({...session,isCurrent:current}),accounts=>{
+            assertCurrent();
+            if(accounts.length&&accounts.every(account=>parseAccountValue(account)?.type==='bad'))throw new Error('Saved accounts could not be decrypted. Check the session key before continuing.');
+            window.CList.accounts=accounts;updateUIVisibility();populateReadAccountList(accounts);populatePostOptions(accounts);
+        },current);
+        if(!installed){if(current())throw new Error('Account setup completed, but a newer account list was installed. Refresh accounts to review it.');return;}
         if(!shown&&readerVersion()===initialReader){shown=true;await playRead();assertCurrent();if(plan.discover&&readerVersion()===initialReader)window.CList.ui.postLogin.welcome(window.CList.ui.view.feedContainer);}
     };
     const work=async(kind='run',key=null)=>{
@@ -31,6 +35,11 @@ async function finishAuthSetup(attempt,panel) {
         pending=true;refreshError=null;window.CList.ui.postLogin.busy(owner.dialog,true);publish();
         try{
             if(!session.encKey){session.encKey=await getEncKey(session.storeUrl);assertCurrent();if(!session.encKey)throw new Error('The session encryption key is unavailable.');}
+            if(!preferencesPrepared){
+                if (typeof serviceTypePreferenceSnapshot !== 'function' || serviceTypePreferenceSnapshot().phase !== 'ready') await loadAccountRecords({...session,isCurrent:()=>{try{assertCurrent();return true;}catch{return false;}}});assertCurrent();
+                preferencesPrepared=true;
+                plan.steps=plan.steps.filter(step=>step.data.type!=='Annotate'||step.registration==='accepted'||step.record!=='ready'||window.CList.serviceAccess?.capture('Annotate').current()!==false);
+            }
             if(kind==='service'){
                 const step=plan.steps.find(item=>item.key===key);if(!step||step.registration!=='uncertain')return;step.registration='ready';
             }
@@ -59,4 +68,25 @@ async function finishAuthSetup(attempt,panel) {
         for(const descriptor of descriptors.filter(Boolean))plan.steps.push(postLoginStep(descriptor));
     }
     return work();
+}
+
+// Default account metadata stays available before optional service registration.
+
+function clistbinSetupAccount(defaults) {
+    if (!defaults.PASTEBIN) return null;
+    const key=defaults.PASTEBIN;
+    return {key,label:'CListBin',data:{type:'CListBin',instance:key,title:'pastebin.mooc.ca',permissions:'b'}};
+}
+
+// Captured default used by post-login setup; the generic workflow owns receipts/storage.
+function collabSetupAccount(defaults) {
+    if (!defaults.COLLAB) return null;
+    const base=defaults.COLLAB;const key=base.replace(/^http/,'ws');
+    return {key,label:'Collaborative editor',registerUrl:base.replace(/\/$/,'')+'/api/register',data:{type:'Collab',instance:key,title:'collab.mooc.ca',permissions:'e'}};
+}
+
+function annotationSetupAccount(defaults) {
+    if (!defaults.ANNOTATIONS) return null;
+    const key=defaults.ANNOTATIONS;
+    return {key,label:'Annotations',registerUrl:key.replace(/\/$/,'')+'/api/register',data:{type:'Annotate',instance:key,title:key.replace('https://',''),permissions:'rw'}};
 }

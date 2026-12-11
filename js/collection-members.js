@@ -74,7 +74,7 @@ function _renderCollectionItems(col, token, encKey, countSpan, itemsDiv, isCurre
                 const event = await getCalendarEvent(item.eventId, owner.session);
                 if (!valid()) return;
                 if (!event) throw new Error('That event could not be found.');
-                window.openEventEditor({ session: owner.session, collection: col }, event);
+                await window.openEventEditor({ session: owner.session, collection: col }, event, valid);
             } catch (error) { window.CList.ui.collectionMembers.error(error); }
         },
     });

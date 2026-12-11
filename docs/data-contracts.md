@@ -31,6 +31,25 @@ conceptual collection model or introduce a storage migration. Native local page
 records remain separate from `CListPublishedPageRecord`, the subsequently added
 contract for published page metadata.
 
+`CListAccountTypeDescriptor` and `CListServiceCatalog` describe trusted recognition
+metadata/API. Descriptors are detached, frozen type/label/icon projections; lookup
+accepts string types without coercion. This is not account authorization, runtime
+schema validation or loading policy. Account record shapes/extension properties
+and encrypted storage remain unchanged. New integrations must register recognition
+metadata before their accounts are read, in addition to existing form schemas.
+
+S03 adds `CListFeatureGroup`, `CListFeatureSelection`, `CListFeaturePlan` and
+`CListFeatureLoader` for trusted local-script definitions, dependency resolution
+and private serialized loading. These are separate from service/account metadata
+and runtime dispatch. Group resolution does not authorize or activate a service;
+startup still requests all groups. Existing startup public progress fields are
+retained; pending promises and accepted-file sets remain private. S04 adds the
+optional boolean `foundation` group flag, resolved plan foundation selection and
+loader `loadFoundation()`/`foundationCount`. Foundation must resolve to a prefix
+of full evaluation order. Public startup phases add `loading-foundation` and
+`discovering-accounts`; readiness/discovery promises and account snapshots remain
+private. Discovery settlement is not account acceptance or authorization.
+
 Annotation target/field operations reuse `CListReference` live objects. Its `id`
 is nullable for the existing standalone draft; the native file format is unchanged.
 `annotate_draft_state.js` resolves the first document reference or the private
@@ -810,7 +829,13 @@ activity/reopen checks ownership. Discussion publication, popup/share
 and collaboration-card workflows remain separate migration work.
 
 `CListDiscussionEntry` is a detached literal name/peerId pair, normalized from
-validated directory responses. Additional service fields are not used by the
+validated directory responses. The room-directory wire contract now carries
+`application` and `joinInfo`; the P2P adapter accepts `application: 'p2p-chat'`
+with a nonempty `joinInfo.peerId`, then produces the same internal name/peerId pair.
+Other applications are filtered from P2P Join choices. Create/heartbeat requests
+send that application and join information. A `Discussions` account selects the
+directory via its instance URL; this is separate from a PeerJS session identity.
+Additional service fields are not used by the
 listing. `CListDiscussionListState` exposes phase/count/joiningCount only. Captured
 directory endpoint, credentials, source fingerprint, entries, accepted peers and
 pending Join targets stay private. HTTP 401 maps to login feedback; malformed or
@@ -1893,3 +1918,334 @@ error only. The startup coordinator, promises and callbacks live on
 captured key and renders identity before awaiting registry readiness. Account
 reads and schema filtering start only afterward, rechecking the original session.
 No account/collection/reference formats or stored records change.
+
+`CListEnsureFeatureGroups` documents the S05a readiness callback contract. Its optional
+IDs are trusted manifest selections (null means transitional eager-all); the private
+ownership predicate is checked before/after waits. false means obsolete caller;
+errors propagate to caller views. No account shape, storage key or public reader
+state field changes. Readiness does not confer permission or initialize a service.
+
+S05b reuses `CListAccountSession.isCurrent` for private generic-form ownership through
+readiness and prepareSave. `saveAccount` clones the request before waiting, then
+looks up the registered hook. No account/schema/factory request or stored shape is
+changed; the form snapshot/predicate remains outside shared presentation state.
+
+S05c changes no stored OAuth result/receipt or form/request shapes. Optional injected
+controller `prepare(current)` dependencies use shared code readiness, returning false
+for expired ownership and throwing load failures. The callback controller may return
+`{status:'expired'}` when ownership expires during that wait, without consuming the
+result/receipt. Captured providers, form requests and readiness promises stay private;
+no service dispatch, token or credential is added to presentation state.
+
+S05d uses private editor-readiness predicates capturing session identity and, when
+present in the account registry, the selected account record value. Existing
+`CListEditorSwitchState` fields/phases are retained; expired pending mounts settle
+`idle`. Carried content, account snapshots and readiness promises remain private.
+No persisted account/editor/draft representation or handler signature changes.
+
+S05e reuses `CListAccountRecord[]` without altering stored/parsed representations.
+`reconcileAccountRecords` accepts explicit read/synchronous-install callbacks and an
+optional owner predicate, returning `Promise<boolean>` (false means superseded).
+Auth/adapter/registry captures, pending read promises and registry owner predicates
+stay private; the latter use a WeakMap keyed by installed record arrays. No tokens,
+keys, account bodies or new fields enter serializable presentation state. A confirmed
+empty list is a valid owned cache result. Installation errors propagate separately
+from an accepted write's receipt; reconciliation never repeats that write.
+
+S06 adds optional trusted `CListFeatureGroup.accountType`, used by Mastodon and
+Bluesky as of S07,
+and `forAccountTypes`/`loadAccountTypes` methods on the plan/loader. null means unknown
+(conservatively all); [] means known empty. Account record types are projected into
+private string arrays; unreadable records return null, not an empty allowlist.
+`CListEnsureAccountTypes` documents explicit captured/candidate readiness; the existing
+`ensureGroups(null)` now follows installed account types. No stored account, token,
+receipt or public enabled-preference shape changes. Feature progress total denotes
+all available manifest scripts, not a requirement that loaded equals total at ready.
+
+S07 only marks the existing Bluesky group optional under the same contract; it adds
+no account fields, session storage, preference key or handler signature. All configured
+accounts still default enabled; explicit disable preferences remain S08.
+
+S08a defines `CListServiceTypePreferences` as the version-one encrypted system body
+`{clistServiceTypePreferences:1,disabledTypes:string[]}` with open-ended extension
+fields and unknown type IDs preserved. It is separate from account records and
+permissions. Missing record defaults enabled; malformed/future data does not.
+`CListServicePreferenceSnapshot`/`Receipt` retain exact ciphertext for original-session
+read-only recovery. `CListServicePreferenceDependencies` contains the private key,
+constant record key, owner assertion and captured transport/crypto functions. These
+are not presentation state or stored credentials. The shared storage key is reserved
+in `CList.keys.SERVICE_TYPE_PREFERENCES`; S08b will explicitly distinguish that key
+from accounts. No runtime preference integration or UI exists in S08a. See
+[service preferences](service-preferences.md) for concurrency and portability limits.
+
+S08b adds private `CListServicePreferenceReadState` (unknown/ready/failed, decoded
+preferences or null, error). Account record arrays and stored metadata shapes do
+not change. Preference reads require only captured read/decrypt/assert/key inputs;
+writers remain required for write operations. Cache predicates capture primitive
+original scope values, not a mutable caller session/key object. No read failure
+becomes default preferences. The reserved system key is excluded before account
+classification even when opaque fields resemble an account.
+
+`forAccountTypes`/`loadAccountTypes` accept optional disabled IDs: [] permits all
+configured types; null means policy unknown and omits account-tagged defaults.
+`CListAccountTypeReadinessOptions.configured` requests this restored policy for
+candidate installation. Explicit management readiness still only loads code and
+cannot authorize use or alter flags. Settings/cache ownership remain outside
+serializable presentation state. S08c/d still own live-disable enforcement.
+
+`CListServiceUseGuard` is a private captured authorization (`current`/`assert`), not
+stored request or presentation data. Ordinary/collection publishing dependencies
+may capture one per type; audited social adapters honor `options.assertCurrent`
+before preparation/POST. Assertions never erase an accepted publication receipt.
+
+`CListServicePreferencesPanelState` is the Services view summary (phases, busy,
+message, type flags, recovery action and lock). Private operation sources/keys,
+mutation holds, ciphertext and accepted/uncertain receipts never enter this state.
+Settings reuse the existing portable preference body; there is no account migration.
+
+`CListDropboxSession.serviceUse` is an optional private core lifetime guard, not part
+of stored/decrypted account data or presentation state. Captured Dropbox operations
+retain it across awaits. Typed lookup's includeDisabled option is for explicit
+management inspection; ordinary actions honor audited service availability.
+
+## LocalRSS selective loading checkpoint (2026-12-07)
+
+Personal LOCALRSS joins the shared service-preference list and thirteen-file optional
+manifest group. PublicFeed remains independent: both use policy-neutral
+`localrss_shared.js` for auth headers, without loading personal LocalRSS modules.
+Shared core filtering/guards control availability; service code captures those guards
+for local/hosted resolution, rows, Options, OPML and shared collection operations.
+Disabled personal subscriptions are omitted from collection choices; existing account
+management remains available. Public metadata requests remain independent.
+
+Accepted OPML/database and partial membership receipts stay private to operations;
+expired operations cannot reconcile into replacement UI or automatically replay writes.
+No stored account shape changes. This does not cancel already dispatched requests.
+Manifest380/foundation15, common325; all128 seven-service profile/order combinations
+pass Node. See [testing](testing.md) for separate automated and pending user evidence.
+
+## Etherpad account and guest loading (2026-12-07)
+
+A common lightweight `etherpad_entry.js` uses the shared startup `ensureGroups` loader
+for explicit guest/editor requests. The eight-file Etherpad group is account-aware;
+absent/disabled accounts do not request it during startup. Explicit guest links can
+still request that code, including while account access is disabled. Loaded code is
+not unloaded. Core Services controls/filtering and private original connection guards
+authorize account use; pre-dispatch account APIs reject disabled access. Guest relay
+read/write remains a distinct explicitly selected path. Disabling account access does
+not revoke a guest connection or cancel an already dispatched write or iframe.
+
+Capture session/editor/link intent before delayed loading; old links cannot replace
+newer selections. Accepted creation receipts remain accepted before later ownership
+checks, preventing welcome-seed replay. Private owner.serviceUse is not serialized or
+added to presentation/account records. See testing instructions for443 focused Node
+tests and the pending31-check user fixture; live iframe/relay/synchronization remains
+separate evidence. Current manifest381/foundation15/common318, with256 profiles checked.
+
+## gRSShopper selective loading and policy (2026-12-07)
+
+The two-file gRSShopper group uses trusted accountType metadata and the shared
+Services list/controller, enabled-account filtering and access generations. No
+service-specific toggle or loader. New Account/Post/editor choices follow shared
+policy; account records stay manageable. Annotation Send also uses shared filtering.
+
+Raw Save Post, Upload From URL and Upload For Post enforce policy before transport;
+file preparation reasserts its original guard after reading and before dispatch.
+Optional caller `assertCurrent` guards cross asynchronous file preparation. Editor
+Publish captures the rendered control's service lifetime; accepted post receipts
+precede reconciliation. Convergent annotation operations retain their original
+service capture across targets, keeping already accepted results while stopping
+later writes. Generic upload panes capture the original account/policy and suppress
+expired completion effects. No dispatched HTTP write is cancelled or auto-replayed.
+
+Private WeakMap upload receipts retain accepted/uncertain selections and prevent
+repeating the same retired pending selection; stale results do not clear a newer
+selection or mutate another draft. No persisted account/reference/publication shape
+changes, durable recovery or remote concurrency guarantee. Live editor and service
+behavior remains separate from mocked Node/browser fixtures; see testing documents.
+
+## Hypothesis optional service and discovered reads (2026-12-07)
+
+The existing two-file Hypothesis group is account-aware and uses the shared Services
+policy/controller. Unconfigured/disabled startup omits it. Followed identities can
+supply transient Hypothesis pseudo-accounts without a saved account; explicit annotation
+reads/count checks use `ensureAnnotationReadService` and the existing startup loader
+for that independent reason. It captures original service/session/caller ownership,
+checks before/after loading and rejects disabled/expired reads. No new loader/cache.
+
+Combined annotation-source choices filter configured and discovered Hypothesis sources
+through shared policy; native sources remain available. Raw profile, own/followed-user
+DID discovery, search/feed/count and Create boundaries capture policy before requests.
+Read inputs/credentials are detached before awaits, with original lifetime checks before
+new requests and before returning data. Expiry propagates to existing callers; accepted
+Create results retain private permissions and receipts without a post-write rejection.
+The existing convergent annotation workflow retains its original service guard across
+targets, preserving accepted targets and stopping later writes.
+
+Shared native/identity discovery remains independent of Hypothesis's runtime module;
+no dispatched request is cancelled. No stored account/reference/publication shape change,
+new reader registry handler, automatic write retry, live authentication or performance
+guarantee. Current manifest381/foundation15/common314,1024 profile combinations checked.
+See testing documents for541 focused Node tests and pending38-check user fixture.
+
+## AI loading and permission-based capabilities (2026-12-07)
+
+The common `ai-entry` group retains chatgpt.js schema, loader metadata and lazy entry
+functions. Four template request/form/view modules are account-aware in ai-assistant;
+configured AI accounts load them at startup, while explicit generation can load them
+through shared ensureGroups even when a legacy permission-bearing account has another
+type. No parallel script loader. The explicit entry captures its original source/
+service lifetime before loading; template generation/form ownership also carries it.
+
+Core AI Services policy blocks template, summary and translation requests. Permission
+letters g/z/t retain their separate selection meanings; disabled audited account types
+are excluded from shared permission lookup. Existing account/flag defaults are retained;
+loading code does not send content. All requests require their existing invocation.
+Summary/translation modules remain common because reader controls depend on their
+entry functions and permission-bearing accounts need not have type AI. Their later
+code-omission boundary belongs to S10, not a misleading account-only group tag.
+
+Original service guards stop template continuations, summary delivery and translation
+follow-up requests after disable/re-enable; old form/output callbacks do not revive.
+The translation preference is independent and retained. Already dispatched requests
+may still complete/bill remotely; no automatic replay/cancellation claim. No account
+shape, credential storage format, AI prompt/model or persisted preference migration.
+Manifest381/foundation15/common310;2048 profiles checked. See testing for591 focused
+Node results and pending28-check browser fixture; no live provider calls performed.
+
+## Independent bin groups and JSONBin policy (2026-12-07)
+
+Former bins group is split into jsonbin/gist/zero-bin/clistbin, each retaining its
+existing storage-account-data prerequisite and script order. Only jsonbin currently
+has accountType metadata; other providers remain eager until individually audited.
+JSONBin uses the shared Services switch, account filtering and access generations.
+Direct create/update/delete assert policy before HTTP; accepted results are not
+rejected solely because policy changes after dispatch.
+
+Collection workflows now apply their existing original captureService guards to bin
+adapters as well as social publishers before writes after flattening. Standalone page
+controller captures the original destination policy before asynchronous content/key/
+choice stages and supplies it to the DOM-free workflow through optional captureService.
+CListWebPageDependencies documents that transient dependency; no stored data changes.
+Accepted publication and metadata failure remain separate outcomes.
+
+My Pages deletion captures the original service lifetime before target validation and
+asserts it before remote deletion. Definite rejections do not set uncertain-write locks.
+Accepted-delete metadata-only recovery remains possible without repeating remote delete.
+Saved public URL reads/listing remain independent; disabling credentialed service use
+does not erase existing pages/accounts. No dispatched HTTP cancellation or automatic
+write retry. Manifest381/foundation15/common309;4096 profiles checked. See testing for
+679 focused Node results and pending24-check user fixture, not live-service evidence.
+
+## Gist optional service checkpoint (2026-12-07)
+
+Gist's one-file group now uses accountType metadata, the shared Services switch,
+enabled-account filtering and original service guards already used by bin workflows.
+No Gist-specific switch/loader. Create/update/delete capture policy before HTTP and
+snapshot account credentials. Update reasserts the original capture after reading the
+existing filename and before PATCH; disabling/re-enabling cannot revive that lookup.
+Accepted writes return their existing URL/results without post-write policy rejection.
+Public visibility, first existing filename behavior, MIME/slug handling, raw URL/HTML
+fallback and adapter signatures are preserved. No automatic retry or remote-write
+cancellation. Existing saved public URL reads remain independent of credentialed API
+operations. No persisted account/page data changes. Current381/foundation15/common308,
+8192 profiles checked; see testing documents for691 focused Node tests and pending
+30-check user fixture.0x0 and CListBin retain their existing eager behavior until
+individually migrated in later children.
+
+## 0x0 optional upload service (2026-12-07)
+
+The one-file zero-bin group uses accountType0x0 with the shared Services switch,
+enabled-account filtering and bin publication guards. Disabled direct operations
+reject before network or multipart preparation. Anonymous uploads retain the existing
+endpoint, Blob/FormData filename/MIME/body, trimmed returned URL and service identity;
+no account credentials are sent. Accepted uploads remain accepted after policy expiry.
+Update/delete remain unsupported; their definite:true errors keep My Pages from
+misclassifying a no-request failure as uncertain deletion or dropping metadata.
+Shared collection/page captures stop retired pre-write preparation. Existing saved
+public URL reads remain independent. No automatic retries, persisted data changes
+or cancellation of dispatched uploads. Current381/foundation15/common307 and16384
+profiles checked; see testing for702 focused Node results and pending27-check fixture.
+CListBin remains unchanged at runtime until S09f5d.
+
+## CListBin default metadata and optional transport (2026-12-07)
+
+CListBin's one-file group is account-aware and uses the shared Services policy,
+filtering and original bin-workflow guards. Its default account descriptor factory
+moves to common post-login.js: login can prepare existing default record metadata
+before optional adapter evaluation. The descriptor shape and add-if-absent setup
+protocol remain unchanged; preparing metadata does not contact a CListBin endpoint.
+
+Raw create/update/delete assert policy before HTTP and retain accepted results.
+Local-entry publishing captures its original CListBin lifetime before asynchronous
+account/key/blob reads and passes it into the shared page workflow. Catalogue fallback
+selection respects disabled CListBin policy, and collection completion carries its
+original catalogue guard instead of adopting a re-enabled session later.
+
+CListBin catalogue transport and private last-operation receipt move from collections.js
+into clistbin.js; the group explicitly depends on collections for shared OPML/AP
+serializers. Capture original policy/account before reads, assert between OPML,
+ActivityPub and encrypted metadata writes, retain accepted per-resource results before
+later checks, and attach catalogReceipt on errors. This is a transient last-operation
+receipt, not durable recovery or cancellation of already dispatched writes. Existing
+catalogue concurrency/remote comparison behavior is unchanged; no automatic retry added.
+Saved public URL listing/reads and accepted-delete metadata-only recovery remain
+independent of new credentialed writes. No persisted shape changes. All bin providers
+now have independent account-aware groups. Current381/foundation15/common306;
+32768 profiles checked. See testing for separate Node/user/live evidence.
+
+## Captured relay discovery and cache (2026-12-07)
+
+proxypAccessKeyHeader(relay = defaults.PROXYP) now accepts an explicit captured URL.
+Public-key promises are cached by normalized discovery URL, including relay path/query;
+trailing path slashes, hostname case and default port normalize through URL. Concurrent
+same-endpoint callers share discovery, while late results remain isolated from other
+endpoints. Each caller receives a fresh header object. Invalid/credential-bearing/non-
+HTTP URLs return the existing optional no-key fallback without network. HTTP/network/
+malformed discovery retains a page-session no-key result; no automatic retry introduced.
+The key is deliberately public, not a secret credential.
+
+Calendar passes its captured proxy to discovery and retains existing account/session/
+endpoint ownership checks. From URL captures its proxy and issuer before preparing
+headers, passes that proxy into discovery, checks current source before relay dispatch,
+and uses the same captured destination. Existing Bearer/public-header composition and
+UI error handling remain. Shared collection loading explicitly requires oauth-shared;
+no service-specific transport selector or new Proxyp policy was added. OASIS/Etherpad
+fixed relay paths and Proxyp account metadata remain unchanged. No persistent account
+shape/storage key change, live relay guarantee or cancellation of dispatched requests.
+
+## Editor feature metadata
+
+CListEditorFeatureDescriptor and CListEditorFeatureCatalog describe trusted local editor
+discovery independently of executable handlers. Content types and descriptors are
+immutable; metadata contains no account, content or callback. editorFeatureCandidates
+returns detached representation types and preserves authoritative loaded-handler
+visibility, order and legacy extensions. Group identity requests readiness; it grants
+no service access. Runtime editor handlers and stored file formats are unchanged.
+
+## Demand-only script groups
+
+CListFeatureGroup.onDemand is an optional boolean for independent explicit-selection
+groups. It cannot combine with foundation/accountType or enter the foundation's
+dependency closure. CListFeaturePlan.scripts remains the full inventory; automatic
+forAccountTypes selection omits these roots while explicit resolve and required
+dependencies retain them. Omitted onDemand means false, preserving legacy manifests.
+No account, saved content or presentation state changes. Loading grants no service use.
+
+## Common reference attribution APIs
+
+createReference(statusID, editorDiv), pushAndDisplayReference(reference, editorDiv) and
+displayReferences(editorDiv) now live in common references.js rather than tinymce.js.
+Their compatibility parameters/returns, live reference identity, append/deduplication
+and reference-panel rendering are unchanged. Text/Event/Annotation/Collab/LaTeX/
+Etherpad do not need the main HTML implementation or TinyMCE library for attribution.
+No stored reference or document data shape changed.
+
+## Search discovery metadata
+
+CListSearchProviderDescriptor and CListSearchProviderCatalog describe trusted common
+Find discovery: key, feature group, label, optional icon/logoSrc, and explicit
+requiresLogin/requiresAccount booleans. Registration freezes a detached allowlisted
+entry and rejects invalid/duplicate entries. No account, credentials or executable
+search function belongs here. Registered reader search handlers remain authoritative;
+this does not change stored data or the existing CListFindContext contract.

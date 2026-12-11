@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>S05b account form and Save readiness</title>
+<h1>S05b account form and Save readiness</h1>
+<p>Version 2026-12-06.3. Real account panel/form/data operations and reauthorization
+controller construction. Script readiness, storage, crypto, service hooks and
+feedback are mocked. No external requests, real account writes or authorization.</p>
+<pre id="result">Checking...</pre>
+<script>
+window.CList={};
+history.pushState=()=>{};
+window.fetch=()=>{throw Error('Unexpected network request');};
+</script>
+<script src="../js/service-catalog.js?v=2026-12-10.11"></script>
+<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
+<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
+<script src="../js/account-state.js?v=2026-12-07.23"></script>
+<script src="../js/oauth_callback.js?v=2026-12-06.12"></script>
+<script src="../js/account-reauthorization.js?v=2026-12-06.7"></script>
+<script src="../js/account-form.js?v=2026-12-06.7"></script>
+<script src="../js/account-panel.js?v=2026-12-10.11"></script>
+<script src="helpers/account-readiness-fixture.js?v=2026-12-07.1"></script>
+<script>
+(async()=>{
+    const result=document.getElementById('result');let count=0;
+    try{
+        for(const [name,run] of accountReadinessCases){
+            result.textContent='Checking: '+name;let timer;
+            try{await Promise.race([run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;}),
+                new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),3000);})]);}
+            finally{clearTimeout(timer);}
+        }
+        result.textContent='PASS: '+count+' checks';
+    }catch(error){console.error(error);result.textContent='FAIL: '+error.message;}
+})();
+</script>

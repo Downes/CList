@@ -216,3 +216,14 @@ test('legacy collection publications without embedded IDs keep their original st
     assert.equal(f.ctx.currentLoadedPage.collectionKey, 'collection:legacy-name');
     assert.equal(f.ctx.currentLoadedPage.id, 'minted'); assert.equal(publication.id, undefined);
 });
+
+test('expired service lifetime blocks deletion before transport without an uncertain-write lock',async()=>{
+ const records=[record('page:one',page({service:'Bin',serviceId:'remote',accountInstance:'original'}))];
+ const f=fixture(records);let generation=0,release;
+ f.ctx.window.CList.serviceAccess={capture(){const original=generation;return{assert(){if(original!==generation)throw Object.assign(Error('Service expired'),{code:'ServiceUseExpired',definite:true});}};}};
+ await f.show();const row=f.model().slice.rows[0];f.list(()=>new Promise(resolve=>{release=resolve;}));
+ const pending=f.actions().remove(row);generation++;release(records);await pending;
+ assert.equal(f.deletes.length,0);assert.equal(f.removes.length,0);
+ assert.equal(vm.runInContext('_myPagesOwner.uncertain.size',f.ctx),0);
+ assert.match(f.model().state.error,/Service expired/);
+});

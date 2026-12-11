@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>S06 Mastodon selective loading</title>
+<h1>S06 Mastodon selective loading</h1>
+<p>Version 2026-12-06.7. Real startup, session, catalogue, group-loader, callback
+and account-form/data logic. Script delivery, credentials, storage, registration
+effects and writes are mocked. No external requests, real authorization or writes.</p>
+<pre id="result">Checking...</pre>
+<script>
+window.CList={ui:{}};
+history.pushState=()=>{};
+window.fetch=()=>{throw Error('Unexpected network request');};
+</script>
+<script src="../js/feature-plan.js?v=2026-12-08.4"></script>
+<script src="../js/feature-loader.js?v=2026-12-06.10"></script>
+<script src="../js/app-startup.js?v=2026-12-08.4"></script>
+<script src="../js/service-catalog.js?v=2026-12-10.11"></script>
+<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
+<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
+<script src="../js/account-state.js?v=2026-12-07.23"></script>
+<script src="../js/session-lifecycle-workflow.js?v=2026-11-27.11"></script>
+<script src="../js/session-lifecycle.js?v=2026-12-06.10"></script>
+<script src="../js/oauth_callback.js?v=2026-12-06.12"></script>
+<script src="../js/account-reauthorization.js?v=2026-12-06.7"></script>
+<script src="../js/account-form.js?v=2026-12-06.7"></script>
+<script src="../js/account-panel.js?v=2026-12-10.11"></script>
+<script src="helpers/startup-foundation-fixture.js?v=2026-12-06.10"></script>
+<script src="helpers/account-readiness-fixture.js?v=2026-12-06.10"></script>
+<script src="helpers/mastodon-loading-fixture.js?v=2026-12-06.10"></script>
+<script>
+(async()=>{
+    const result=document.getElementById('result');let count=0;
+    try{
+        for(const [name,run] of mastodonLoadingCases){
+            result.textContent='Checking: '+name;let timer;
+            try{await Promise.race([run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;}),
+                new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),3000);})]);}
+            finally{clearTimeout(timer);}
+        }
+        result.textContent='PASS: '+count+' checks';
+    }catch(error){console.error(error);result.textContent='FAIL: '+error.message;}
+})();
+</script>

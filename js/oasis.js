@@ -6,12 +6,13 @@ window.CList.readers.oasis = {
 };
 /** Explicit transport; proxy credentials are supplied by the captured controller. */
 async function requestOasisSearch(query,start,{fetch,signal,headers}) {
+
     const url = new URL('http://oasis.geneseo.edu/basic_search.php'); url.searchParams.set('search_query',query);
     if (start) url.searchParams.set('start',String(start));
     const response = await fetch('https://proxyp.mooc.ca',{method:'POST',signal,
         headers:{'Content-Type':'application/x-www-form-urlencoded',...headers},body:new URLSearchParams({url:url.toString()})});
     if (!response.ok) throw new Error(`OASIS returned HTTP ${response.status}.`);
-    return response.text();
+    const text = await response.text(); return text;
 }
 function normalizeOasisItem(item) {
     return {...item,service:'oasis',desc:`${item.itemType} ${item.description}`,content:`${item.itemType} ${item.description}`,feed:item.source};
@@ -19,9 +20,12 @@ function normalizeOasisItem(item) {
 /** @param {CListFindContext} context */
 async function oasisSearch(query,start=0,context) {
     if (!context?.isCurrent()) return;
+
     try {
+
         const headers = {...kvstoreAuthHeader()};
         const html = await requestOasisSearch(query,start,{fetch,signal:context.signal,headers});
+
         if (!context.isCurrent()) return;
         const items = parseOasisHtml(html);
         if (!items.length && !start) {context.empty('OASIS Search: '+query);return;}

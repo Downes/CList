@@ -457,3 +457,38 @@ for (const change of ['newer-selection','clear','account','session']) test('uplo
     assert.equal(calls,1);
     assert.equal(vm.runInContext('_grsshopperPendingUpload?.sourceUrl || null',f.ctx),change === 'clear' ? null : change === 'newer-selection' ? 'newer' : 'old');
 });
+
+function installServicePolicy(f) {
+    vm.runInContext(fs.readFileSync('js/service-preferences-state.js','utf8'),f.ctx);
+    vm.runInContext(`let testServicePolicy={phase:'ready',preferences:createServiceTypePreferences()};
+        window.CList.serviceAccess=createServiceAccessController({policy:()=>testServicePolicy,captureOwner:()=>()=>true,types:servicePreferenceTypes()});
+        function setTestServiceEnabled(enabled){testServicePolicy={phase:'ready',preferences:{clistServiceTypePreferences:1,disabledTypes:enabled?[]:['gRSShopper']}};window.CList.serviceAccess.refresh();}`,f.ctx);
+}
+test('disable and re-enable preserves accepted publication receipt without adopting ID or sending queued upload',async()=>{
+    const f=fixture();installServicePolicy(f);await f.handler.initialize();await f.flush();
+    let resolve,calls=0,uploads=0;const gate=new Promise(done=>{resolve=done;});
+    f.ctx.window.grsshopperSavePost=async()=>{calls++;return gate;};
+    f.ctx.window.CList.uploaders.gRSShopper.uploadForPost=async()=>{uploads++;return {};};
+    for(const input of f.root.querySelectorAll('input')){input.value=input.value||'x';input.dispatch('change');}
+    f.ctx.tinymce.get('grsshopper-post-description').setContent('description');
+    vm.runInContext('_grsshopperPendingUpload={sourceUrl:"queued"}',f.ctx);
+    f.handler.editorFunctions.Publish();await f.flush();
+    f.root.querySelector('#grsshopper-publish-pane').querySelector('button').dispatch('click');
+    vm.runInContext('setTestServiceEnabled(false);setTestServiceEnabled(true);',f.ctx);
+    resolve({id:'accepted',url:'https://site.invalid/accepted'});await f.flush();
+    assert.equal(vm.runInContext('_grsshopperPost.id',f.ctx),null);
+    assert.equal(vm.runInContext('_grsshopperPublicationReceipt.result.id',f.ctx),'accepted');
+    assert.equal(calls,1);assert.equal(uploads,0);
+});
+test('accepted upload receipt prevents replay of retired pending selection',async()=>{
+    const f=fixture();installServicePolicy(f);await f.handler.initialize();await f.flush();
+    let resolve,calls=0;const gate=new Promise(done=>{resolve=done;});
+    f.ctx.window.CList.uploaders.gRSShopper.uploadForPost=async()=>{calls++;return gate;};
+    vm.runInContext('_grsshopperPost.id="42";_grsshopperPendingUpload={sourceUrl:"old"}',f.ctx);
+    const pending=vm.runInContext('_grsshopperSendPendingUpload()',f.ctx);
+    vm.runInContext('setTestServiceEnabled(false);setTestServiceEnabled(true);',f.ctx);
+    resolve({url:'https://site.invalid/accepted'});await pending;
+    await vm.runInContext('_grsshopperSendPendingUpload()',f.ctx);
+    assert.equal(calls,1);assert.equal(vm.runInContext('_grsshopperPendingUpload.sourceUrl',f.ctx),'old');
+    assert.equal(vm.runInContext('_grsshopperUploadReceipts.get(_grsshopperPendingUpload).result.url',f.ctx),'https://site.invalid/accepted');
+});

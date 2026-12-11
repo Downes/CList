@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8"><title>Shared annotation context checks</title>
+<pre id="result">Running…</pre>
+<script>
+window.CList={state:{}};
+window.escapeHtml=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+window.fetch=()=>{throw Error('Unexpected service request');};
+</script>
+<script src="../js/annotation-context.js?v=2026-12-08.1"></script>
+<script src="../js/annotation-quotes.js?v=2026-12-07.27"></script>
+<script src="helpers/annotation-context-fixture.js?v=2026-12-07.27"></script>
+<script>
+(async()=>{let count=0;const result=document.getElementById('result');try{
+for(const [name,run] of annotationContextCases)await run((value,message)=>{if(!value)throw Error(name+': '+message);count++;});
+result.textContent='PASS: '+count+' checks';}catch(error){console.error(error);result.textContent='FAIL: '+error.message;}})();
+</script>

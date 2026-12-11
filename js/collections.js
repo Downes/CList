@@ -203,15 +203,21 @@ async function _kvSaveItems(key, id, title, items, token, encKey, publishedUrls 
                 status.textContent   = 'Fetching…';
 
                 try {
+
                     // Routed through proxyp, not a direct fetch(url) — the target site's
                     // CORS policy blocks a raw cross-origin fetch from the browser (see
                     // /srv/apps/proxyp/CLAUDE.md). A Bearer token (logged in) or the
                     // admin-declared access key (logged out, if enabled) authorizes it.
-                    const headers = { ...kvstoreAuthHeader(), ...(await proxypAccessKeyHeader()) };
-                    const resp = await fetch(`${window.CList.defaults.PROXYP}?${new URLSearchParams({ url })}`, { headers });
+                    const proxy = window.CList.defaults.PROXYP, source = captureOAuthIssuerSource();
+                    const headers = { ...kvstoreAuthHeader(), ...(await proxypAccessKeyHeader(proxy)) };
+
+                    if (!currentOAuthIssuerSource(source) || window.CList.defaults.PROXYP !== proxy)
+                        throw new Error('The relay or account session changed. Load the URL again.');
+                    const resp = await fetch(`${proxy}?${new URLSearchParams({ url })}`, { headers });
                     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                     const contentType = resp.headers.get('Content-Type') || '';
                     const text        = await resp.text();
+
 
                     // Proxyp's convention: a reachable-but-failed upstream request still
                     // returns HTTP 200, with a JSON {"error": "..."} body instead of the
@@ -525,98 +531,6 @@ async function _touchPublishedUrlEntry(collectionKey, serviceId, { session, publ
 
 // Regenerate the OPML and ActivityPub outbox catalog files on CListBin.
 // Silent on failure — catalog update must not interrupt the publish flow.
-async function _updatePagesCatalog(token, encKey, binAccount, { assertSession = () => {}, throwOnError = false } = {}) {
-    try {
-        assertSession();
-        let kvs;
-        try {
-            kvs = await window.CList.storage.kv.list();
-        } catch (error) {
-            if (throwOnError) throw error;
-            return;
-        }
-
-        // Load existing catalog serviceIds (so we can update in place)
-        let catalogMeta = {};
-        const catalogKv = (kvs || []).find(kv => kv.key === 'clist:pages-catalog');
-        if (catalogKv) {
-            try { catalogMeta = await decryptKVJson(encKey, catalogKv.value); } catch {}
-        }
-
-        // Collect all published URLs across all collections and standalone pages —
-        // this doubles as CList's page/UUID/authorship index.
-        const pageMimeToFormat = {
-            'application/rss+xml': 'rss', 'text/x-opml': 'opml', 'application/json': 'json',
-            'text/html': 'html', 'text/markdown': 'md', 'text/plain': 'text',
-        };
-        const pages = [];
-        for (const kv of (kvs || [])) {
-            if (kv.key.startsWith('collection:')) {
-                try {
-                    const raw = await decryptKVJson(encKey, kv.value);
-                    const col = _parseCollectionData(raw);
-                    if (!col.publishedUrls?.length) continue;
-                    const colName = col.title || kv.key.replace(/^collection:/, '');
-                    for (const pub of col.publishedUrls) {
-                        pages.push({ name: colName, ...pub, id: col.id });
-                    }
-                } catch {}
-            } else if (kv.key.startsWith('page:')) {
-                try {
-                    const rec = await decryptKVJson(encKey, kv.value);
-                    if (!rec.url) continue;
-                    pages.push({
-                        name: rec.title || kv.key.replace(/^page:/, ''),
-                        url: rec.url,
-                        serviceId: rec.serviceId,
-                        format: pageMimeToFormat[rec.mimeType] || 'html',
-                        service: rec.service,
-                        accountInstance: rec.accountInstance,
-                        publishedAt: rec.publishedAt,
-                        id: rec.id,
-                    });
-                } catch {}
-            }
-        }
-        if (!pages.length) return;
-        pages.sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
-
-        const binPublisher = window.CList.binPublishers?.['CListBin'];
-        if (!binPublisher) return;
-
-        const opmlContent = _generateCatalogOPML(pages);
-        const apContent   = _generateCatalogAP(pages);
-
-        assertSession();
-        if (catalogMeta.opmlServiceId) {
-            const r = await binPublisher.update(catalogMeta.opmlServiceId, opmlContent, 'application/xml', binAccount);
-            catalogMeta.opmlUrl = r.url;
-        } else {
-            const r = await binPublisher.publish(opmlContent, 'application/xml', 'pages.opml', binAccount);
-            catalogMeta.opmlServiceId = r.serviceId;
-            catalogMeta.opmlUrl = r.url;
-        }
-
-        assertSession();
-        if (catalogMeta.apServiceId) {
-            const r = await binPublisher.update(catalogMeta.apServiceId, apContent, 'application/json', binAccount);
-            catalogMeta.apUrl = r.url;
-        } else {
-            const r = await binPublisher.publish(apContent, 'application/json', 'pages.json', binAccount);
-            catalogMeta.apServiceId = r.serviceId;
-            catalogMeta.apUrl = r.url;
-        }
-
-        // Save catalog meta so the next publish can update in place and DID update can read the URLs
-        const encrypted = await encryptWithKey(encKey, JSON.stringify(catalogMeta));
-        assertSession();
-        await window.CList.storage.kv.put('clist:pages-catalog', encrypted);
-    } catch (e) {
-        console.error('[pages catalog] update failed:', e);
-        if (throwOnError) throw e;
-    }
-}
-
 function _generateCatalogOPML(pages) {
     const mimeTypes = { rss: 'rss', opml: 'link', json: 'link', html: 'link', md: 'link', text: 'link' };
     const username = window.CList.state?.username || '';

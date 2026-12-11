@@ -50,6 +50,7 @@
 /**
  * Private capture for one Dropbox file operation. Never store in CList.state.
  * @typedef {Object} CListDropboxSession
+ * @property {CListServiceUseGuard} [serviceUse] Original service lifetime, outside presentation state.
  * @property {string} username
  * @property {string} storeUrl
  * @property {string} token Storage-session token; distinct from data.id (Dropbox access token).
@@ -204,6 +205,7 @@
 
 /**
  * @typedef {Object} CListWebPageDependencies
+ * @property {function(string): {assert: function():void}} [captureService] Original transient service lifetime.
  * @property {{publish?: Function, update?: Function}} adapter Existing bin adapter.
  * @property {CListAccountData} account Transient account properties, outside operation state.
  * @property {function(): string} createId
@@ -229,7 +231,7 @@
  * @property {string} storeUrl
  * @property {string} token
  * @property {CryptoKey} encKey
- * @property {function(): boolean} [isCurrent] Optional owner-lifetime guard, checked before encryption and persistence.
+ * @property {function(): boolean} [isCurrent] Optional owner-lifetime guard, checked before readiness, hooks, encryption and persistence.
  * @property {function(string,string): Promise<void>} [put] Optional captured encrypted-account persistence dependency.
  */
 
@@ -316,6 +318,36 @@
  * @typedef {Object} CListAccountRecord
  * @property {string} key
  * @property {string} value Decrypted JSON text; use parseAccountValue().
+ */
+
+/**
+ * Trusted recognition metadata, independent of runtime schemas/permissions.
+ * Contains no credentials, service URLs or executable handlers.
+ * @typedef {{type:string,label:string,icon:string}} CListAccountTypeDescriptor
+ */
+
+/** Trusted local editor discovery; contains no executable handler, account or content.
+ * @typedef {{key:string,group:string,label:string,icon:string,contentTypes:ReadonlyArray<string>,requiresRegistration:boolean}} CListEditorFeatureDescriptor */
+/** @typedef {Object} CListEditorFeatureCatalog
+ * @property {function(CListEditorFeatureDescriptor):CListEditorFeatureDescriptor} register
+ * @property {function(string):(CListEditorFeatureDescriptor|null)} get
+ * @property {function():CListEditorFeatureDescriptor[]} list
+ */
+
+/** Search discovery only, independent of reader request/row handler implementations.
+ * @typedef {{key:string,group:string,label:string,icon?:string,logoSrc?:string,requiresLogin:boolean,requiresAccount:boolean}} CListSearchProviderDescriptor */
+/** @typedef {Object} CListSearchProviderCatalog
+ * @property {function(CListSearchProviderDescriptor):CListSearchProviderDescriptor} register
+ * @property {function(string):(CListSearchProviderDescriptor|null)} get
+ * @property {function():CListSearchProviderDescriptor[]} list
+ */
+
+/**
+ * Trusted extensible metadata registry, not service dispatch or authorization.
+ * @typedef {Object} CListServiceCatalog
+ * @property {function(CListAccountTypeDescriptor):CListAccountTypeDescriptor} registerAccountType
+ * @property {function(*):(CListAccountTypeDescriptor|null)} getAccountType
+ * @property {function():CListAccountTypeDescriptor[]} listAccountTypes
  */
 
 /**
@@ -529,10 +561,14 @@
  */
 
 /**
+ * Private captured authorization, outside stored requests and presentation state.
+ * @typedef {{current: function():boolean, assert: function():void}} CListServiceUseGuard
+ */
+/**
  * Optional data notifications; service operations never display them directly.
  * @typedef {Object} CListPublisherOptions
  * @property {string[]} [tags]
- * @property {function():void} [assertCurrent] Optional Mastodon captured-form guard, checked after preparation and before POST; throws when expired.
+ * @property {function():void} [assertCurrent] Captured caller/service guard; audited service adapters check before preparation requests and POST, never discard accepted receipts afterward.
  * @property {CListAnnotationSession} [annotationSession] Transient; never stored in operation summaries.
  * @property {function(CListAnnotationReceipt): void} [onTargetResult]
  * @property {function(CListPublisherProgress): void} [onProgress]
@@ -547,6 +583,7 @@
  * Dependencies of the workflow. The HTML text converter is an output conversion,
  * not a control reader. onUpdate receives detached summaries without credentials.
  * @typedef {Object} CListPublishingDependencies
+ * @property {function(string): (CListServiceUseGuard|undefined)} [captureService] Captures private service authorization before asynchronous destination work.
  * @property {CListAccountRecord[]} accounts
  * @property {Object.<string, CListPostPublisher>} publishers
  * @property {function(CListAccountRecord): (CListAccountData|null)} parseAccount
@@ -627,6 +664,7 @@
  */
 /**
  * @typedef {Object} CListCollectionPublishingDependencies
+ * @property {function(string): (CListServiceUseGuard|undefined)} [captureService] Captured before flattening or earlier destination waits.
  * @property {Object.<string, CListPostPublisher>} publishers
  * @property {Object} bins Existing bin adapters; preserve their separate signatures.
  * @property {Object} formats Existing collection serializers.
@@ -841,7 +879,11 @@
 /** @typedef {{session:CListPostLoginSession,steps:CListPostLoginStep[],discover:boolean,discovered:boolean,discoveryError:(string|null)}} CListPostLoginPlan Private captured setup, never presentation state or persistent storage. */
 /** @typedef {{operationId:number,pending:boolean,done:number,total:number,errors:string[],uncertainServices:Array<{key:string,label:string}>}} CListPostLoginState Safe counts/feedback/action labels; no accounts, keys, tokens or ciphertext. */
 
-/** @typedef {{phase:('shell-ready'|'loading-features'|'loading-accounts'|'ready'|'failed'),loaded:number,total:number,error:(string|null)}} CListAppStartupState Safe startup progress only; no accounts or credentials. */
+/** @typedef {{id:string,requires:string[],scripts:string[],foundation?:boolean,accountType?:string,onDemand?:boolean}} CListFeatureGroup Trusted local script metadata; onDemand marks independent explicit-selection roots, incompatible with foundation/accountType. Required dependencies still load. No service sessions or activation. */
+/** @typedef {{ids:ReadonlyArray<string>,scripts:ReadonlyArray<string>}} CListFeatureSelection */
+/** @typedef {{ids:ReadonlyArray<string>,scripts:ReadonlyArray<string>,foundation:CListFeatureSelection,resolve:function(string[]):CListFeatureSelection,forAccountTypes:function((string[]|null),(string[]|null)=):CListFeatureSelection}} CListFeaturePlan */
+/** @typedef {{loadGroups:function(string[]):Promise<boolean>,loadAccountTypes:function((string[]|null),(string[]|null)=):Promise<boolean>,loadAll:function():Promise<boolean>,loadFoundation:function():Promise<boolean>,foundationCount:number,total:number,loadedCount:function():number}} CListFeatureLoader Private pending/accepted script ownership; no UI or service dispatch. */
+/** @typedef {{phase:('shell-ready'|'loading-foundation'|'discovering-accounts'|'loading-features'|'loading-accounts'|'ready'|'failed'),loaded:number,total:number,error:(string|null)}} CListAppStartupState Safe startup progress only; no accounts or credentials. */
 /** @typedef {{serverUrl:string,local:boolean,epoch:number,username:(string|null),token:(string|null),expires:(string|null),key:(string|null)}} CListSessionSnapshot Private cookie/tab-key capture; never presentation state. */
 /** @typedef {{generation:number,phase:('restoring'|'guest'|'ready'|'logging-out'|'logged-out'|'failed'),error:(string|null),stage:(string|null),elapsedMs:number,timings:Object<string,number>}} CListSessionLifecycleState Safe lifetime/feedback only. */
 
@@ -997,3 +1039,29 @@
  * @property {string|null} [discussion]
  * @property {*} [chatOwner] Private captured chat owner, never presentation state.
  */
+
+/** @typedef {function((string[]|null)=, function():boolean=):Promise<boolean>} CListEnsureFeatureGroups Guarded code readiness only; false for an obsolete caller. null follows current configured account types. Errors propagate to the caller view. */
+
+/** @typedef {function((string[]|null), function():boolean=, CListAccountTypeReadinessOptions=):Promise<boolean>} CListEnsureAccountTypes Code readiness for captured/candidate types; null conservatively includes all groups. No authorization or account installation. */
+
+/** @typedef {Object.<string, *> & {clistServiceTypePreferences:1,disabledTypes:string[]}} CListServiceTypePreferences Portable encrypted system-record body; unknown fields/type IDs remain opaque. Not an account or permission string. */
+/** @typedef {{preferences:CListServiceTypePreferences,ciphertext:(string|null)}} CListServicePreferenceSnapshot Private decoded metadata plus exact original ciphertext. null means missing record, not failed read. */
+/** @typedef {{status:('accepted'|'unchanged'|'uncertain'|'rejected'),recordKey:string,preferences:CListServiceTypePreferences,ciphertext:(string|null)}} CListServicePreferenceReceipt Private write outcome; never automatically retry an uncertain write. */
+/**
+ * Original-session storage/key capture, supplied by the settings controller bridge.
+ * @typedef {Object} CListServicePreferenceDependencies
+ * @property {string} recordKey Use CList.keys.SERVICE_TYPE_PREFERENCES.
+ * @property {CryptoKey} encKey Original user's key; never presentation state.
+ * @property {function():void} assert Throws if original account/store/session expires.
+ * @property {function(string):Promise<CListEncryptedKVRecord|null>} get Captured, bound storage read.
+ * @property {function(string,string):Promise<void>} [add] Required for writes: add-if-absent, not upsert.
+ * @property {function(string,string):Promise<void>} [update] Required for writes: update-if-present; no cross-client compare-and-swap guarantee.
+ * @property {function(CryptoKey,string):Promise<string>} [encrypt] Required for writes.
+ * @property {function(CryptoKey,string):Promise<string>} [decrypt] Required for decoded reads/writes; not ciphertext-only checks.
+ */
+
+/** @typedef {{phase:('unknown'|'ready'|'failed'),preferences:(CListServiceTypePreferences|null),error:(string|null)}} CListServicePreferenceReadState Private scoped read result; never retains another user/store policy or defaults after failure. */
+
+/** @typedef {{configured?:boolean}} CListAccountTypeReadinessOptions configured applies restored preference policy; explicit management leaves it false. Loading is not authorization. */
+
+/** @typedef {{phase:string,busy:boolean,message:string,types:{type:string,enabled:(boolean|null)}[],action:('read'|'check'|'refresh'|null),locked:boolean}} CListServicePreferencesPanelState Presentation only; no credentials, ciphertext, receipts or callbacks. */

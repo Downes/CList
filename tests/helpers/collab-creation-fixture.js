@@ -90,6 +90,13 @@ const collabCreationCases = [
         f.behavior.seedError = true; f.fire(); check(f.errors.length === 3 && f.events.size === 0 && f.states.at(-1).phase === 'error', 'invite and seed errors separate with cleanup');
         check(f.calls.filter(call => call[0] === 'invite').length === 1, 'no automatic invitation retry'); f.dispose();
     }],
+    ['caller expiry stops opening and delayed seeding', async check => {
+        const f=creationFixture(),gate=creationGate();let valid=true;f.behavior.select=()=>gate.promise;
+        const opening=f.controller.create('chat',{html:'original'},()=>valid);await creationFlush();valid=false;gate.resolve();
+        check(await opening===false&&!f.calls.some(call=>call[0]==='connect'),'expired caller blocks connection after selection');f.dispose();
+        const g=creationFixture();let row=true;await g.controller.create('collection',{items:[{url:'https://original.invalid'}]},()=>row);row=false;g.fire();
+        check(!g.content.length&&g.events.size===0,'expired caller blocks delayed seed and releases observer');g.dispose();
+    }],
     ['empty inputs preserve title defaults without scheduling content writes', async check => {
         const f = creationFixture(); await f.controller.create('chat',{});
         check(f.title.textContent === 'Discussion — 2026-11-21' && f.timers.length === 0 && f.states.at(-1).phase === 'ready', 'chat date fallback without seed');

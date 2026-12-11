@@ -38,6 +38,7 @@ async function runWebPagePublication(request, mode, dependencies) {
     const snapshot = structuredClone(request);
     const { adapter, createId, now, embedIdentity, saveRecord, touchRecord, recordLocalPublication, assertSession } = dependencies;
     const account = structuredClone(dependencies.account);
+    const serviceUse = dependencies.captureService?.(account.type);
     if (typeof snapshot.content !== 'string' || !snapshot.content.trim()) throw new Error('Nothing to publish - the editor is empty.');
     if (typeof snapshot.mimeType !== 'string' || !snapshot.mimeType) throw new Error('The editor returned an invalid web-page content type.');
     if (mode !== 'new' && mode !== 'overwrite') throw new Error('Choose overwrite or a new version before publishing.');
@@ -49,6 +50,7 @@ async function runWebPagePublication(request, mode, dependencies) {
     const id = overwrite ? (snapshot.page.id || createId()) : createId();
     const content = embedIdentity(snapshot.content, snapshot.mimeType, snapshot.title, id);
     await assertSession();
+    serviceUse?.assert();
     const published = overwrite
         ? await adapter.update(snapshot.page.serviceId, content, snapshot.mimeType, account)
         : await adapter.publish(content, snapshot.mimeType, snapshot.title, account);

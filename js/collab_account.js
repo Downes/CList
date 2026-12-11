@@ -1,6 +1,18 @@
 /// <reference path="./clist-types.js" />
 // Service-specific account setup extracted from kvstore.js.
 // Copyright Stephen Downes 2026. CC BY 4.0; provided AS IS, without warranty.
+// Account schema — lets users configure a custom collab server via kvstore
+window.CList.schemas = window.CList.schemas || {}
+window.CList.schemas['Collab'] = {
+    type: 'Collab',
+    instanceFromKey: true,
+    kvKey: { label: 'WebSocket URL', placeholder: 'wss://collab.mooc.ca' },
+    fields: [
+        { key: 'title',       label: 'Server name', editable: true, inputType: 'text', placeholder: 'My Collab Server', default: '' },
+        { key: 'permissions', label: 'Permissions', editable: true, inputType: 'text', placeholder: 'e',                default: 'e' },
+    ]
+}
+
 window.CList.accountFlows = window.CList.accountFlows || {};
 
 /**
@@ -31,11 +43,4 @@ async function registerCollabAccount(wsUrl, did, session) {
         assert, fetch: (...args) => fetch(...args), dispatched() {}, accepted() {}, rejected() {},
     });
     await saveAccount(request, captured); return data;
-}
-
-// Captured default used by post-login setup; the generic workflow owns receipts/storage.
-function collabSetupAccount(defaults) {
-    if (!defaults.COLLAB) return null;
-    const base=defaults.COLLAB;const key=base.replace(/^http/,'ws');
-    return {key,label:'Collaborative editor',registerUrl:base.replace(/\/$/,'')+'/api/register',data:{type:'Collab',instance:key,title:'collab.mooc.ca',permissions:'e'}};
 }

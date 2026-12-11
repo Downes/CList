@@ -1,6 +1,11 @@
 function bloggerSetupGate() { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; }
 function bloggerSetupFixture() {
     const account = oauthAccountFixture(), root = document.createElement('div'); document.body.appendChild(root);
+    // Isolated post-startup fixture explicitly restores policy.
+    let preferences = createServiceTypePreferences();
+    const policyScope = captureServicePreferenceScope({storeUrl:window.CList.config.flaskSiteUrl,
+        token:getSiteSpecificCookie(window.CList.config.flaskSiteUrl,window.CList.keys.ACCESS_TOKEN)});
+    publishServicePreferencePolicy(preferences,policyScope);
     window.CList.schemas.Blogger = {};
     const calls = [], behavior = {}; let finished = 0;
     globalThis.populateReadAccountList = () => calls.push('read');
@@ -14,6 +19,7 @@ function bloggerSetupFixture() {
     function input(key, value) { root.querySelector('#blogger-' + key).value = value; }
     input('blog-id', '123456'); input('client-id', 'private-client.apps.googleusercontent.com');
     return { account, root, calls, behavior, panel, input, get finished() { return finished; },
+        enable(enabled) { preferences=setServiceTypeEnabled(preferences,'Blogger',enabled);publishServicePreferencePolicy(preferences,policyScope); },
         save() { return root.querySelector('#blogger-save-btn').onclick(); }, back() { return root.querySelector('#blogger-back-btn').onclick(); },
         button(text) { return Array.from(root.querySelectorAll('button')).find(node => node.textContent === text); },
         text: () => root.textContent, dispose() { root.remove(); account.dispose(); },

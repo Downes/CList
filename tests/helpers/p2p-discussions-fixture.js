@@ -1,3 +1,5 @@
+// Shared controller fixture mocks directory resolution; real resolver coverage is separate.
+function getDiscussionsUrl(){return Promise.resolve(window.CList.defaults.DISCUSSIONS);}
 function discussionsGate() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 const discussionsResponse = (rows, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => rows });
 let previousDiscussionsFixture = null;
@@ -36,6 +38,29 @@ function discussionsFixture(bridge = false) {
     previousDiscussionsFixture = f; return f;
 }
 const p2pDiscussionsCases = [
+ ['application-neutral directory only exposes valid P2P rooms to this client',async check=>{
+ const f=discussionsFixture();f.items.push(
+ {name:'Jitsi room',application:'jitsi',joinInfo:{url:'https://meeting.invalid',peerId:'not-a-p2p-room'}},
+ {name:'Zoom room',application:'zoom',joinInfo:{meetingId:'123'}},
+ {name:'Future app',application:'future-app',joinInfo:{opaque:'private-extension'}},
+ ...[null,{}, {peerId:42},{peerId:''},{peerId:'   '}].map(joinInfo=>({name:'Broken P2P',application:'p2p-chat',joinInfo})));
+ const original=JSON.stringify(f.items);await f.refresh();
+ check(f.buttons().length===1&&f.state().count===1,'only usable P2P room is offered');
+ check(!f.root.textContent.includes('Jitsi room')&&!f.root.textContent.includes('Broken P2P'),'other applications and malformed P2P joins have no controls');
+ await f.click(0);check(f.joins.length===1&&f.joins[0].peerId==='captured-peer','only selected P2P target dispatches');
+ check(JSON.stringify(f.items)===original,'wire records/extensions are not rewritten');
+ check(!JSON.stringify(f.state()).includes('private-extension')&&!JSON.stringify(f.joins).includes('joinInfo'),'opaque join information stays outside P2P presentation and dispatch');
+ }],
+ ['unsupported applications and unusable P2P targets produce an empty supported list',async check=>{
+ const f=discussionsFixture();f.items.splice(0,f.items.length,{name:'Other app',application:'other',joinInfo:{peerId:'wrong'}},{name:'No target',application:'p2p-chat',joinInfo:null});await f.refresh();
+ check(f.state().phase==='empty'&&f.buttons().length===0,'no invented join handler or legacy peer fallback');
+ check(f.root.textContent.includes('No discussions available')&&f.joins.length===0,'existing empty feedback without dispatch');
+ }],
+ ['malformed directory structure still fails visibly before exposing controls',async check=>{
+ const f=discussionsFixture();f.items.push({name:'Malformed application',application:42,joinInfo:{peerId:'x'}});await f.refresh();
+ check(f.state().phase==='error'&&f.buttons()[0].textContent==='Retry','invalid wire shape retains explicit error/retry');
+ check(f.joins.length===0,'invalid list cannot join even a valid sibling');
+ }],
     ['captured GET and literal detached rows dispatch exact Join targets', async check => {
         const f = discussionsFixture(); await f.refresh();
         check(f.requests[0].url === 'https://directory.invalid/api/discussions' && f.requests[0].options.headers.Authorization === 'Bearer synthetic-token', 'captured endpoint/header');
@@ -47,11 +72,11 @@ const p2pDiscussionsCases = [
     ['superseded and expired reads cannot replace a newer directory', async check => {
         const f = discussionsFixture(), first = discussionsGate(), second = discussionsGate(); let count = 0;
         f.behavior.read = () => ++count === 1 ? first.promise : second.promise;
-        const old = f.refresh(), next = f.refresh(); await Promise.resolve(); check(f.requests[0].options.signal.aborted, 'superseded GET is aborted');
+        const old = f.refresh(); await Promise.resolve(); const next = f.refresh(); await Promise.resolve(); check(f.requests[0].options.signal.aborted, 'superseded GET is aborted');
         second.resolve(discussionsResponse([{ name: 'New', application: 'p2p-chat', joinInfo: { peerId: 'new' } }])); await next;
         first.resolve(discussionsResponse([{ name: 'Old', application: 'p2p-chat', joinInfo: { peerId: 'old' } }])); await old;
         check(f.buttons()[0].textContent === 'Join New', 'late old result ignored');
-        const pending = discussionsGate(); f.behavior.read = () => pending.promise; const expired = f.refresh(); f.source(); pending.reject(Error('late failure')); await expired;
+        const pending = discussionsGate(); f.behavior.read = () => pending.promise; const expired = f.refresh(); await Promise.resolve(); f.source(); pending.reject(Error('late failure')); await expired;
         check(!f.root.textContent.includes('late failure') && f.state().phase === 'loading', 'expired failure has no newer-state effects');
     }],
     ['login, empty and failed reads have visible feedback and explicit retry', async check => {

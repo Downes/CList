@@ -10,7 +10,8 @@
 <script src="../js/collab_share_requests.js?v=2026-11-25.19"></script>
 <script src="../js/collab_share_view.js?v=2026-11-25.19"></script>
 <script src="../js/collab_share.js?v=2026-11-25.19"></script>
-<script src="../js/editor-sharing.js?v=2026-11-25.19"></script>
+<script src="../js/editor-sharing-panel.js?v=2026-12-10.25"></script>
+<script src="../js/editor-sharing.js?v=2026-12-10.25"></script>
 <script>
 (async()=>{let count=0;try{await runEditorSharingChecks((value,label)=>{if(!value)throw Error(label);count++});document.getElementById('result').textContent='PASS: '+count+' checks. Shared Collab/LaTeX/Slides/Etherpad Share entry, access-capability controls, captured Copy/Post, stale editor/session/resource guards and private-state exclusion. All external effects mocked.'}catch(error){document.getElementById('result').textContent='FAIL: '+error.message+'\n'+(error.stack||'')}finally{document.getElementById('generic-modal')?.remove()}})();
 </script>

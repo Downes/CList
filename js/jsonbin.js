@@ -21,6 +21,7 @@ window.CList.schemas['JSONBin'] = {
         acceptedFormats: ['json'],
 
         async publish(content, mimeType, title, accountData) {
+            window.CList.serviceAccess?.capture('JSONBin').assert();
             const resp = await fetch(API, {
                 method: 'POST',
                 headers: {
@@ -39,6 +40,7 @@ window.CList.schemas['JSONBin'] = {
         },
 
         async update(serviceId, content, mimeType, accountData) {
+            window.CList.serviceAccess?.capture('JSONBin').assert();
             const resp = await fetch(`${API}/${serviceId}`, {
                 method: 'PUT',
                 headers: {
@@ -52,6 +54,7 @@ window.CList.schemas['JSONBin'] = {
         },
 
         async delete(serviceId, accountData) {
+            window.CList.serviceAccess?.capture('JSONBin').assert();
             const resp = await fetch(`${API}/${serviceId}`, {
                 method: 'DELETE',
                 headers: { 'X-Master-Key': accountData.id },

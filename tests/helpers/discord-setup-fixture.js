@@ -2,6 +2,10 @@ const discordSetupAccountHook = window.CList.accountHooks.Discord;
 function discordSetupGate() { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; }
 function discordSetupFixture() {
     const account = oauthAccountFixture(), root = document.createElement('div'); document.body.appendChild(root);
+    // This isolated form fixture starts after restoration, with explicit policy.
+    let preferences = createServiceTypePreferences();
+    window.CList.serviceAccess = createServiceAccessController({policy:()=>({phase:'ready',preferences}),
+        captureOwner:()=>{const source=captureOAuthAccountSaveSource();return()=>currentOAuthAccountSaveSource(source);},types:servicePreferenceTypes()});
     window.CList.schemas.Discord = {}; window.CList.accountHooks.Discord = discordSetupAccountHook;
     const requests = [], deletes = [], effects = [], behavior = {};
     const channels = [{ id: '10', name: '<b>News</b>' }, { id: '20', name: 'Second' }], guilds = [{ id: 'guild/a', name: '<Guild>' }]; let accounts = [];
@@ -34,6 +38,7 @@ function discordSetupFixture() {
     const ready = flow.open();
     function button(text, parent = root) { return Array.from(parent.querySelectorAll('button')).find(node => node.textContent === text); }
     return { account, root, requests, deletes, effects, behavior, channels, guilds, flow, ready, button,
+        enable(enabled) { preferences=setServiceTypeEnabled(preferences,'Discord',enabled);window.CList.serviceAccess.refresh(); },
         writes: () => requests.filter(call => ['POST', 'DELETE'].includes(call[1]?.method)),
         async seed(key, data) { account.records.set(key, 'encrypted:' + JSON.stringify(data)); accounts = [accountRecordFromData(key, data)]; await flow.open(); },
         async manage(token = 'private-bot+token/') { root.querySelector('#discord-bot-token').value = token; return root.querySelector('#discord-manage-btn').onclick(); },

@@ -21,8 +21,11 @@ window.CList.schemas['gRSShopper'] = {
 // just its own Title/Link/Author/Feed fields and a post id to update once one exists.
 /** @param {CListAccountData} account
  * @param {{title: string, description: string, link: string, author?: string, feed?: string, content?: string, id?: string}} fields
+ * @param {{assertCurrent?: function():void}} [options]
  * @returns {Promise<{id: string, url: string}>} */
-window.grsshopperSavePost = async function(account, fields) {
+window.grsshopperSavePost = async function(account, fields, options = {}) {
+    const serviceUse = window.CList.serviceAccess?.capture('gRSShopper');
+    serviceUse?.assert(); options.assertCurrent?.();
     if (!account.apiToken) throw new Error('No gRSShopper API token - check Account Settings.');
     const base = (account.instance || '').replace(/\/$/, '');
     const body = {
@@ -77,10 +80,13 @@ window.grsshopperCreate = async function(account, payload) {
 // editor can offer file upload the same way editors offer publish via window.CList.publishers.
 /** @param {CListAccountData} account
  * @param {string} sourceUrl
+ * @param {{assertCurrent?: function():void}} [options]
  * @returns {Promise<{url: string, fileId: string}>} */
 window.CList.uploaders = window.CList.uploaders || {};
 window.CList.uploaders.gRSShopper = {
-    async uploadFromUrl(account, sourceUrl) {
+    async uploadFromUrl(account, sourceUrl, options = {}) {
+        const serviceUse = window.CList.serviceAccess?.capture('gRSShopper');
+        serviceUse?.assert(); options.assertCurrent?.();
         if (!account.apiToken) throw new Error('No gRSShopper API token - check Account Settings.');
         const base = (account.instance || '').replace(/\/$/, '');
         let response;
@@ -107,8 +113,11 @@ window.CList.uploaders.gRSShopper = {
     // into base64 since the token-authenticated JSON API has no multipart form.
     /** @param {CListAccountData} account
      * @param {{postId: string, sourceUrl?: string, file?: File}} selection
+     * @param {{assertCurrent?: function():void}} [options]
      * @returns {Promise<{url: string, fileId: string}>} */
-    async uploadForPost(account, { postId, sourceUrl, file }) {
+    async uploadForPost(account, { postId, sourceUrl, file }, options = {}) {
+        const serviceUse = window.CList.serviceAccess?.capture('gRSShopper');
+        serviceUse?.assert(); options.assertCurrent?.();
         if (!account.apiToken) throw new Error('No gRSShopper API token - check Account Settings.');
         const base = (account.instance || '').replace(/\/$/, '');
         const body = { token: account.apiToken, post_id: postId };
@@ -120,6 +129,7 @@ window.CList.uploaders.gRSShopper = {
         } else {
             throw new Error('No file or source URL to upload.');
         }
+        serviceUse?.assert(); options.assertCurrent?.();
         let response;
         try {
             response = await fetch(`${base}/cgi-bin/api.cgi?cmd=clist_upload_for_post`, {

@@ -60,6 +60,9 @@ function captureEtherpadConnectionSource() {
 }
 /** @param {CListAccountData|null} account */
 async function mountEtherpadConnection(account) {
+    const serviceUse = account ? window.CList.serviceAccess?.capture('Etherpad') : null;
+
+    serviceUse?.assert();
     currentEditor = 'etherpad';
     const previous = _etherpadConnection;
     const same = !account || (account.instance === previous?.account?.instance && account.id === previous?.account?.id);
@@ -69,11 +72,11 @@ async function mountEtherpadConnection(account) {
     padName = ''; authorID = ''; etherpadUsername = 'exampleUser';
     const captured = currentEtherpadAccount;
     const source = captureEtherpadConnectionSource(), view = createEtherpadConnectionView(window.CList.ui.view.writePaneContent);
-    const owner = { account: captured, controller: null };
+    const owner = { account: captured, controller: null, serviceUse };
     const target = captured ? { instance: captured.instance, apiKey: captured.id, proxy: proxyUrl, headers: { ...kvstoreAuthHeader() } } : null;
     const fetchRequest = fetch;
     owner.controller = createEtherpadConnectionController({
-        hasAccount: !!captured, current: () => _etherpadConnection === owner && source(), visible: () => currentEditor === 'etherpad',
+        hasAccount: !!captured, current: () => _etherpadConnection === owner && source() && (!currentEtherpadAccount || serviceUse?.current() !== false), visible: () => currentEditor === 'etherpad',
         present: state => { window.CList.state.etherpadConnection = state; if(typeof notifyEditorSharingChanged==='function')notifyEditorSharingChanged(); },
         list: () => readEtherpadPads(target, { fetch: fetchRequest }),
         guest: target => { owner.documents?.invalidate(); currentEtherpadAccount = null; currentEtherpadGuestBase = target.base; padName = target.pad; authorID = ''; },

@@ -114,12 +114,13 @@ function _initEventEditorTinyMCE() {
 // Opens the Event editor in the write pane to add (event === null) or edit an existing event.
 // `owner` is a calendar-browser owner object (see calendar-browser.js) — passed straight through
 // to runCalendarBrowserAction() on Save.
-window.openEventEditor = function (owner, event) {
+window.CList.calendarEventEditor = { open(owner, event) {
     _eventEditorOwner = owner;
     _eventEditorOriginal = event || null;
     _eventEditorReturnEditor = (typeof currentEditor !== 'undefined' && currentEditor && currentEditor !== 'event') ? currentEditor : null;
-    switchToEditor('event', null, null);
-};
+    return switchToEditor('event', null, null);
+}};
+if (typeof window.openEventEditor !== 'function') window.openEventEditor = window.CList.calendarEventEditor.open;
 
 // Switches back to whichever editor was active before this one opened (texteditor if none was
 // captured), then clears this editor's state. Called after a successful Save.

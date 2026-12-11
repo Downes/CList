@@ -18,25 +18,27 @@ async function checkPostLoginSetup(plan,deps) {
 }
 async function applyPostLoginStep(step,plan,deps) {
     if(['accepted','existing'].includes(step.record))return;
-    deps.assertCurrent();const rows=postLoginRows(await deps.list());deps.assertCurrent();
+    const service = deps.captureService?.(step);
+    const assert = () => { deps.assertCurrent(); service?.assert(); };
+    assert();const rows=postLoginRows(await deps.list());assert();
     if(rows.has(step.key)){step.record=step.ciphertext!==null&&rows.get(step.key)===step.ciphertext?'accepted':'existing';step.error=null;return;}
     if(step.record==='uncertain')throw new Error('Check account setup before retrying an unconfirmed account save.');
     if(step.registration==='uncertain')throw new Error('Service registration is unconfirmed. Use the explicit service retry only after checking the service.');
     if(step.registration!=='accepted') {
-        deps.assertCurrent();step.registration='uncertain';let response;
+        assert();step.registration='uncertain';let response;
         try{response=await deps.fetch(step.registerUrl,{method:'POST',headers:{Authorization:'Bearer '+plan.session.token,'Content-Type':'application/json'}});}
         catch{throw new Error('Service registration could not be confirmed.');}
         if(!response.ok){if(response.status>=400&&response.status<500)step.registration='ready';throw new Error('Service registration returned HTTP '+response.status+'.');}
-        step.registration='accepted';deps.assertCurrent();
+        step.registration='accepted';assert();
     }
-    if(step.ciphertext===null){step.ciphertext=await deps.encrypt(plan.session.encKey,JSON.stringify(step.data));deps.assertCurrent();}
+    if(step.ciphertext===null){step.ciphertext=await deps.encrypt(plan.session.encKey,JSON.stringify(step.data));assert();}
     // Recheck after encryption, then add only. Never replace a concurrent account.
-    const latest=postLoginRows(await deps.list());deps.assertCurrent();
+    const latest=postLoginRows(await deps.list());assert();
     if(latest.has(step.key)){step.record='existing';step.error=null;return;}
     step.record='uncertain';
     try{await deps.add(step.key,step.ciphertext);step.record='accepted';step.error=null;}
     catch(error){if(error.code==='AlreadyExists'){step.record='existing';step.error=null;}else throw new Error('Account save could not be confirmed. Check setup before retrying.');}
-    deps.assertCurrent();
+    assert();
 }
 /** @param {CListPostLoginPlan} plan @param {Object} deps @param {string|null} onlyKey */
 async function runPostLoginSetup(plan,deps,onlyKey=null) {

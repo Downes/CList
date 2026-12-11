@@ -1,0 +1,23 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const {Element}=require('./helpers/account-fixture.cjs');
+const body=new Element('body');
+const document={body,getElementById:()=>null,createElement(tag){const node=new Element(tag);Object.defineProperty(node,'isConnected',{get(){return !!this.parentNode?.isConnected;}});return node;}};
+const context=vm.createContext({URL,history:{pushState(){}},window:{CList:{ui:{}},addEventListener(){}},document,structuredClone,console:{error(){}}});
+for(const file of ['feature-plan','feature-loader','app-startup','service-catalog','service-preferences-state','service-preferences-workflow','account-state','session-lifecycle-workflow','session-lifecycle','oauth_callback','account-reauthorization','account-form','account-panel'])vm.runInContext(fs.readFileSync('js/'+file+'.js','utf8'),context,{filename:file+'.js'});
+for(const file of ['startup-foundation','account-readiness','mastodon-loading'])vm.runInContext(fs.readFileSync('tests/helpers/'+file+'-fixture.js','utf8'),context);
+let count=0;
+for(const [name,run] of vm.runInContext('mastodonLoadingCases',context))test(name,{timeout:2000},()=>run((condition,message)=>{assert.ok(condition,message);count++;}));
+test.after(()=>console.log('Mastodon loading shared assertions:',count));
+test('production selection omits exactly nine Mastodon files and late evaluation registers without service effects',()=>{
+    const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
+    const plan=context.createFeaturePlan(groups),without=Array.from(plan.forAccountTypes(['Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate']).scripts),all=Array.from(plan.scripts);
+    const demand=new Set(groups.filter(group=>group.onDemand).flatMap(group=>group.scripts));
+    const omitted=all.filter(url=>!without.includes(url)&&!demand.has(url));assert.equal(omitted.length,9);assert.ok(omitted.every(url=>url.startsWith('js/mastodon')));
+    assert.deepEqual(Array.from(plan.forAccountTypes(['Mastodon','Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate']).scripts),all.filter(url=>!demand.has(url)));
+    assert.deepEqual(without,all.filter(url=>!omitted.includes(url)&&!demand.has(url)));
+    const C={schemas:{},publishers:{},readers:{},ui:{},accountHooks:{},accountFlows:{}},callbacks=[];
+    const late=vm.createContext({window:{CList:C},OAuthClient:{onCallback:type=>callbacks.push(type)},fetch:()=>{throw Error('Unexpected service effect');}});
+    for(const url of omitted)vm.runInContext(fs.readFileSync(url.split('?')[0],'utf8'),late,{filename:url});
+    assert.equal(typeof C.readers.Mastodon.initialize,'function');assert.ok(C.publishers.Mastodon);assert.equal(typeof C.accountFlows.Mastodon,'function');
+    assert.deepEqual(callbacks,['Mastodon']);assert.ok(C.schemas.Mastodon);
+});

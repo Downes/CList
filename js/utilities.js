@@ -430,7 +430,8 @@ function parseAccountValue(account) {
 // ChatGPT, 'z' for summarization, 't' for translation).
 // Returns { account, parsedValue } for the first match, or null if none found.
 function findAccountByPermission(permissionChar) {
-    const accounts = (window.CList && window.CList.accounts) || [];
+    const records = (window.CList && window.CList.accounts) || [];
+    const accounts = typeof availableServiceAccounts === 'function' ? availableServiceAccounts(records) : records;
     for (const account of accounts) {
         const parsedValue = parseAccountValue(account);
         if (parsedValue && parsedValue.permissions && parsedValue.permissions.includes(permissionChar)) {
@@ -455,8 +456,10 @@ function requireAccountWithPermission(permissionChar, errorMessage) {
 // Find the first account of a given type (e.g. 'Dropbox', 'CListBin', 'Collab'),
 // optionally also requiring a permission letter (e.g. 'b' for "bin"/upload targets).
 // Searches `opts.accounts` if given, else the global window.CList.accounts list.
+// Disabled audited types are excluded unless explicit management sets includeDisabled.
 // Returns { account, parsedValue } for the first match, or null if none found.
 function findAccountByType(type, opts = {}) {
+    if (!opts.includeDisabled && window.CList?.serviceAccess && !window.CList.serviceAccess.capture(type).current()) return null;
     const accounts = opts.accounts || (window.CList && window.CList.accounts) || [];
     for (const account of accounts) {
         const parsedValue = parseAccountValue(account);
@@ -470,12 +473,21 @@ function findAccountByType(type, opts = {}) {
 
 // Fetches window.CList.accounts if it isn't already loaded (mirrors getAccounts'
 // own throw-on-failure — callers keep their own try/catch, error message, and
-// fallback behavior exactly as before). A no-op when accounts are already present.
+// fallback behavior). Reuse only an owned registry; coalesce same-source reads.
+let _accountsLoadPending = null;
 async function ensureAccountsLoaded() {
-    if (!Array.isArray(window.CList.accounts) || window.CList.accounts.length === 0) {
-        window.CList.accounts = await getAccounts(window.CList.config.flaskSiteUrl);
-    }
-    return window.CList.accounts;
+    if (accountRegistryCurrent()) return window.CList.accounts;
+    if (_accountsLoadPending?.current()) return _accountsLoadPending.promise;
+    const storeUrl = window.CList.config.flaskSiteUrl;
+    const operation = { current: captureAccountReconciliation(), promise: null };
+    operation.promise = reconcileAccountRecords(() => getAccounts(storeUrl), accounts => {
+        window.CList.accounts = accounts;
+    }, operation.current).then(installed => {
+        if (!installed) throw new Error('Account loading was superseded. Open the requested tool again.');
+        return window.CList.accounts;
+    }).finally(() => { if (_accountsLoadPending === operation) _accountsLoadPending = null; });
+    _accountsLoadPending = operation;
+    return operation.promise;
 }
 
 // ============================================================================
@@ -490,9 +502,8 @@ function kvstoreAuthHeader() {
     return token ? { 'Authorization': `Bearer ${token}` } : {};
 }
 
-// Cached across the page's lifetime — {enabled, key} once fetched, so repeated
-// proxyp calls on one page load don't each re-fetch /public-key.
-let _proxypAccessKeyCache = null;
+// Endpoint-scoped promises coalesce discovery and retain its page-session fallback.
+const _proxypAccessKeyCache = new Map();
 
 // Lets a logged-out visitor use proxyp: fetches the admin-declared access key from
 // proxyp's public (deliberately unauthenticated) /public-key endpoint and returns it
@@ -500,17 +511,33 @@ let _proxypAccessKeyCache = null;
 // kvstoreAuthHeader() always takes priority over this when present — this is only
 // the fallback for callers with no logged-in session. See /srv/apps/proxyp/CLAUDE.md
 // for why this key can't be a true secret.
-async function proxypAccessKeyHeader() {
-    if (_proxypAccessKeyCache === null) {
-        try {
-            const resp = await fetch(`${window.CList.defaults.PROXYP}/public-key`);
-            _proxypAccessKeyCache = resp.ok ? await resp.json() : { enabled: false };
-        } catch (_) {
-            _proxypAccessKeyCache = { enabled: false };
-        }
+/** @param {string} [relay] Captured relay, including any path prefix.
+ * @returns {Promise<Object<string,string>>} Optional public access-key header. */
+async function proxypAccessKeyHeader(relay = window.CList.defaults.PROXYP) {
+
+    let endpoint;
+    try {
+        endpoint = new URL(relay);
+        if (!['https:', 'http:'].includes(endpoint.protocol) || endpoint.username || endpoint.password) return {};
+        endpoint.pathname = endpoint.pathname.replace(/\/+$/, '') + '/public-key';
+        endpoint.hash = '';
+    } catch { return {}; }
+    const key = endpoint.href;
+    if (!_proxypAccessKeyCache.has(key)) {
+        _proxypAccessKeyCache.set(key, (async () => {
+            try {
+                const resp = await fetch(key);
+                return resp.ok ? await resp.json() : { enabled: false };
+            } catch {
+                // Optional discovery retains the existing no-key fallback, not a retry.
+                return { enabled: false };
+            }
+        })());
     }
-    return (_proxypAccessKeyCache.enabled && _proxypAccessKeyCache.key)
-        ? { 'X-Access-Key': _proxypAccessKeyCache.key }
+    const value = await _proxypAccessKeyCache.get(key);
+
+    return (value?.enabled && typeof value.key === 'string' && value.key)
+        ? { 'X-Access-Key': value.key }
         : {};
 }
 

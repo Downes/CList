@@ -6,6 +6,22 @@ const { Element } = require('./helpers/account-fixture.cjs');
 const { workflowFixture, controllerFixture, webPageFixture } = require('./helpers/collection-publishing-fixture.cjs');
 const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
 
+test('collection controller captures social authorization before encryption-key preparation', async () => {
+    const f = controllerFixture(); let release, generation = 0, calls = 0;
+    const C = f.ctx.window.CList;
+    C.serviceAccess = {capture() { const captured = generation; return {assert() {
+        if (captured !== generation) throw new Error('Original collection service expired.');
+    }}; }};
+    C.publishers.Social = {acceptedFormats:['text'],publish:async()=>{calls++;return 'https://social/post';}};
+    const account = {key:'social',value:JSON.stringify({type:'Social',permissions:'w'})};
+    C.state.collectionPublishing = {selectedAccountKeys:['social'],busy:false};
+    f.ctx.getEncKey = async () => new Promise(resolve => { release = resolve; });
+    const pending = f.ctx.runCollectionPublication([account], {storeUrl:'https://kv',token:'token'});
+    generation += 2; release('key'); const outcome = await pending;
+    assert.equal(calls,0); assert.equal(outcome.destinations[0].status,'failed');
+    assert.match(outcome.destinations[0].error,/expired/);
+});
+
 test('collection workflow is DOM-free, publishes full content before link-only destinations, and records one metadata write', async () => {
     const f = workflowFixture(); const result = await f.ctx.runCollectionPublishingWorkflow(f.request, f.dependencies);
     assert.equal('document' in f.ctx, false); assert.equal('window' in f.ctx, false);
@@ -149,8 +165,8 @@ test('collection publishing view uses standard feedback and action callbacks wit
 
 test('catalog helper checks the session between writes and propagates errors only for opted-in callers', async () => {
     const f = controllerFixture();
-    const text = source('collections');
-    vm.runInContext(text.slice(text.indexOf('async function _updatePagesCatalog('), text.indexOf('function _generateCatalogOPML(')), f.ctx);
+    const text = source('clistbin');
+    vm.runInContext(text.slice(text.indexOf('let _pagesCatalogLastReceipt')), f.ctx);
     let changed = false, writes = 0;
     f.CList.storage = { kv: { list: async () => [{ key: 'page:one', value: 'ciphertext' }], put: async () => { writes++; } } };
     f.ctx.decryptKVJson = async () => ({ url: 'https://page', title: 'Page' });

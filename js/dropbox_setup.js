@@ -32,8 +32,9 @@ function createDropboxSetupController(deps, view) {
     };
 }
 function captureDropboxSetupSource() {
+    const serviceUse = window.CList.serviceAccess?.capture('Dropbox');
     const state = window.CList.state, store = window.CList.config.flaskSiteUrl;
     const token = getSiteSpecificCookie(store, window.CList.keys.ACCESS_TOKEN), username = state.username, epoch = state.authEpoch;
-    return () => store === window.CList.config.flaskSiteUrl && username === window.CList.state.username
+    return () => (!serviceUse || serviceUse.current()) && store === window.CList.config.flaskSiteUrl && username === window.CList.state.username
         && epoch === window.CList.state.authEpoch && token === getSiteSpecificCookie(store, window.CList.keys.ACCESS_TOKEN);
 }

@@ -67,6 +67,7 @@ test('load rejects stale data after a store switch; deletion needs a current ses
 
 test('Hypothesis hook normalizes the verified username and rejects mismatches before saving', async () => {
     const f = fixture();
+    vm.runInContext('publishServicePreferencePolicy(createServiceTypePreferences(),()=>true)', f.ctx);
     const text = source('hypothesis.js');
     vm.runInContext(text.slice(0, text.indexOf("window.CList.schemas['Hypothesis']")), f.ctx);
     f.ctx.fetch = async (url, init) => {
@@ -95,4 +96,12 @@ test('legacy getAccounts delegates to the same data loader while retaining its l
     f.ctx.getSiteSpecificCookie = () => null;
     assert.equal(await f.ctx.getAccounts(undefined, 0), undefined);
     assert.match(message, /username/);
+});
+
+test('legacy account reads retain their captured store through key loading',async()=>{
+    const f=fixture();const text=source('kvstore.js'),start=text.indexOf('async function getAccounts(');
+    vm.runInContext(text.slice(start,text.indexOf('function updateIdentityDiv()',start)),f.ctx);
+    let release;f.ctx.getEncKey=()=>new Promise(resolve=>{release=resolve;});
+    const run=f.ctx.getAccounts();f.cList.config.flaskSiteUrl='https://other.test';release('key');
+    await assert.rejects(run,/session changed|store changed/);
 });

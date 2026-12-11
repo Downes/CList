@@ -23,7 +23,7 @@ function fixture() {
         rendered.push({ items: structuredClone(items), title: options.title, append: options.append, more: options.onLoadMore, normalize: options.normalize });
     };
     CList.ui.renderLoadMoreButton = (_, more) => rendered.push({ retry: more });
-    for (const name of ['localrss', 'localrss_requests', 'localrss_view', 'localrss_row_view', 'localrss_reader', 'localrss_actions', 'localrss_feeds_view', 'localrss_feeds', 'localrss_opml_requests', 'localrss_opml_view', 'localrss_opml']) vm.runInContext(source(name), f.ctx);
+    for (const name of ['localrss_shared', 'localrss', 'localrss_requests', 'localrss_view', 'localrss_row_view', 'localrss_reader', 'localrss_actions', 'localrss_feeds_view', 'localrss_feeds', 'localrss_opml_requests', 'localrss_opml_view', 'localrss_opml']) vm.runInContext(source(name), f.ctx);
     f.ctx._localrssProbeLocal = async () => false;
     f.ctx.fetch = async (url, options) => {
         calls.push({ url, options });
@@ -802,7 +802,8 @@ test('successful import remains separate from refresh failure, with no repeat im
 test('new database receipt retries account refresh without reimporting or resaving and preserves configured service URL',async()=>{
     const f=await opmlFixture('newdb');let imports=0,saves=0,lists=0;const requests=[];
     f.ctx.fetch=async()=>{imports++;return response(imported('newdb','new-slug'));};
-    vm.runInContext(source('account-state'),f.ctx);
+    vm.runInContext(source('service-catalog'),f.ctx);
+    vm.runInContext(source('service-preferences-state'),f.ctx); vm.runInContext(source('service-preferences-workflow'),f.ctx); vm.runInContext(source('account-state'),f.ctx); f.ctx.publishServicePreferencePolicy(f.ctx.createServiceTypePreferences(),()=>true);
     f.ctx.loadAccountRecords=async()=>{lists++;if(lists===2)throw Error('list offline');return [];};
     f.ctx.saveAccount=async(request,session)=>{f.ctx.assertAccountSession(session);requests.push(request);saves++;};
     await f.ctx._localrssImportOpml(f.target);assert.equal(f.offers.length,1);
@@ -815,7 +816,8 @@ test('new database receipt retries account refresh without reimporting or resavi
 test('new database account creation checks owner/session before write and ignores obsolete receipt confirmations',async()=>{
     for(const change of ['close','session','receipt']){
         const f=await opmlFixture('newdb');f.ctx.fetch=async()=>response(imported('newdb'));
-        vm.runInContext(source('account-state'),f.ctx);
+        vm.runInContext(source('service-catalog'),f.ctx);
+        vm.runInContext(source('service-preferences-state'),f.ctx); vm.runInContext(source('service-preferences-workflow'),f.ctx); vm.runInContext(source('account-state'),f.ctx); f.ctx.publishServicePreferencePolicy(f.ctx.createServiceTypePreferences(),()=>true);
         let finish,saves=0;f.ctx.getEncKey=()=>new Promise(resolve=>finish=resolve);f.ctx.loadAccountRecords=async()=>[];f.ctx.saveAccount=async()=>saves++;
         await f.ctx._localrssImportOpml(f.target);const confirm=f.confirmations.at(-1);const pending=confirm();await f.flush();
         if(change==='close')f.target.close();else if(change==='session')f.setToken('changed');else f.target.opml.receipt={};
@@ -824,7 +826,8 @@ test('new database account creation checks owner/session before write and ignore
 });
 
 test('account persistence lifetime guard stops writes when owner closes during encryption',async()=>{
-    const f=fixture();vm.runInContext(source('account-state'),f.ctx);
+    const f=fixture();vm.runInContext(source('service-catalog'),f.ctx);
+    vm.runInContext(source('service-preferences-state'),f.ctx); vm.runInContext(source('service-preferences-workflow'),f.ctx); vm.runInContext(source('account-state'),f.ctx); f.ctx.publishServicePreferencePolicy(f.ctx.createServiceTypePreferences(),()=>true);
     let alive=true,finish;f.ctx.encryptWithKey=()=>new Promise(resolve=>finish=resolve);
     const session={storeUrl:'https://kv',token:'private-token',encKey:'key',isCurrent:()=>alive};
     const pending=f.ctx.saveAccount({key:'New',data:{type:'LOCALRSS',title:'New'}},session);
@@ -859,10 +862,12 @@ test('seed import ignores results after form close, rebuild or session changes',
 
 test('uncertain account write is reconciled from stored records before retry, without another import or save',async()=>{
     const f=await opmlFixture('newdb'), records=new Map();let imports=0,puts=0;
-    vm.runInContext(source('account-state'),f.ctx);
+    vm.runInContext(source('service-catalog'),f.ctx);
+    vm.runInContext(source('service-preferences-state'),f.ctx); vm.runInContext(source('service-preferences-workflow'),f.ctx); vm.runInContext(source('account-state'),f.ctx); f.ctx.publishServicePreferencePolicy(f.ctx.createServiceTypePreferences(),()=>true);
     f.ctx.decryptWithKey=async(_,value)=>value.slice('encrypted:'.length);
     f.CList.storage.kv={list:async()=>[...records].map(([key,value])=>({key,value})),
         put:async(key,value)=>{records.set(key,value);puts++;throw Error('write response lost');}};
+    f.ctx.publishServicePreferencePolicy(f.ctx.createServiceTypePreferences(),()=>true);
     f.ctx.fetch=async()=>{imports++;return response(imported('newdb','receipt-db'));};
     await f.ctx._localrssImportOpml(f.target);await f.offers[0]();
     assert.equal(puts,1);assert.equal(f.target.opml.receipt.savedKey,null);
@@ -873,10 +878,12 @@ test('uncertain account write is reconciled from stored records before retry, wi
 });
 
 test('new database account creation avoids a live stored key collision and keeps ciphertext separate',async()=>{
-    const f=await opmlFixture('newdb');vm.runInContext(source('account-state'),f.ctx);
+    const f=await opmlFixture('newdb');vm.runInContext(source('service-catalog'),f.ctx);
+    vm.runInContext(source('service-preferences-state'),f.ctx); vm.runInContext(source('service-preferences-workflow'),f.ctx); vm.runInContext(source('account-state'),f.ctx); f.ctx.publishServicePreferencePolicy(f.ctx.createServiceTypePreferences(),()=>true);
     const records=new Map([['New database','encrypted:'+JSON.stringify({type:'LOCALRSS',title:'Existing',database:'different',serviceUrl:'https://rss-a'})]]);
     f.ctx.decryptWithKey=async(_,value)=>value.slice('encrypted:'.length);
     f.CList.storage.kv={list:async()=>[...records].map(([key,value])=>({key,value})),put:async(key,value)=>records.set(key,value)};
+    f.ctx.publishServicePreferencePolicy(f.ctx.createServiceTypePreferences(),()=>true);
     f.ctx.fetch=async()=>response(imported('newdb','created'));
     await f.ctx._localrssImportOpml(f.target);await f.offers[0]();
     assert.equal(f.target.opml.receipt.savedKey,'New database (2)');assert.equal(records.size,2);

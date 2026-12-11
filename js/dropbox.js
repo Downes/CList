@@ -72,6 +72,7 @@ async function _saveDropboxAccount(title, appKey, folder, permissions, accessTok
 // ── Token refresh ─────────────────────────────────────────────────────────────
 
 async function _dropboxRefresh(appKey, refreshToken) {
+    window.CList.serviceAccess?.capture('Dropbox').assert();
     const resp = await fetch('https://api.dropboxapi.com/oauth2/token', {
         method:  'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -90,6 +91,7 @@ async function _dropboxRefresh(appKey, refreshToken) {
 // ── File upload ───────────────────────────────────────────────────────────────
 
 async function _dropboxUpload(accessToken, folder, filename, content, mode = 'add') {
+    window.CList.serviceAccess?.capture('Dropbox').assert();
     const path = (folder || '/CList').replace(/\/$/, '') + '/' + filename;
     let resp;
     try { resp = await fetch('https://content.dropboxapi.com/2/files/upload', {
@@ -126,6 +128,7 @@ async function _dropboxResponseError(response, operation) {
 }
 
 async function _dropboxFileExists(accessToken, folder, filename) {
+    window.CList.serviceAccess?.capture('Dropbox').assert();
     const path = (folder || '/CList').replace(/\/$/, '') + '/' + filename;
     const resp = await fetch('https://api.dropboxapi.com/2/files/get_metadata', {
         method:  'POST',
@@ -152,6 +155,7 @@ async function _dropboxFileExists(accessToken, folder, filename) {
 // ── Folder listing and file download ─────────────────────────────────────────
 
 async function _dropboxListFolder(token, folder) {
+    window.CList.serviceAccess?.capture('Dropbox').assert();
     const path = (folder || '/CList').replace(/\/$/, '') || '';
     const resp = await fetch('https://api.dropboxapi.com/2/files/list_folder', {
         method:  'POST',
@@ -165,6 +169,7 @@ async function _dropboxListFolder(token, folder) {
 }
 
 async function _dropboxContinueFolder(token, cursor) {
+    window.CList.serviceAccess?.capture('Dropbox').assert();
     const response = await fetch('https://api.dropboxapi.com/2/files/list_folder/continue', {
         method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ cursor }),
@@ -174,6 +179,7 @@ async function _dropboxContinueFolder(token, cursor) {
 }
 
 async function _dropboxDownloadFile(token, path) {
+    window.CList.serviceAccess?.capture('Dropbox').assert();
     const resp = await fetch('https://content.dropboxapi.com/2/files/download', {
         method:  'POST',
         headers: {

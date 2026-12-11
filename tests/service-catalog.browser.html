@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>S02 service catalogue recognition</title>
+<h1>S02 service catalogue recognition</h1>
+<p>Version 2026-12-05.1. Real catalogue and account loader; synthetic storage,
+crypto and session. No service runtimes, external requests or real account writes.
+This does not validate full startup, real encryption or live services.</p>
+<pre id="result">Checking…</pre>
+<script>window.CList={};</script>
+<script src="../js/service-catalog.js?v=2026-12-10.11"></script>
+<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
+<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
+<script src="../js/account-state.js?v=2026-12-07.23"></script>
+<script src="helpers/service-catalog-fixture.js?v=2026-12-08.2"></script>
+<script>
+(async()=>{
+    const result=document.getElementById('result');let count=0;
+    try {
+        for(const [name,run] of serviceCatalogCases) await run((condition,message)=>{
+            if(!condition)throw new Error(name+': '+message);count++;
+        });
+        result.textContent='PASS: '+count+' checks';
+    } catch(error) {console.error(error);result.textContent='FAIL: '+error.message;}
+})();
+</script>

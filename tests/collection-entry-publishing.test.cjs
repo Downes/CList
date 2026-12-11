@@ -134,3 +134,13 @@ test('entry controller loads after its dependencies are declared, remains small,
     assert.ok(html.indexOf('js/collection-entry-publishing.js') > html.indexOf('js/collection-publishing.js'));
     assert.ok(html.indexOf('js/collection-entry-publishing.js') < html.indexOf('js/interface.js'));
 });
+
+test('original CListBin lifetime expires while reading a local entry',async()=>{
+ const f=fixture();let generation=0,release;
+ f.ctx.window.CList.serviceAccess={capture(){const captured=generation;return{assert(){if(captured!==generation)throw Object.assign(Error('Service expired'),{definite:true});}};}};
+ f.ctx.fetch=async()=>({ok:true,text:()=>new Promise(resolve=>{release=resolve;})});
+ const pending=f.ctx._publishLocalEntry(f.item,f.refresh);await new Promise(resolve=>setImmediate(resolve));
+ generation+=2;release('<p>Captured</p>');await pending;
+ assert.equal(f.calls.length,0);assert.equal(f.records.length,0);assert.equal(f.item.url,'blob:original');
+ assert.match(f.errors.at(-1),/Service expired/);
+});

@@ -18,6 +18,8 @@ function assertAnnotationSession(session) {
  * @param {function(CListAnnotationReceipt): void} [onTargetResult]
  * @returns {Promise<CListAnnotationOutcome>} */
 async function runAnnotationOperation(account, request, session, onTargetResult = () => {}) {
+    const serviceUse = window.CList.serviceAccess?.capture(account.type || 'Annotate');
+    serviceUse?.assert();
     account = structuredClone(account); request = structuredClone(request); session = structuredClone(session);
     const state = window.CList.state.annotationPublishing ||= { active: [], last: null };
     const keys = request.targets.map(t => JSON.stringify([session.storeUrl, account.type,
@@ -25,11 +27,22 @@ async function runAnnotationOperation(account, request, session, onTargetResult 
     if (keys.some(key => state.active.includes(key))) throw new Error('An annotation for this account and target is already being sent.');
     state.active.push(...keys);
     try {
+        let nativeReady;
         const outcome = await runAnnotationWorkflow(request, {
-            assertSession: () => assertAnnotationSession(session), onTargetResult,
-            create: payload => {
+            assertSession: () => { serviceUse?.assert(); assertAnnotationSession(session); }, onTargetResult,
+            create: async payload => {
                 if (account.type === 'Hypothesis') return window.hypothesisCreate(account, payload);
                 if (account.type === 'gRSShopper') return window.grsshopperCreate(account, payload);
+                // Keep the operation lock and first captured session through optional loading.
+                if (window.CList.startup?.ensureGroups) {
+                    const current = () => {
+                        try { serviceUse?.assert(); assertAnnotationSession(session); return true; }
+                        catch { return false; }
+                    };
+                    nativeReady ||= window.CList.startup.ensureGroups(['annotate'], current);
+                    if (!await nativeReady) throw new Error('Annotation service could not be prepared. Reopen the controls.');
+                    serviceUse?.assert(); assertAnnotationSession(session);
+                }
                 return createStoreAnnotation(account, payload, session);
             },
         });

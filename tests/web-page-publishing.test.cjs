@@ -7,7 +7,7 @@ const read = name => fs.readFileSync('js/' + name, 'utf8');
 function fixture() {
     const writes = [], saved = [], touched = [], local = [], failures = [], shown = [], busy = [], titles = [];
     const account = { type: 'CListBin', instance: 'https://bin.test', permissions: 'b' };
-    const cList = { state: {}, config: { flaskSiteUrl: 'https://kv.test' }, keys: { ACCESS_TOKEN: 'access_token' },
+    const cList = { state: {}, config: { flaskSiteUrl: 'https://kv.test' }, keys: { SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN: 'access_token' },
         ui: { webPagePublishing: {
             readTitle: () => 'Captured title', begin() {}, setBusy: value => busy.push(value),
             chooseVersion: async () => 'overwrite', published: outcome => shown.push(outcome), fail: error => failures.push(error.message),
@@ -28,7 +28,8 @@ function fixture() {
         setLoadedPage: page => { context.currentLoadedPage = { ...page }; },
         showRepublishStatus: (message, isError) => { if (isError) failures.push(message); },
     });
-    for (const name of ['account-state.js', 'web-page-workflow.js', 'web-page-publishing.js']) vm.runInContext(read(name), context);
+    for (const name of ['service-catalog.js', 'service-preferences-state.js', 'service-preferences-workflow.js', 'account-state.js', 'web-page-workflow.js', 'web-page-publishing.js']) vm.runInContext(read(name), context);
+    vm.runInContext('publishServicePreferencePolicy(createServiceTypePreferences(),()=>true)', context);
     const page = { kind: 'page', id: 'urn:uuid:old', pageKey: 'page:old', service: 'CListBin', accountInstance: account.instance,
         serviceId: 'old-remote', url: 'https://bin.test/old', title: 'Original', mimeType: 'application/vnd.clist.slides+json' };
     return { context, cList, account, page, writes, saved, touched, local, failures, shown, busy, titles };

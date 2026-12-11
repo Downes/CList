@@ -4,10 +4,11 @@ let _localrssActionSequence = 0;
 const _localrssActions = new Map();
 function resetLocalrssActions() { _localrssActions.clear(); }
 function bindLocalrssActions(entryId, request, context, headers = _localrssAuthHeaders()) {
+    const serviceUse = window.CList.serviceAccess?.capture('LOCALRSS');
     const id = ++_localrssActionSequence;
     _localrssActions.set(id, { entryId, account: structuredClone(request.account),
         headers: { ...headers }, filter: request.filter,
-        isCurrent: context.isAccountCurrent, pending: new Set() });
+        isCurrent: () => context.isAccountCurrent() && (!serviceUse || serviceUse.current()), pending: new Set() });
     return id;
 }
 function localrssToggleRead(id, button) { return runLocalrssToggle(id, 'read', button); }

@@ -1,14 +1,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const vm = require('node:vm');
 const { fixture, Element } = require('./helpers/account-fixture.cjs');
 
-function formFixture() {
+function formFixture(initial = []) {
     const f = fixture({ panel: true });
+    vm.runInContext('publishServicePreferencePolicy(createServiceTypePreferences(),()=>true)', f.ctx);
     // Mirrors utilities.js's slugify() without loading that whole module (it touches
     // window.addEventListener at top level, which this minimal panel sandbox lacks).
     f.ctx.slugify = (text, { maxLength = 50, fallback = '' } = {}) => (text || '').toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, maxLength) || fallback;
     f.load('calendar-subscription.js');
+    for (const { key, data } of initial) f.add(key, data);
     const root = f.ctx.kvstoreAccountsPanel();
     return { ...f, root };
 }
@@ -47,9 +50,7 @@ test('a duplicate derived key gets a numeric suffix', async () => {
 });
 
 test('editing an existing Calendar account keeps its original key even if the title changes', async () => {
-    const f = formFixture();
-    f.add('ottawa-senators', { type: 'Calendar', title: 'Ottawa Senators', url: 'https://example.invalid/sens.ics', permissions: 'r' });
-    f.cList.accounts = [{ key: 'ottawa-senators', value: JSON.stringify({ type: 'Calendar' }) }];
+    const f = formFixture([{ key: 'ottawa-senators', data: { type: 'Calendar', title: 'Ottawa Senators', url: 'https://example.invalid/sens.ics', permissions: 'r' } }]);
     await f.flush();
     await f.root.querySelector('.account-button').click();
     assert.equal(f.root.querySelector('#_keyInput').parentNode.style.display, 'none');

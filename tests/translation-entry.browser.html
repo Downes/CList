@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8"><title>Translation entry readiness</title>
+<h1>Translation entry readiness</h1><p>Actual common controller/view/API. Readiness, transport, storage, accounts/session and timeout delivery mocked; no live translation requests or real preference changes.</p>
+<button id="translation-toggle-btn">Translate</button><textarea id="inputText"></textarea><div id="translated-text"></div><pre id="result">Checking…</pre>
+<script src="helpers/translation-entry-fixture.js?v=2026-12-10.46"></script>
+<script src="../js/translate-view.js?v=2026-12-10.46"></script>
+<script src="../js/translate-controller.js?v=2026-12-10.46"></script>
+<script src="../js/translate.js?v=2026-12-10.46"></script>
+<script>
+(async()=>{let count=0;try{await runTranslationEntryChecks((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

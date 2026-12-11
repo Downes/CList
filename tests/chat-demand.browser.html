@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8"><title>Chat demand loading</title>
+<pre id="result">Running…</pre>
+<script>window.CList={};</script>
+<script src="../js/utilities.js?v=2026-12-10.22"></script>
+<script src="../js/annotation-context.js?v=2026-12-10.22"></script>
+<script src="../js/service-catalog.js?v=2026-12-10.22"></script>
+<script src="../js/discussions-account.js?v=2026-12-10.22"></script>
+<script src="../js/feature-plan.js?v=2026-12-10.22"></script>
+<script src="../js/feature-loader.js?v=2026-12-10.22"></script>
+<script src="../js/dynamicp2p_share_view.js?v=2026-12-10.22"></script>
+<script src="../js/chat-entry.js?v=2026-12-10.22"></script>
+<script src="helpers/chat-demand-fixture.js?v=2026-12-10.22"></script>
+<script>
+function deliverChatDemandScript(url){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='../'+url;script.onload=resolve;script.onerror=()=>reject(Error('Could not deliver '+url));document.head.appendChild(script);});}
+(async()=>{let count=0;const result=document.getElementById('result');try{
+const response=await fetch('../index.html?v=2026-12-10.22');if(!response.ok)throw Error('Could not read local manifest');
+const source=new DOMParser().parseFromString(await response.text(),'text/html');window.chatDemandGroups=JSON.parse(source.getElementById('app-feature-scripts').textContent);
+for(const [name,run] of chatDemandCases)await run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;});
+result.textContent='PASS: '+count+' checks';}catch(error){console.error(error);result.textContent='FAIL: '+error.message;}})();
+</script>

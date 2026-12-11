@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>S05e account reconciliation</title>
+<h1>S05e account reconciliation</h1>
+<p>Version 2026-12-06.6. Real reconciliation, general account loading and
+OAuth/import/Discord controllers. Script readiness, accounts/sessions, storage,
+writes and views are mocked. No network requests, real imports or account writes.</p>
+<pre id="result">Checking...</pre>
+<script>
+window.CList={};
+window.fetch=()=>{throw Error('Unexpected network request');};
+</script>
+<script src="../js/utilities.js?v=2026-12-07.23"></script>
+<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
+<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
+<script src="../js/account-state.js?v=2026-12-07.23"></script>
+<script src="../js/oauth_account_workflow.js?v=2026-11-23.17"></script>
+<script src="../js/oauth_account.js?v=2026-12-06.6"></script>
+<script src="../js/personal-options-transfer.js?v=2026-12-06.6"></script>
+<script src="../js/discord_setup.js?v=2026-12-06.6"></script>
+<script src="helpers/account-reconciliation-fixture.js?v=2026-12-06.10"></script>
+<script>
+(async()=>{
+    const result=document.getElementById('result');let count=0;
+    try{
+        for(const [name,run] of accountReconciliationCases){
+            result.textContent='Checking: '+name;let timer;
+            try{await Promise.race([run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;}),
+                new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),3000);})]);}
+            finally{clearTimeout(timer);}
+        }
+        result.textContent='PASS: '+count+' checks';
+    }catch(error){console.error(error);result.textContent='FAIL: '+error.message;}
+})();
+</script>

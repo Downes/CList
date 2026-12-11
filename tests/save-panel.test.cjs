@@ -129,3 +129,35 @@ test('a legacy saver rejecting a non-Error value still releases busy state and r
  assert.equal(f.ctx.window.CList.state.saving.phase,'failed');assert.equal(f.ctx.window.CList.state.saving.busy,false);
  assert.deepEqual(f.errors,['null']);
 });
+
+test('save continuation waits for a confirmed receipt and completes once even with keepOpen',async()=>{
+ for(const status of ['saved','downloaded']){
+  const f=fixture();let resolve;f.ctx.window.CList.savers.push({label:'File',save:()=>new Promise(done=>resolve=done)});
+  let settled=false;const waiting=f.ctx.playSaveAndWait(()=>true).then(value=>{settled=true;return value;});
+  await Promise.resolve();assert.equal(settled,false);const saving=f.button('File').onclick();await Promise.resolve();assert.equal(settled,false);
+  resolve({status,keepOpen:true});await saving;assert.equal((await waiting).status,status);assert.equal(f.closed(),1);
+  f.ctx.invalidateSavePanel();assert.equal(f.closed(),1);
+ }
+});
+test('failed/cancelled or unconfirmed save never resumes creation; explicit retry can succeed',async()=>{
+ for(const result of [undefined,null,{status:'cancelled'},{status:'failed'},{status:'metadata-failed'},{status:'saved',metadataError:'index failed'}]){
+  const f=fixture();f.ctx.window.CList.savers.push({label:'File',save:async()=>result});const waiting=f.ctx.playSaveAndWait(()=>true);
+  await f.button('File').onclick();assert.equal(await waiting,null);
+ }
+ const f=fixture();let attempts=0;f.ctx.window.CList.savers.push({label:'Retry',save:async()=>{if(++attempts===1)throw Error('write failed');return{status:'saved'};}});
+ const waiting=f.ctx.playSaveAndWait(()=>true);let settled=false;waiting.then(()=>{settled=true;});await f.button('Retry').onclick();await Promise.resolve();
+ assert.equal(settled,false);assert.equal(attempts,1);await f.button('Retry').onclick();assert.equal((await waiting).status,'saved');assert.equal(attempts,2);
+});
+test('closing Save or expiring its caller rejects a late confirmed continuation',async()=>{
+ for(const action of ['close','changed']){
+  const f=fixture();let resolve,current=true;f.ctx.window.CList.savers.push({label:'File',save:()=>new Promise(done=>resolve=done)});
+  const waiting=f.ctx.playSaveAndWait(()=>current),saving=f.button('File').onclick();
+  if(action==='close')f.ctx.invalidateSavePanel();else current=false;resolve({status:'saved'});await saving;assert.equal(await waiting,null);
+ }
+});
+
+test('failed caller validation settles the continuation without resuming',async()=>{
+ const f=fixture();let checks=0;f.ctx.window.CList.savers.push({label:'File',save:async()=>({status:'saved'})});
+ const waiting=f.ctx.playSaveAndWait(()=>{if(++checks>2)throw Error('expired source');return true;});
+ await Promise.resolve();await f.button('File').onclick();assert.equal(await waiting,null);
+});

@@ -11,7 +11,7 @@ window.CList.accountFlows['Annotate'] = function (context) {
     let controller;
     return { open() {
         if (!controller) {
-            const deps = accountSetupDependencies(context, { label: 'Annotate', stateKey: 'annotateSetup' });
+            const deps = accountSetupDependencies(context, { label: 'Annotate', stateKey: 'annotateSetup', serviceType: 'Annotate' });
             controller = createAnnotateSetupController({ ...deps, key: source => getEncKey(source.storeUrl), fetch: (...args) => fetch(...args) });
         }
         controller.mount(createAnnotateSetupView(context.container, window.CList.defaults.ANNOTATIONS));
@@ -26,15 +26,10 @@ window.CList.accountFlows['Annotate'] = function (context) {
  */
 async function registerAnnotateAccount(account, session, onProgress = () => {}) {
     const request = annotateSetupRequest(account), captured = { ...session, storeUrl: session.storeUrl || window.CList.config.flaskSiteUrl };
-    const assert = () => assertAccountSession(captured), transport = (...args) => fetch(...args);
+    const use = window.CList.serviceAccess?.capture('Annotate');
+    const assert = () => { use?.assert(); assertAccountSession(captured); }, transport = (...args) => fetch(...args);
     await checkAnnotateSetupServer(request.key, { assert, fetch: transport });
     onProgress('Registering on ' + request.key + '…');
     await requestAnnotateRegistration({ url: request.key, token: captured.token }, { assert, fetch: transport, dispatched() {}, accepted() {}, rejected() {} });
-    await saveAccount(request, captured);
-}
-
-function annotationSetupAccount(defaults) {
-    if (!defaults.ANNOTATIONS) return null;
-    const key=defaults.ANNOTATIONS;
-    return {key,label:'Annotations',registerUrl:key.replace(/\/$/,'')+'/api/register',data:{type:'Annotate',instance:key,title:key.replace('https://',''),permissions:'rw'}};
+    await saveAccount(request, { ...captured, isCurrent: () => { try { assert(); return true; } catch { return false; } } });
 }

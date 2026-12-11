@@ -26,6 +26,9 @@ window.CList.publishers.Mastodon = {
  * @returns {Promise<CListPublisherResult>}
  */
 async function publishMastodonStatus(token, baseUrl, text, replyToId = null, options = {}) {
+    const serviceUse = window.CList.serviceAccess?.capture('Mastodon');
+    const assertCurrent = () => { serviceUse?.assert(); options.assertCurrent?.(); };
+    assertCurrent();
     if (!token || !baseUrl) throw new Error('Select a Mastodon account before posting.');
     if (!text?.trim()) throw new Error('Please enter a status before posting.');
     const limit = await getCharacterLimit(baseUrl);
@@ -36,7 +39,7 @@ async function publishMastodonStatus(token, baseUrl, text, replyToId = null, opt
     }
     const body = { status, visibility: 'public' };
     if (replyToId) body.in_reply_to_id = replyToId;
-    options.assertCurrent?.();
+    assertCurrent();
     let response;
     try {
         response = await fetch(`${baseUrl}/api/v1/statuses`, {
@@ -59,6 +62,7 @@ async function publishMastodonStatus(token, baseUrl, text, replyToId = null, opt
  * @returns {Promise<number|null>}
  */
 async function getCharacterLimit(instanceUrl) {
+    window.CList.serviceAccess?.capture('Mastodon').assert();
     try {
         const response = await fetch(`${instanceUrl}/api/v1/instance`);
         if (!response.ok) return null;

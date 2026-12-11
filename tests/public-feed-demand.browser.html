@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8"><title>Public-feed editing demand loading</title>
+<h1>Public-feed editing demand loading</h1>
+<p>Production graph/loader and actual public modules. Common delivery mocked; first operation uses an already-personal synthetic account. No database import, editor mount, account save or live service calls.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/feature-plan.js?v=2026-12-10.46"></script>
+<script src="../js/feature-loader.js?v=2026-12-10.46"></script>
+<script src="helpers/public-feed-demand-fixture.js?v=2026-12-10.46"></script>
+<script>
+function deliverPublicFeedDemandScript(url){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='../'+url;script.onload=resolve;script.onerror=()=>reject(Error('Public feed script failed'));document.head.appendChild(script);});}
+(async()=>{let count=0;try{const response=await fetch('../index.html?v=2026-12-10.46');if(!response.ok)throw Error('Manifest unavailable');const source=new DOMParser().parseFromString(await response.text(),'text/html');window.publicFeedDemandGroups=JSON.parse(source.getElementById('app-feature-scripts').textContent);await runPublicFeedDemandChecks((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

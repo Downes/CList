@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Collab editor layout</title>
+<link rel="stylesheet" href="../css/interface.css?v=2026-12-10.46">
+<h1>Collab editor layout</h1>
+<p>Actual shared CSS and Collab mount view; fixed-size synthetic pane, long document and tags. No editor library, account or service requests. Measures browser geometry at two widths.</p>
+<pre id="result">Checking…</pre>
+<div id="layout-host" style="height:440px;width:440px;max-width:90vw;">
+<div id="write-pane">
+<div id="write-title-row"><div id="write-title">Layout document</div></div>
+<div id="write-editor-area"><div id="write-pane-content"></div></div>
+<div id="write-tags-bar"><div id="write-tags"><span class="write-tags-label">Tags</span><div id="write-tags-row"><input id="write-tag-input" value="A long tag entry that must stay within the write pane"></div></div><button id="references-button" class="btn">Refs</button></div>
+</div></div>
+<script src="../js/collab_mount_view.js?v=2026-12-10.46"></script>
+<script>
+(async()=>{let count=0;const check=(ok,label)=>{if(!ok)throw Error(label);count++;};try{
+const pane=document.getElementById('write-pane-content');createCollabMountView(pane).mount();
+const editor=document.getElementById('tiptap-editor');const body=document.createElement('div');body.className='ProseMirror';for(let i=0;i<80;i++){const p=document.createElement('p');p.textContent='Long document line '+i;body.appendChild(p);}editor.appendChild(body);
+const notice=document.createElement('p');notice.textContent='Document saved. New document created.';document.getElementById('collabDiv').prepend(notice);
+await new Promise(requestAnimationFrame);
+const rect=id=>document.getElementById(id).getBoundingClientRect(),fits=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.bottom<=b.bottom+1;
+check(getComputedStyle(document.getElementById('collabDiv')).display==='flex','Collab mount retains column layout');
+check(rect('collabDiv').bottom<=rect('write-pane-content').bottom+1,'document root fits editor area');
+const zone=document.getElementById('collab-editor-container');check(zone.scrollHeight>zone.clientHeight&&zone.clientHeight>0,'long document scrolls inside editor');
+check(fits(rect('write-tags-bar'),rect('write-pane')),'tags bar stays inside write pane');
+check(fits(rect('references-button'),rect('write-pane')),'Refs remains inside write pane');
+check(fits(rect('write-tag-input'),rect('write-tags')),'tag input stays inside tags area');
+document.getElementById('layout-host').style.width='250px';await new Promise(requestAnimationFrame);
+check(fits(rect('write-tag-input'),rect('write-tags')),'narrow tag input stays contained');
+check(fits(rect('references-button'),rect('write-pane')),'narrow pane keeps Refs visible');
+document.getElementById('result').textContent='PASS: '+count+' checks';
+}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

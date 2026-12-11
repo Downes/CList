@@ -4,7 +4,9 @@ const _annotationFollowLocks = new Set();
 function annotationReadState() { return window.CList.state.annotationReading ||= { generation: 0, phase: 'idle', error: null }; }
 function annotationReaderDid(session) { return session.username ? `did:web:${session.storeUrl.replace(/^https?:\/\//, '')}:users:${session.username}` : ''; }
 function capturedAnnotationAccounts() {
-    return (window.CList.accounts || []).map(parseAccountValue).filter(Boolean).map(value => structuredClone(value));
+    const records = window.CList.accounts || [];
+    return (typeof availableServiceAccounts === 'function' ? availableServiceAccounts(records) : records)
+        .map(parseAccountValue).filter(Boolean).map(value => structuredClone(value));
 }
 function annotationOwnerCurrent(owner) {
     return annotationSessionCurrent(owner.session) && (!owner.surface || owner.surface.isCurrent())
@@ -21,6 +23,7 @@ async function annotationReaderInputs(owner) {
 }
 // Supply captured row commands; the view only renders and invokes them.
 function annotationRowOptions(options) {
+    const service = window.CList.serviceAccess?.capture('Annotate');
     const flowSession = options.token && options.writeAccts?.length ? captureAnnotationSession() : null;
     return {...options,
         onFollow: async (did,button,guard) => {
@@ -29,7 +32,7 @@ function annotationRowOptions(options) {
             catch (error) { window.CList.ui.annotationReading.actionError('Follow',error,guard()); }
         },
         onFlow: async (annotation,url,button,guard) => {
-            if (!guard()) return;
+            if (!guard() || service?.current() === false) return;
             try { await _flowAnnotation(annotation,url,options.writeAccts,options.token,button,flowSession,guard); }
             catch (error) { window.CList.ui.annotationReading.actionError('Flow',error,guard()); }
         },
@@ -77,7 +80,7 @@ window.showAnnotationsForItem = async function(itemId) {
         const view = window.CList.ui.annotationReading;
         view.count(source, annotations.length, () => {
             if (annotationOwnerCurrent(owner) && source.isConnected && document.getElementById(itemId) === source) return window.showAnnotationsForItem(itemId);
-        });
+        }, annotations.filter(item => _annotationRecordTypes.get(item) === 'Annotate').length);
         owner.thread = view.thread(root, source, annotations.length, () => closeCapturedAnnotationThread(owner), !!session.token);
         if (owner.previous?.popstate) window.removeEventListener('popstate', owner.previous.popstate);
         view.warnings(owner.thread.root, [...inputs.warnings, ...results.flatMap(result => result.warnings)]);
@@ -112,6 +115,13 @@ function closeCapturedAnnotationThread(owner) {
     }
 }
 window.closeAnnotationThread = () => { if (_annotationThreadOwner) closeCapturedAnnotationThread(_annotationThreadOwner); };
+// Shared settings refresh: invalidate pending mixed reads without making new requests.
+async function refreshAnnotationServiceAvailability() {
+    ++_annotationBatchId;
+    window.CList.ui.annotationReading?.serviceAvailability?.();
+    const panel = typeof _annotationSendPanel === 'undefined' ? null : _annotationSendPanel;
+    if (panel?.controller.owned()) await panel.controller.load();
+}
 function annotationFollowSession(token, guard = () => true) {
     const session = annotationSessionSnapshot();
     const assert = () => { if (!annotationSessionCurrent(session) || token !== session.token || !guard()) throw new Error('The annotation follow controls are no longer current.'); };
@@ -153,25 +163,35 @@ window.checkAnnotationsBatch = async function() {
         if (!items.length) return;
         const accounts = await _allAnnotationAccounts(); if (!current()) return;
         const urls = [...new Set(items.flatMap(entry => entry.reference.isAnnotation ? [entry.reference.guid] : [entry.reference.url, entry.reference.guid]).filter(Boolean))];
-        const counts = {};
+        const counts = {}, nativeCounts = {};
         await Promise.all(accounts.map(async account => {
             try {
                 let data;
-                if (account.type === 'Hypothesis') data = await window.hypothesisBatchCheck(account, urls);
+                if (account.type === 'Hypothesis') {
+                    const service = await ensureAnnotationReadService(account, current); service.assert();
+                    data = await window.hypothesisBatchCheck(account, urls);
+                }
                 else {
+                    const service = await ensureAnnotationReadService(account, current); service.assert();
                     const response = await fetch(`${account.instance}/annotations/batch-check`, { method: 'POST',
                         headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ urls }) });
+                    service.assert();
                     if (!response.ok) throw new Error('An annotation count source returned HTTP ' + response.status + '.');
                     data = (await response.json()).results;
+                    service.assert();
                 }
-                for (const [url, count] of Object.entries(data || {})) counts[url] = (counts[url] || 0) + Number(count || 0);
+                for (const [url, count] of Object.entries(data || {})) {
+                    counts[url] = (counts[url] || 0) + Number(count || 0);
+                    if ((account.type || 'Annotate') === 'Annotate') nativeCounts[url] = (nativeCounts[url] || 0) + Number(count || 0);
+                }
             } catch (error) { warnings.push(error?.message || String(error)); }
         }));
         if (!current()) return;
         const view = window.CList.ui.annotationReading;
         for (const entry of items) if (rowCurrent(entry)) {
             const ref = entry.reference, count = ref.isAnnotation ? counts[ref.guid] || 0 : counts[ref.url] || counts[ref.guid] || 0;
-            view.count(entry.node, count, () => actionCurrent(entry) ? window.showAnnotationsForItem(entry.node.id) : undefined);
+            view.count(entry.node, count, () => actionCurrent(entry) ? window.showAnnotationsForItem(entry.node.id) : undefined,
+                ref.isAnnotation ? nativeCounts[ref.guid] || 0 : nativeCounts[ref.url] || nativeCounts[ref.guid] || 0);
         }
         if (session.token) {
             const followed = await _getFollowedDids(); if (!current()) return;

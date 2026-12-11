@@ -1,5 +1,6 @@
 const DISCORD_SETUP_SERVER = 'https://discord.mooc.ca';
 async function discordSetupResponse(path, options, fetcher) {
+    window.CList.serviceAccess?.capture('Discord').assert();
     let response;
     try { response = await fetcher(DISCORD_SETUP_SERVER + path, options); }
     catch (_) { throw new Error('Discord relay request could not be confirmed.'); }

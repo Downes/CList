@@ -1,14 +1,14 @@
 function createCollabOpeningController(deps, view) {
     let version = 0, active = null;
     return {
-        open(kind, input) {
+        open(kind, input, callerCurrent = () => true) {
             let target;
             try { target = normalizeCollabOpening(kind, input); }
             catch (error) { view.error(error); return Promise.resolve(false); }
             const key = JSON.stringify(target);
             if (active?.key === key && active.current()) return active.promise;
             const id = ++version, source = deps.capture();
-            const current = () => id === version && deps.current(source);
+            const current = () => id === version && callerCurrent() && deps.current(source);
             const phase = value => {
                 /** @type {CListCollabOpeningState} */
                 const state = { phase: value, busy: value === 'opening' }; if (current()) deps.state(state);

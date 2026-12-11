@@ -10,19 +10,22 @@ window.CList={state:{},config:{}};
 window.fetch=()=>Promise.reject(new Error('Unexpected external request'));
 const google={accounts:{oauth2:{initTokenClient(){throw new Error('Setup must not authorize');}}}};
 </script>
-<script src="../js/account-state.js?v=2026-11-23.4"></script>
-<script src="../js/ui.js?v=2026-11-23.1"></script>
+<script src="../js/service-catalog.js?v=2026-12-10.11"></script>
+<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
+<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
+<script src="../js/account-state.js?v=2026-12-07.23"></script>
+<script src="../js/ui.js?v=2026-12-10.20"></script>
 <script src="../js/oauth_account_workflow.js?v=2026-11-23.4"></script>
-<script src="../js/oauth_account.js?v=2026-11-23.17"></script>
+<script src="../js/oauth_account.js?v=2026-12-06.6"></script>
 <script src="../js/oauth_account_view.js?v=2026-11-23.4"></script>
-<script src="../js/oauth-client.js?v=2026-11-23.5"></script>
-<script src="../js/account-setup.js?v=2026-11-23.8"></script>
+<script src="../js/oauth-client.js?v=2026-12-07.7"></script>
+<script src="../js/account-setup.js?v=2026-12-07.5"></script>
 <script src="../js/account-setup-view.js?v=2026-11-23.8"></script>
 <script src="../js/blogger_setup.js?v=2026-11-23.8"></script>
 <script src="../js/blogger_setup_view.js?v=2026-11-23.8"></script>
-<script src="../js/blogger.js?v=2026-11-23.8"></script>
-<script src="helpers/oauth-account-fixture.js?v=2026-11-23.17"></script>
-<script src="helpers/blogger-setup-fixture.js?v=2026-11-23.8"></script>
+<script src="../js/blogger.js?v=2026-12-07.5"></script>
+<script src="helpers/oauth-account-fixture.js?v=2026-12-06.10"></script>
+<script src="helpers/blogger-setup-fixture.js?v=2026-12-07.5"></script>
 <script>
 (async () => {
     const result = document.getElementById('result'); let count = 0;

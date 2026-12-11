@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8"><title>Google demand loading</title>
+<pre id="result">Running…</pre>
+<script>window.CList={};window.escapeHtml=String;</script>
+<script src="../js/feature-plan.js?v=2026-12-10.8"></script>
+<script src="../js/feature-loader.js?v=2026-12-10.8"></script>
+<script src="../js/reader-state.js?v=2026-12-10.8"></script>
+<script src="../js/reader.js?v=2026-12-10.8"></script>
+<script src="../js/search-provider-catalog.js?v=2026-12-10.8"></script>
+<script src="../js/find-state.js?v=2026-12-10.8"></script>
+<script src="../js/find.js?v=2026-12-10.8"></script>
+<script src="helpers/search-metadata-fixture.js?v=2026-12-10.8"></script>
+<script src="helpers/google-demand-fixture.js?v=2026-12-10.8"></script>
+<script>
+function deliverGoogle(){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='../js/googlesearch.js?v=2026-12-10.8';script.onload=resolve;script.onerror=()=>reject(Error('Could not load Google fixture module'));document.head.appendChild(script);});}
+(async()=>{const result=document.getElementById('result');let count=0;try{
+for(const [name,run] of [...searchMetadataCases,...googleDemandCases]){let timer;try{await Promise.race([run((value,message)=>{if(!value)throw Error(name+': '+message);count++;}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),5000);})]);}finally{clearTimeout(timer);}}
+result.textContent='PASS: '+count+' checks';}catch(error){console.error(error);result.textContent='FAIL: '+error.message;}})();
+</script>

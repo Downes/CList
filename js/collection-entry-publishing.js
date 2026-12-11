@@ -9,6 +9,7 @@ async function _publishLocalEntry(item, refresh) {
     if (typeof item.url !== 'string' || !item.url.startsWith('blob:')) return;
     const state = collectionPublishingState(), view = window.CList.ui.collectionPublishing;
     if (state.busy) return;
+    const serviceUse = window.CList.serviceAccess?.capture('CListBin');
     const storeUrl = window.CList.config.flaskSiteUrl;
     /** @type {CListCollectionPublicationSession & {authorDid: string|null}} */
     const session = { storeUrl, token: getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN) || '',
@@ -29,6 +30,7 @@ async function _publishLocalEntry(item, refresh) {
         if (window.CList.state.publishing?.busy || window.CList.state.webPagePublishing?.busy
             || window.CList.state.collectionSaving?.active?.size) throw new Error('Wait for the current save or publication to finish.');
         if (!items?.includes(item)) throw new Error('This entry is no longer in the active collection.');
+        serviceUse?.assert();
         view.setBusy(true);
         const adapter = window.CList.binPublishers?.CListBin;
         if (typeof adapter?.publish !== 'function') throw new Error('Web-page publishing is not available.');
@@ -48,9 +50,9 @@ async function _publishLocalEntry(item, refresh) {
             authorDid: session.authorDid, page: null, service: 'CListBin' };
         state.operation.status = 'publishing';
         const result = await runWebPagePublication(request, 'new', {
-            adapter, account, createId: () => `urn:uuid:${crypto.randomUUID()}`, now: () => new Date().toISOString(),
+            adapter, account, captureService: () => serviceUse, createId: () => `urn:uuid:${crypto.randomUUID()}`, now: () => new Date().toISOString(),
             embedIdentity: _embedWebPageIdentity,
-            assertSession: () => assertCollectionPublicationSession(session),
+            assertSession: () => { serviceUse?.assert(); assertCollectionPublicationSession(session); },
             saveRecord: record => _saveWebPageRecord(record, session),
         });
         // Retain the receipt even if the entry was removed or its UI changed.

@@ -34,7 +34,7 @@
         root = document.createElement('div');
         const title = document.createElement('h2');
         title.className = 'error-modal-title';
-        title.textContent = stage === 'features' ? 'Application tools are taking longer than expected' : stage === 'accounts' ? 'Account loading is taking longer than expected' : stage === 'key' ? 'Session key loading is taking longer than expected' : 'Startup scripts are taking longer than expected';
+        title.textContent = stage === 'features' ? 'Application tools are taking longer than expected' : stage === 'foundation' ? 'Account tools are taking longer than expected' : stage === 'accounts' ? 'Account loading is taking longer than expected' : stage === 'key' ? 'Session key loading is taking longer than expected' : 'Startup scripts are taking longer than expected';
         root.appendChild(title);
         addReset(root);
         const close = document.createElement('button');

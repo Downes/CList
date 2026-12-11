@@ -65,7 +65,7 @@ function createP2pCardsController(deps, view) {
             return add(record => {
                 const snapshot = structuredClone(invite), name = String(sender || 'A peer');
                 const title = String(snapshot.title || deps.localTitle(snapshot.docId) || snapshot.docId || 'a document');
-                const row = view.invite({ sender: name, title, mode: snapshot.mode }, { open: () => perform(record, () => deps.invite(structuredClone(snapshot))) });
+                const row = view.invite({ sender: name, title, mode: snapshot.mode }, { open: () => perform(record, valid => deps.invite(structuredClone(snapshot), valid)) });
                 relay(row, { type: 'chat-msg', html: '<em>' + deps.escape(name + ' shared a collab document: ' + title) + '</em>', isOwn: false, isEvent: false });
                 return row;
             });
@@ -83,7 +83,7 @@ function getP2pCards() {
             state: state => { if (_p2pCards === controller) window.CList.state.chatCards = state; },
             relay: packet => { if (chatBc) chatBc.postMessage(packet); }, open: url => openInBrowser(url),
             import: (items, anchor) => { if (typeof window.importCollectionFromChat !== 'function') throw Error('Collection import not available.'); return window.importCollectionFromChat(items, anchor); },
-            invite: invite => { if (typeof window.openCollabInvite !== 'function') throw Error('Collab editor not available.'); return window.openCollabInvite(invite); },
+            invite: (invite, current) => { if (typeof window.openCollabInvite !== 'function') throw Error('Collab editor not available.'); return window.openCollabInvite(invite, current); },
             editor: () => ({ id: currentEditor, generation: window.CList.state.editorSwitching?.id, handler: editorHandlers[currentEditor] }),
             editorCurrent: target => currentEditor === target.id && window.CList.state.editorSwitching?.id === target.generation && editorHandlers[currentEditor] === target.handler,
             load: (content, target) => { if (typeof target.handler?.loadContent !== 'function') throw Error('The selected editor cannot load this content.'); return target.handler.loadContent(content); },

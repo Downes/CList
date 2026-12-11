@@ -68,7 +68,7 @@ function fixture({ panel = false } = {}) {
     const records = new Map(), writes = [], errors = [], messages = [], refreshErrors = [], history = [];
     let failList = false, failWrite = false;
     const cList = {
-        config: { flaskSiteUrl: 'https://kv.test' }, keys: { ACCESS_TOKEN: 'access_token', USERNAME: 'username' },
+        config: { flaskSiteUrl: 'https://kv.test' }, keys: { SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN: 'access_token', USERNAME: 'username' },
         state: { username: 'stephen' }, schemas: {}, accountHooks: {}, accounts: [],
         storage: { kv: {
             list: async () => { if (failList) throw Error('refresh offline'); return [...records].map(([key, value]) => ({ key, value })); },
@@ -96,16 +96,20 @@ function fixture({ panel = false } = {}) {
     });
     const ctx = vm.createContext(sandbox);
     const load = name => vm.runInContext(source(name), ctx, { filename: name });
-    load('account-state.js');
+    load('service-catalog.js');
+    load('service-preferences-state.js'); load('service-preferences-workflow.js'); load('account-state.js');
     if (panel) { load('oauth_callback.js'); load('account-reauthorization.js'); load('account-form.js'); load('account-panel.js'); }
     const session = { storeUrl: cList.config.flaskSiteUrl, token: 'token', encKey: 'key' };
     const add = (key, data) => records.set(key, 'encrypted:' + JSON.stringify(data));
     const flush = () => new Promise(resolve => setImmediate(resolve));
-    const schema = type => cList.schemas[type] = {
-        type, instanceFromKey: true, kvKey: { label: 'Account' },
-        fields: [{ key: 'title', label: 'Title', editable: true },
-            { key: 'id', label: 'Token', inputType: 'oauth', editable: false },
-            { key: 'permissions', label: 'Permissions', editable: true, default: 'rw' }],
+    const schema = type => {
+        if (!cList.serviceCatalog.getAccountType(type)) cList.serviceCatalog.registerAccountType({type, label: type, icon: 'account_circle'});
+        return cList.schemas[type] = {
+            type, instanceFromKey: true, kvKey: { label: 'Account' },
+            fields: [{ key: 'title', label: 'Title', editable: true },
+                { key: 'id', label: 'Token', inputType: 'oauth', editable: false },
+                { key: 'permissions', label: 'Permissions', editable: true, default: 'rw' }],
+        };
     };
     return { ctx, cList, records, writes, errors, messages, refreshErrors, history, session, add, load, flush, schema,
         failList: value => { failList = value; }, failWrite: value => { failWrite = value; } };

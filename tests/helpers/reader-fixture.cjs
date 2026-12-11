@@ -5,7 +5,7 @@ function fixture() {
     const events = [], contexts = [], timers = [], errors = [], commits = [];
     let token = 'private-token';
     const account = (key, type = 'Test') => ({ key, value: JSON.stringify({ type, title: key, permissions: 'r', id: 'private-credential' }) });
-    const CList = { config: { flaskSiteUrl: 'https://kv' }, keys: { ACCESS_TOKEN: 'access_token' },
+    const CList = { config: { flaskSiteUrl: 'https://kv' }, keys: { SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN: 'access_token' },
         state: { username: 'stephen' }, accounts: [account('a'), account('b')], readers: {}, ui: { reader: {
             begin: (account, state, names, run) => events.push({ type: 'begin', title: account.title, state: structuredClone(state), run }),
             complete: account => events.push({ type: 'complete', title: account.title }), clearStatus: () => events.push({ type: 'clear' }),

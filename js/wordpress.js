@@ -56,9 +56,19 @@ async function _wordpressThrowApiError(response, context, suffix = '') {
     throw new Error(context+' (HTTP '+response.status+'): '+(detail || 'WordPress returned no error details.')+suffix);
 }
 
+function _wordpressMediaFailure(error, urls) {
+    if (urls.length && !error.uploadedMedia) {
+        error.uploadedMedia = [...urls];
+        error.message += ' ' + urls.length + ' image upload(s) were accepted. Check WordPress Posts and Media before retrying.';
+    }
+    return error;
+}
 async function _wordpressUploadEmbeddedImages(
-    instance, authorization, content, onProgress
+    instance, authorization, content, onProgress, assertCurrent = () => {}, uploadedMedia = []
 ) {
+    const serviceUse = window.CList.serviceAccess?.capture('WordPress');
+    const assert = () => { serviceUse?.assert(); assertCurrent(); };
+    assert();
     const page = new DOMParser().parseFromString(content,'text/html');
     const images = [...page.querySelectorAll('img')].filter(image=>(image.getAttribute('src') || '').startsWith('data:'));
     if (!images.length) return content;
@@ -68,33 +78,39 @@ async function _wordpressUploadEmbeddedImages(
     for (const image of images) {
         if (!/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(image.getAttribute('src'))) throw new Error('An embedded image is not a supported PNG, JPEG, GIF or WebP image.');
     }
-    for (const image of images) {
-        const source = image.getAttribute('src');
-        if (!uploads.has(source)) {
-            const match = source.match(/^data:(image\/(png|jpeg|gif|webp));base64,([\s\S]+)$/i);
-            const binary = atob(match[3]), bytes = new Uint8Array(binary.length);
-            for (let index=0;index<binary.length;index++) bytes[index]=binary.charCodeAt(index);
-            const form = new FormData();
-            const filename = 'clist-image-'+(uploads.size+1)+'.'+(match[2].toLowerCase()==='jpeg'?'jpg':match[2].toLowerCase());
-            form.append('file',new Blob([bytes],{type:match[1].toLowerCase()}),filename);
-            if (image.alt) form.append('alt_text',image.alt);
-            onProgress?.({
-                stage: 'uploading-images',
-                completed: uploads.size,
-                total
-            });
-            const response = await _wordpressRequest(instance.replace(/\/$/,'')+'/wp-json/wp/v2/media',{method:'POST',headers:{Authorization:authorization},body:form});
-            if (!response.ok) await _wordpressThrowApiError(response,'Image upload failed for '+filename,'. The post was not sent.');
-            const media = await response.json();
-            if (typeof media.source_url !== 'string' || !/^https?:\/\//i.test(media.source_url)) throw new Error('WordPress did not return a valid URL for an uploaded image.');
-            uploads.set(source,media.source_url);
+    try {
+        for (const image of images) {
+            const source = image.getAttribute('src');
+            if (!uploads.has(source)) {
+                const match = source.match(/^data:(image\/(png|jpeg|gif|webp));base64,([\s\S]+)$/i);
+                const binary = atob(match[3]), bytes = new Uint8Array(binary.length);
+                for (let index=0;index<binary.length;index++) bytes[index]=binary.charCodeAt(index);
+                const form = new FormData();
+                const filename = 'clist-image-'+(uploads.size+1)+'.'+(match[2].toLowerCase()==='jpeg'?'jpg':match[2].toLowerCase());
+                form.append('file',new Blob([bytes],{type:match[1].toLowerCase()}),filename);
+                if (image.alt) form.append('alt_text',image.alt);
+                onProgress?.({
+                    stage: 'uploading-images',
+                    completed: uploads.size,
+                    total
+                });
+                const response = await _wordpressRequest(instance.replace(/\/$/,'')+'/wp-json/wp/v2/media',{method:'POST',headers:{Authorization:authorization},body:form},assert);
+                if (!response.ok) await _wordpressThrowApiError(response,'Image upload failed for '+filename,'. The post was not sent.');
+                const media = await response.json();
+                if (typeof media.source_url !== 'string' || !/^https?:\/\//i.test(media.source_url)) throw new Error('WordPress did not return a valid URL for an uploaded image.');
+                uploads.set(source,media.source_url);
+                uploadedMedia.push(media.source_url);
+            }
+            image.setAttribute('src',uploads.get(source));
         }
-        image.setAttribute('src',uploads.get(source));
-    }
+        assert();
+    } catch (error) { throw _wordpressMediaFailure(error,uploadedMedia); }
     return page.body.innerHTML;
 }
 
-async function _wordpressRequest(url, options) {
+async function _wordpressRequest(url, options, assertCurrent = () => {}) {
+    window.CList.serviceAccess?.capture('WordPress').assert();
+    assertCurrent();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 120000);
     try {
@@ -113,6 +129,9 @@ async function _wordpressRequest(url, options) {
 async function publishPost(
     instance, username, password, title, content, options = {}
 ) {
+    const serviceUse = window.CList.serviceAccess?.capture('WordPress');
+    const assertCurrent = () => { serviceUse?.assert(); options.assertCurrent?.(); };
+    assertCurrent();
     //const contentWindow = document.getElementById('content-window').innerHTML; // Get the content of the editable div
    // const title = "New Post from Content Window"; // You can change this dynamically if needed
 
@@ -123,31 +142,36 @@ async function publishPost(
     headers.set('Authorization', 'Basic ' + btoa(username + ':' + password));
     headers.set('Content-Type', 'application/json');
 
-    const preparedContent = await _wordpressUploadEmbeddedImages(
-        instance,
-        headers.get('Authorization'),
-        content,
-        options.onProgress
-    );
-    const postData = { title, content:preparedContent, status:'publish' };
-    options.onProgress?.({ stage: 'creating-post' });
-    const response = await _wordpressRequest(url, {
-      method: 'POST',
-      headers: headers,
-      body: JSON.stringify(postData)
-    });
+    const uploadedMedia = [];
+    try {
+        const preparedContent = await _wordpressUploadEmbeddedImages(
+            instance,
+            headers.get('Authorization'),
+            content,
+            options.onProgress,
+            assertCurrent,
+            uploadedMedia
+        );
+        const postData = { title, content:preparedContent, status:'publish' };
+        options.onProgress?.({ stage: 'creating-post' });
+        const response = await _wordpressRequest(url, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(postData)
+        }, assertCurrent);
 
-    if (response.ok) {
-      const post = await response.json();
-      const postURL = post.link; // Retrieve the URL of the published post
-      if (typeof postURL !== 'string' || !/^https?:\/\//i.test(postURL)) {
-        throw new Error('WordPress accepted the post request but returned no valid post link'+(post.id ? ' (post ID '+post.id+')' : '')+'. Check WordPress Posts before retrying.');
-      }
-      console.log('Post published successfully at URL:', postURL);
-      return postURL; // Return the URL
-    } else {
-      await _wordpressThrowApiError(response,'WordPress post request failed');
-    }
+        if (response.ok) {
+          const post = await response.json();
+          const postURL = post.link; // Retrieve the URL of the published post
+          if (typeof postURL !== 'string' || !/^https?:\/\//i.test(postURL)) {
+            throw new Error('WordPress accepted the post request but returned no valid post link'+(post.id ? ' (post ID '+post.id+')' : '')+'. Check WordPress Posts before retrying.');
+          }
+          console.log('Post published successfully at URL:', postURL);
+          return postURL; // Return the URL
+        } else {
+          await _wordpressThrowApiError(response,'WordPress post request failed');
+        }
+    } catch (error) { throw _wordpressMediaFailure(error,uploadedMedia); }
 }
 
 // ── WordPress Application Passwords OAuth ─────────────────────────────────────
@@ -188,8 +212,9 @@ window.CList.accountFlows = window.CList.accountFlows || {};
 window.CList.accountFlows['WordPress'] = function (context) {
     let controller;
     return { open() {
-        controller ||= createWordPressSetupController({
-            capture: captureOAuthIssuerSource, current: currentOAuthIssuerSource, back: context.back,
+        if (!controller || !controller.isSourceCurrent()) controller = createWordPressSetupController({
+            capture: () => ({issuer:captureOAuthIssuerSource(),serviceUse:window.CList.serviceAccess?.capture('WordPress')}),
+            current: source => currentOAuthIssuerSource(source.issuer) && (!source.serviceUse || source.serviceUse.current()), back: context.back,
             state: value => { window.CList.state.wordPressSetup = value; },
             authorize: (site, options) => wpAuthStart(site, options), log: error => console.error('[WordPress setup]', error),
         });

@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8"><title>Public reading entry readiness</title>
+<h1>Public reading entry readiness</h1>
+<p>Actual common discovery/controller/view. Contexts, HTTP discovery, script readiness and feed-loading implementation mocked; no live services or writes.</p>
+<pre id="result">Checking…</pre>
+<script src="helpers/public-feed-reading-entry-fixture.js?v=2026-12-10.39"></script>
+<script src="../js/public-feeds.js?v=2026-12-10.39"></script>
+<script src="../js/public-feed-view.js?v=2026-11-24.1"></script>
+<script>
+(async()=>{let count=0;try{await runPublicFeedReadingEntryChecks((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

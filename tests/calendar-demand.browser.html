@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8"><title>Calendar Event demand loading</title>
+<h1>Calendar Event demand loading</h1><p>Actual calendar/Event modules and production loader. Common delivery, session checks and editor mounting mocked. No event/calendar writes, provider or rich-editor library calls.</p><pre id="result">Checking…</pre>
+<script src="../js/feature-plan.js?v=2026-12-10.46"></script><script src="../js/feature-loader.js?v=2026-12-10.46"></script>
+<script src="helpers/calendar-demand-fixture.js?v=2026-12-10.46"></script><script src="../js/editor-feature-catalog.js?v=2026-12-10.46"></script>
+<script>
+function deliverCalendarDemandScript(url){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='../'+url;script.onload=resolve;script.onerror=()=>reject(Error('Calendar script failed'));document.head.appendChild(script);});}
+(async()=>{let count=0;try{const response=await fetch('../index.html?v=2026-12-10.46');if(!response.ok)throw Error('Manifest unavailable');const source=new DOMParser().parseFromString(await response.text(),'text/html');window.calendarDemandGroups=JSON.parse(source.getElementById('app-feature-scripts').textContent);await runCalendarDemandChecks((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

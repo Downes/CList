@@ -14,9 +14,14 @@ function createOAuthAccountSaveController(deps, view) {
     async function refreshEffects(job) {
         job.refreshSequence = ++refreshSequence;
         assert(job); state(job, 'refreshing', true);
-        const accounts = await deps.accounts(job.source); assert(job);
+        const install = accounts => { assert(job); if (latestRefresh(job)) { deps.install(accounts, job.source); deps.visibility(); } };
+        if (deps.reconcile) {
+            if (!await deps.reconcile(() => deps.accounts(job.source), install, () => owned(job) && latestRefresh(job))) {
+                if (owned(job) && latestRefresh(job)) throw new Error('A newer account list was installed. Refresh accounts to review this saved account.');
+                return { status: 'saved', refreshed: false };
+            }
+        } else { const accounts = await deps.accounts(job.source); assert(job); install(accounts); }
         if (!latestRefresh(job)) return { status: 'saved', refreshed: false };
-        deps.install(accounts, job.source); deps.visibility();
         if (deps.surfaceCurrent(job.source) && job.afterRefresh) { await job.afterRefresh(); assert(job); }
         if (!latestRefresh(job)) return { status: 'saved', refreshed: false };
         if (deps.surfaceCurrent(job.source)) await deps.navigate();
@@ -96,6 +101,7 @@ function oauthAccountSaveSurfaceCurrent(source) {
 /** @param {CListOAuthAccountSaveOptions} [options] */
 function saveOAuthCallbackAccount(label, key, data, options) {
     _oauthAccountSaver ||= createOAuthAccountSaveController({
+        reconcile: reconcileAccountRecords,
         capture: captureOAuthAccountSaveSource, current: currentOAuthAccountSaveSource, surfaceCurrent: oauthAccountSaveSurfaceCurrent,
         state: value => { window.CList.state.oauthAccountSave = value; },
         key: source => getEncKey(source.storeUrl), save: saveAccount, decrypt: decryptWithKey,

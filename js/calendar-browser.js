@@ -30,7 +30,9 @@ function currentCalendarBrowser(owner) {
 function calendarSourceAccounts(collection, merged) {
     const title = merged ? 'My Calendars' : (collection?.title || 'My Calendar');
     const own = { key: '__own__', value: JSON.stringify({ type: 'CalendarOwn', title, permissions: 'r' }) };
-    const subs = (window.CList.accounts || []).filter(account => parseAccountValue(account)?.type === 'Calendar');
+    const accounts = window.CList.accounts || [];
+    const enabled = typeof availableServiceAccounts === 'function' ? availableServiceAccounts(accounts) : accounts;
+    const subs = enabled.filter(account => parseAccountValue(account)?.type === 'Calendar');
     return [own, ...subs];
 }
 // `collection` is the single viewed calendar (showCalendarForCollection) or, in sidebar
@@ -46,7 +48,7 @@ function calendarBrowserOwner(session, collection, { merged = false } = {}) {
     const state = window.CList.state.calendarBrowsing = { generation: previous.generation + 1,
         phase: 'loading', confirmId: null, busy: false, error: null, visibleKeys, sourceErrors: {},
         sourcesOpen: false, viewRange: 'Day' };
-    const owner = { state, session, collection, calendars: [], isSidebar: merged, events: [], subscriptionEvents: {}, merged: [], renderId: 0,
+    const owner = { state, session, collection, calendars: [], isSidebar: merged, events: [], subscriptionEvents: {}, subscriptionValues: {}, merged: [], renderId: 0,
         readerId: window.CList.state.reader?.requestId, readerMode: window.CList.state.reader?.mode };
     _calendarBrowserOwner = owner;
     owner.view = window.CList.ui.calendarBrowser.mount();
@@ -83,8 +85,10 @@ function recomputeMerged(owner) {
     const own = owner.state.visibleKeys.has('__own__')
         ? owner.events.map(event => Object.assign(event, { sourceKey: '__own__', readOnly: false }))
         : [];
+    const sources = new Map(calendarSourceAccounts(owner.collection, owner.isSidebar).map(account => [account.key, account.value]));
     const subs = Object.entries(owner.subscriptionEvents)
-        .filter(([key]) => owner.state.visibleKeys.has(key))
+        .filter(([key]) => owner.state.visibleKeys.has(key) && sources.has(key)
+            && (!owner.subscriptionValues?.[key] || owner.subscriptionValues[key] === sources.get(key)))
         .flatMap(([, events]) => events);
     owner.merged = [...own, ...subs].sort((a, b) => a.start.localeCompare(b.start));
 }
@@ -92,17 +96,35 @@ function recomputeMerged(owner) {
 // -- one source's failure is recorded in sourceErrors and contributes zero
 // events, but never blocks the others or the user's own events.
 async function refreshCalendarSources(owner, { force = false } = {}) {
-    const visibleSubs = calendarSourceAccounts(owner.collection, owner.isSidebar)
-        .filter(account => account.key !== '__own__' && owner.state.visibleKeys.has(account.key));
+    const visibleSubs = structuredClone(calendarSourceAccounts(owner.collection, owner.isSidebar)
+        .filter(account => account.key !== '__own__' && owner.state.visibleKeys.has(account.key)));
+    if (!visibleSubs.length) {
+        if (currentCalendarBrowser(owner)) recomputeMerged(owner);
+        return;
+    }
+    const serviceUse = window.CList.serviceAccess?.capture('Calendar');
+    const current = () => currentCalendarBrowser(owner) && serviceUse?.current() !== false;
+    if (visibleSubs.length && window.CList.startup?.ensureAccountTypes) {
+        try {
+            if (!await window.CList.startup.ensureAccountTypes(['Calendar'], current) || !current()) return;
+        } catch (error) {
+            if (!current()) return;
+            for (const account of visibleSubs) owner.state.sourceErrors[account.key] = error.message || String(error);
+            recomputeMerged(owner); return;
+        }
+    }
     const results = await Promise.allSettled(visibleSubs.map(async account => {
         const parsedValue = parseAccountValue(account);
-        return { key: account.key, events: await fetchSubscriptionEvents(account.key, parsedValue, { force }) };
+        const isCurrent = () => current() && (window.CList.accounts || []).some(row => row.key === account.key && row.value === account.value);
+        return { key: account.key, events: await fetchSubscriptionEvents(account.key, parsedValue, { force, isCurrent }) };
     }));
-    if (!currentCalendarBrowser(owner)) return;
+    if (!current()) return;
     results.forEach((result, index) => {
-        const key = visibleSubs[index].key;
+        const account = visibleSubs[index], key = account.key;
+        if (!(window.CList.accounts || []).some(row => row.key === key && row.value === account.value)) return;
         if (result.status === 'fulfilled') {
             owner.subscriptionEvents[key] = result.value.events;
+            (owner.subscriptionValues ||= {})[key] = account.value;
             delete owner.state.sourceErrors[key];
         } else {
             owner.subscriptionEvents[key] = owner.subscriptionEvents[key] || [];
@@ -110,6 +132,12 @@ async function refreshCalendarSources(owner, { force = false } = {}) {
         }
     });
     recomputeMerged(owner);
+}
+// Refresh availability after a shared service setting, without starting requests.
+function refreshCalendarServiceAvailability() {
+    const owner = _calendarBrowserOwner;
+    if (!owner || !currentCalendarBrowser(owner)) return;
+    recomputeMerged(owner); renderCalendarBrowser(owner);
 }
 // "Add calendar…" picker for the sidebar meta-collection's sources overlay. Inverted from
 // openCollectionMembershipPicker's usual shape (there, a known child collection is nested into
@@ -359,7 +387,7 @@ function renderCalendarBrowser(owner) {
 // own Save button, and switches back to whatever editor was active before it.
 function runCalendarEventEdit(owner, event) {
     if (!currentCalendarBrowser(owner) || owner.state.busy) return;
-    window.openEventEditor(owner, event);
+    return window.openEventEditor(owner, event);
 }
 async function runCalendarBrowserAction(owner, selected, action, draft) {
     if (!currentCalendarBrowser(owner) || owner.state.busy) return;
@@ -410,3 +438,50 @@ async function runCalendarBrowserAction(owner, selected, action, draft) {
         if (currentCalendarBrowser(owner)) renderCalendarBrowser(owner);
     }
 }
+
+// Common compatibility entry for late Event implementation; keep durable row identity.
+function createCalendarEventEntry(deps) {
+    let pending = null;
+    return {open(owner, event, caller = () => true) {
+        const ready = deps.handler();
+        if (ready) { pending = null; return caller() ? ready.open(owner, event) : Promise.resolve(false); }
+        let captured;
+        try { captured = deps.capture(owner, event, caller); }
+        catch (error) { deps.error(error); return Promise.resolve(false); }
+        if (pending?.owner === owner && pending.event === event && pending.current()) return pending.promise;
+        const operation = {owner,event,current:null,promise:null};
+        const current = operation.current = () => pending === operation && captured();
+        pending = operation;
+        operation.promise = Promise.resolve().then(async () => {
+            try {
+                if (!current() || !await deps.prepare(current) || !current()) return false;
+                const handler = deps.handler();
+                if (!handler) throw Error('Event editor could not be prepared. Try again.');
+                return await handler.open(owner, event);
+            } catch (error) { if (current()) deps.error(error); return false; }
+            finally { if (pending === operation) pending = null; }
+        });
+        return operation.promise;
+    }};
+}
+let _calendarEventEntry = null;
+if (typeof window.openEventEditor !== 'function') window.openEventEditor = (owner, event, caller) => {
+    _calendarEventEntry ||= createCalendarEventEntry({
+        handler: () => window.CList.calendarEventEditor,
+        capture(owner, event, caller) {
+            const C = window.CList, eventValue = JSON.stringify(event), collection = owner?.collection, session = owner?.session;
+            const source = () => JSON.stringify([typeof readerSession === 'function' ? readerSession() : null, C.state.authEpoch || 0,
+                typeof currentEditor === 'undefined' ? null : currentEditor, typeof currentEditorAccount === 'undefined' ? null : currentEditorAccount,
+                C.state.editorSwitching?.id, C.state.editorLoading?.id]);
+            const original = source();
+            return () => {
+                if (window.CList !== C || !caller() || source() !== original || owner?.collection !== collection || owner?.session !== session || JSON.stringify(event) !== eventValue) return false;
+                if (owner?.view) return currentCalendarBrowser(owner);
+                try { if (owner?.session) assertCollectionSession(owner.session); return true; } catch { return false; }
+            };
+        },
+        prepare: current => window.CList.startup.ensureGroups(['calendar-tools'], current),
+        error(error) { console.error('Could not open Event editor:', error); showStatusMessage('Could not open Event editor: ' + error.message); },
+    });
+    return _calendarEventEntry.open(owner, event, caller);
+};

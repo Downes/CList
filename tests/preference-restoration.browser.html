@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>S08b service preference restoration</title>
+<h1>S08b service preference restoration</h1>
+<p>Version 2026-12-06.10. Actual preference/account/startup pipeline with mocked
+KV, decryption, session inputs, script delivery and views. No external requests,
+real persistence, preference controls or complete live-disable enforcement.</p>
+<pre id="result">Checking...</pre>
+<script>
+window.CList={ui:{}};
+window.fetch=()=>{throw Error('Unexpected network request');};
+</script>
+<script src="../js/feature-plan.js?v=2026-12-08.4"></script>
+<script src="../js/feature-loader.js?v=2026-12-06.10"></script>
+<script src="../js/app-startup.js?v=2026-12-08.4"></script>
+<script src="../js/service-catalog.js?v=2026-12-10.11"></script>
+<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
+<script src="../js/service-preferences-workflow.js?v=2026-12-07.23"></script>
+<script src="../js/account-state.js?v=2026-12-07.23"></script>
+<script src="../js/session-lifecycle-workflow.js?v=2026-11-27.11"></script>
+<script src="../js/session-lifecycle.js?v=2026-12-06.10"></script>
+<script src="helpers/startup-foundation-fixture.js?v=2026-12-06.10"></script>
+<script src="helpers/preference-restoration-fixture.js?v=2026-12-06.10"></script>
+<script>
+(async()=>{
+    const result=document.getElementById('result');let count=0;
+    try{
+        for(const [name,run] of preferenceRestorationCases){
+            result.textContent='Checking: '+name;let timer;
+            try{await Promise.race([run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;}),
+                new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),3000);})]);}
+            finally{clearTimeout(timer);}
+        }
+        result.textContent='PASS: '+count+' checks';
+    }catch(error){console.error(error);result.textContent='FAIL: '+error.message;}
+})();
+</script>

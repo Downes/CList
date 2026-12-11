@@ -1,5 +1,280 @@
 # CList Write-Pane Editor Architecture
 
+## Collab editor containment (2026-12-10)
+
+Mount keeps collabDiv in column flex mode, with a shrinkable scrolling editor
+zone. Shared write pane and tags row/input shrink within pane bounds. Preserve
+internal scrolling and the bottom tags/Refs controls; do not force root block
+display over its flex CSS. Fixture8 and full-app geometry confirmation pending.
+
+## Collab core demand loading (2026-12-10)
+
+Core28 is now onDemand. Common metadata, URL/invite/creation entry and account schema
+remain available. Common Collab documents descriptor delegates to the registered
+implementation after shared readiness, with captured Load-control ownership. LaTeX
+retains core dependency; Slides/setup are independent. Inventory389/common213/all
+configured300;12 demand groups defer89 files. Fixture22 and fresh-reload normal
+checks user-pending; see docs/ai/collab-loading-plan.md. No live sync evidence from
+mocked loading/registration tests and no deferred Share redesign.
+
+## Shared panel dispatch demand loading (2026-12-10)
+
+editor-sharing is now onDemand (one dispatch file); editor-sharing-entry stays
+common and uses existing ensureGroups readiness. Core28 remains eager; no Share
+workflow redesign. Inventory389/common241/all configured328;11 demand groups defer61
+scripts. Production-graph/actual-dispatch fixture14 and normal checks user-pending.
+See docs/ai/collab-loading-plan.md.
+
+## Save then create continuation (2026-12-10)
+
+Collab review now awaits playSaveAndWait(current) from save-panel.js. A confirmed
+saved result resumes captured creation once with success feedback; downloaded
+means browser handoff and uses a download message. Closing/cancelling/failure or
+changed original resource/content does not resume. The optional continuation is
+private; ordinary saver method binding/no arguments and explicit retry remain.
+This supersedes Save-and-stop below. Fixture24 and normal-flow confirmation pending.
+
+## New Collab document review (2026-12-10)
+
+Creation uses reviewCollabCreation in collab_creation.js and the shared dialog view
+in collab_creation_view.js before replacing a nonempty Collab resource. Start
+permits the existing action; Save opens playSave then stops; Cancel retains the
+resource. Content/resource/caller changes expire old choices. Delayed seed and
+connection controllers remain separate; no automatic save or start continuation.
+Fixture17 and manual Start/Save/Cancel checks are user-pending.
+
+## Collab creation readiness (2026-12-10)
+
+Common entry3 now includes creation presentation capture; URL/invite and Chat/
+collection creation share createCollabEntryController and owner capture. Core28
+registers collabCreationHandler and remains eager. Original caller guards reach
+creation selection/connection/delayed seed; collection action awaits completion,
+and Chat preserves false results. Inventory389/common242/all configured329 unchanged.
+Browser fixture25 user-pending; see docs/ai/collab-loading-plan.md. No Share redesign
+or provider-mount cancellation claim.
+
+## Collab link/invite readiness (2026-12-10)
+
+Common collab-entry contains existing opening normalization and URL/invite API
+wrappers plus the single delegated /doc/ listener formerly in collab.js. Core29
+requires entry2 and stays eager; setup4 remains independent. Wrappers use the shared
+loader, retain original private input/owner and pass caller lifetime to the existing
+opening controller. Chat invite rows now pass their existing guard. Inventory389/
+common242/all configured329; browser fixture27 user-pending. See docs/ai/collab-loading-plan.md.
+
+## Collab sharing entry preparation (2026-12-10)
+
+editor-sharing-entry keeps toolbar visibility/notifications and captured readiness
+common without requiring Collab. editor-sharing-panel.js registers the existing
+dispatch in CList.editorSharingHandler; editor-sharing still requires collab-core.
+Both implementations stay eager here. Inventory388/common241/all configured328.
+See docs/ai/collab-loading-plan.md; browser fixture20 is user-pending. No change to
+the deferred document Share workflow.
+
+## S10f2 HTML/TinyMCE handler demand loading - user validation pending (2026-12-08)
+
+S10f1 user-confirmed: PASS: 27 checks and CList test passes. The shared-helper audit
+found createReference, pushAndDisplayReference and displayReferences in tinymce.js,
+used by Text, Event, Annotation, Collab, LaTeX and Etherpad. Moved these unchanged
+compatibility APIs to existing common references.js, preserving argument/return values,
+live identity, deduplication and extension/reply metadata. Updated annotation dependency
+comment; no new shared module, reference shape, UI pattern or attribution algorithm.
+
+The single html-editor implementation script is now onDemand. Local annotation-editor
+now depends on external-libraries directly rather than forcing the main HTML handler.
+Both use existing ensureTinyMCE for their library; annotation/Event body configurations
+remain independent. tinymceConfig, insertion logic and TinyMCE_Intialized stay private
+to the main HTML implementation; audit found no external consumers. Library loading,
+assets, rich initialization, fallback, draft and captured session checks are unchanged.
+
+Picker and HTML file selection use existing metadata/shared readiness. First selection
+prepares the real handler before transfer choices; mounting then waits on its existing
+library lifecycle. Common attribution works without either main HTML handler or library.
+Opening Annotate no longer loads main HTML implementation just to get those helpers.
+Service account discovery/authorization and native annotation publication are unchanged.
+
+455 focused Node tests pass: 273 HTML/reference/annotation/Event/gRSShopper/collaborative/
+editor/file/startup/group checks and 182 service/profile checks. All 262,144 profiles
+preserve order and demand omission. Actual late main-handler evaluation registers its
+configuration without loading TinyMCE or defining common reference APIs. Shared fixture
+mocks mounts, library/script delivery, sessions and views; real iframe/assets and live
+editor/service behavior require separate evidence. No agent browser checks performed.
+
+Inventory stays384/foundation15. Common automatic scripts275->274; all configured account
+groups select360. Four demand groups defer24 classic scripts total: HTML1, LaTeX8,
+Slides7 and annotation-editor8. This is script-selection evidence, not measured latency.
+
+User fixture: https://localhost:51888/tests/html-editor-demand.browser.html?v=2026-12-08.8
+Expected PASS: 21 checks. Fresh local CList reload: confirm Text citations/Write about
+this work before opening HTML; then first-open HTML (TinyMCE), edit/transfer text, switch
+away/back and load an HTML file if available. Confirm Alt+A/annotation draft and Event
+editor still work; normal Collab/LaTeX/Etherpad reference behavior may be checked when
+used. No Send, publication or forced live service writes required.
+
+S10f2 awaits user results, completing S10f after confirmation. Next is S10g: separate
+search-provider discovery metadata, then demand loading one provider at a time while
+retaining Find, queries, credentials/session captures and legacy provider semantics.
+
+## S10f1 local annotation editor demand loading - user validation pending (2026-12-08)
+
+S10e user-confirmed: PASS: 23 checks and CList tests pass. The local annotation editor's
+eight files are now onDemand. Navigation now requires common annotation-context rather
+than forcing annotation-editor. Keep HTML/TinyMCE handler common for this increment;
+S10f2 must audit its other shared helpers before omitting that separate file.
+
+Existing shared metadata/readiness prepares the real local handler for editor picker,
+direct switching, captured Alt+A, reference-panel Annotate and native annotation files.
+Those first-use entry points already await the switch, so no additional adapter or
+policy engine was required. Common Write about this works in the active editor without
+loading the dedicated annotation implementation. Common annotation reading/discovery,
+native/Hypothesis/gRSShopper publication workflows and service controls remain independent.
+Local editor is still available with native Annotate disabled; loading does not authorize
+native service use. Body fallback, private drafts, citation/reference extensions, return
+editor and accepted/uncertain Send rules retain their existing implementation.
+
+406 distinct focused Node tests pass across focused runs: 224 annotation/body/Send/file/
+references/navigation/editor/startup checks and 182 service/profile checks. All 262,144
+account profiles preserve order and demand omission. New entry tests use real quote,
+reference action and editor/file/loader controllers with mocked delivery/mounts/body/views.
+Actual late script evaluation registers only local editor APIs, not native service schema
+or publisher. TinyMCE/browser rendering and live Send are not established by these mocks.
+
+Inventory stays 384 /15 foundation; common automatic scripts fall from 283 to 275 and
+all configured account groups select 361. Three demand groups defer 23 classic scripts:
+LaTeX8, Slides7, annotation-editor8. No measured startup latency claim; scripts/mounts
+already dispatched are not cancelled by caller expiry. Source remains intact when
+preparation fails/expires; explicit retry reuses accepted dependencies.
+
+User fixture: https://localhost:51888/tests/annotation-editor-demand.browser.html?v=2026-12-08.7
+Expected PASS: 27 checks. Fresh local CList reload: confirm Write about this works in the
+active editor, Alt+A opens Annotate on first use with its quote/citation, reference-panel
+Annotate works, drafts remain editable and native annotation files load if available.
+Confirm annotation reading/ordinary CList still work. No Send/publication required.
+S10f1 awaits user reports. Next after confirmation: S10f2 HTML/TinyMCE dependency audit,
+then its independently verified omission if shared helpers can remain available.
+
+## S10e LaTeX demand loading - user validation pending (2026-12-08)
+
+S10d user-confirmed: PASS: 26 checks and normal CList all good. LaTeX is now the second
+production onDemand editor: eight implementation files no longer enter ordinary startup
+or account readiness. Shared Collab core remains common for independent callers; its
+31 files are not claimed as removed here. No LaTeX implementation/connection/compile
+code, account shape, publication transport or service preference changed.
+
+Audit: LaTeX exposes its editor handler rather than a separate global opening API.
+Picker/direct mount/text-file choices use common metadata and shared readiness. Keep
+its existing isRegistered visibility both before download and on the real handler.
+Transfer offers the handler's actual Insert support, not a fabricated Overwrite method.
+Reference parking/reactivation retains handler-owned live resync. Doc-ID connection,
+read/edit links, compile/PDF controls, bibliography, drag/drop and shared resources stay
+inside the original lifecycle after implementation loading. Generic Share uses the
+mounted handler; external REST share links remain external service entry points.
+
+338 focused Node tests pass: 156 demand/editor/file/LaTeX preparation/resource/control/
+sharing/startup checks and 182 service/profile checks. All 262,144 account profiles
+retain order while omitting demand roots. Actual late evaluation registers LaTeX and
+its resource/content/control/preparation factories without mounting/network; registration
+visibility and unmounted sharing/doc identity are checked. Shared fixture mocks actual
+mounts, delivery, resources and views; it does not establish CodeMirror, WebSocket,
+compile/PDF or live shared-document behavior.
+
+Full inventory stays 384 /15 foundation. Common automatic scripts fall from 291 to 283;
+all configured account groups select 369. Slides and LaTeX together defer 15 scripts;
+no measured startup latency claim. Existing profile expectations now reflect the eight
+additional omitted files; Collab common-dependency coverage is retained.
+
+User fixture: https://localhost:51888/tests/latex-demand.browser.html?v=2026-12-08.6
+Expected PASS: 23 checks. Normal local CList, as a registered user: fresh-reload and open
+LaTeX, insert text from another editor, edit, switch away/back, and open a text/TeX file
+using LaTeX if available. Confirm usual connection/share/compile controls remain present
+and normal Collab/Slides/CList behavior works. Live connection/compile results are
+separate user evidence; no publication required. Guests should retain the existing
+hidden LaTeX choice until registration, not a new behavior from demand loading.
+
+S10e awaits user reports. Next after confirmation: S10f local annotation editor and
+HTML/TinyMCE dependencies, preserving common quotes, native drafts, Alt+A and services.
+
+## S10d Slides demand loading - user validation pending (2026-12-08)
+
+S10c user-confirmed: PASS: 30 checks and normal CList tests pass. Slides is now the
+first production onDemand group: its seven classic implementation scripts are omitted
+from ordinary startup/readiness for guests and configured accounts. Metadata still
+provides editor and native snapshot/layout/PowerPoint representation choices. No new
+entry module, service switch, external library loader or data format was introduced.
+
+Picker, direct switch/mount and saved-file selection reuse shared explicit group
+readiness. Fixed the transfer prompt's assumption that its target handler was already
+registered: capture source/content/references/ownership first, prepare missing target,
+then offer its real supported transfer actions. Actual Slides offers Insert rather
+than Overwrite. Expired picker/file waits cannot mount or replace the source; script
+delivery already in progress can finish. Ready handlers keep their existing paths.
+
+Audited implementation consumers: other modules refer to Slides through metadata/file
+recognition or editor registration, not direct Slides APIs. Import/recovery/export/layout
+controls register with the real implementation and are only visible for a mounted Slides
+instance. Existing dynamic vendor/recovery imports, mount lifecycle, parking, native
+loading, publication content and saver/loader APIs are unchanged. Do not infer cancelled
+mounts, live rendering, recovery persistence or successful exports from mocked delivery.
+
+345 distinct focused Node tests pass across focused runs: 163 editor/file/recovery/
+layout/IO/startup/group tests and 182 service/profile tests. All 262,144 account profiles
+preserve selection order with demand groups omitted. Corrected older profile expectations
+for seven fewer automatic scripts, and an older recovery-startup fixture's extraction
+boundary so it isolates initialize rather than including the newer getSharing property.
+
+Production inventory stays 384 total /15 foundation. Common automatic scripts fall
+from 298 to 291; all configured account groups plus common select 377 rather than 384.
+Only Slides is demand-only. Explicit dependency closure and subsequent reuse load its
+seven files once. This establishes script selection, not measured wall-clock improvement.
+Actual late evaluation confirms Slides and its two loaders/four savers register without
+mounting/network and remain hidden outside Slides. Shared fixture mocks mounting,
+delivery/storage/views while exercising real picker/file/loader controllers.
+
+User fixture: https://localhost:51888/tests/slides-demand.browser.html?v=2026-12-08.5
+Expected PASS: 26 checks. Normal local CList: on a fresh reload, confirm Slides appears
+and opens on first selection; Insert text from another editor, edit, switch away/back,
+and check saved native Slides/layout loading if available. Import/recovery/export choices
+should still appear inside Slides. Confirm other editors/normal CList work. No publication
+needed; real recovery/export/live collaboration evidence is separate.
+
+S10d awaits user reports. Next after confirmation: S10e LaTeX, with its actual registration
+visibility, local/shared entry points and file/export paths audited before omission.
+
+## S10b editor feature metadata - user validation pending (2026-12-08)
+
+Added common editor-feature-catalog.js with immutable discovery metadata for Text,
+HTML/TinyMCE, Collab, LaTeX, Slides, Annotate, Collection and Event. Fields describe
+key, group, label/icon, content types and registration visibility; no credentials,
+content or executable handlers. Service/extension editors continue through their
+existing registry and policy; Discussions account metadata stays in the service catalogue.
+Search/read metadata remains a separate S10g concern, not an invented editor interface.
+
+Picker and file-representation discovery merge metadata with actual handlers. Loaded
+handlers remain authoritative, retaining order/visibility/active service rules. No
+fake handler is registered. For a genuinely missing implementation, selection uses
+existing ensureGroups with the explicit metadata group and original ownership guard
+before source parking, mounting or file review. Ready handlers retain their existing
+mount timing; direct initializeEditor remains mount-only. Guards cannot cancel a
+service editor mount already dispatched. Existing content-first/native routing stays.
+
+All production implementations remain eager. This is metadata groundwork, not script
+omission or a measured startup speedup. Existing ordered scripts plus one common file:
+384 total /15 foundation /298 common, 18 account-selectable types. All 262,144 account
+profiles preserve order. S10c still must implement demand-only group selection before
+S10d can omit Slides.
+
+307 distinct focused Node tests pass (125 editor/loading/recognition/references/controls/
+startup/group tests across focused runs, 182 prior service/profile tests). Actual late
+registration confirms all eight descriptors match production labels/icons/content types
+without mounting or network. Shared metadata fixture has 21 assertions with mocked
+script delivery, sessions, mounts and views; no browser or live editor evidence inferred.
+
+User fixture: https://localhost:51888/tests/editor-metadata.browser.html?v=2026-12-08.3
+Expected PASS: 21 checks. Normal local CList: confirm editor choices remain available,
+Slides and LaTeX open as before, text/citation transfer works, and Load still offers
+appropriate editors for a saved file (native Slides if available). No publishing needed.
+S10b awaits user reports. Next after confirmation: S10c demand-only manifest selection.
+
 Editors are registered in a global `editorHandlers` object defined in `editors.js`. Each key is the editor's internal identifier (e.g. `'texteditor'`, `'tinymce'`, `'etherpad'`, `'collab'`, `'latex'`). New editors add themselves by registering their handler at load time.
 
 ---
@@ -22,7 +297,10 @@ Each editor lives in its own `.js` file and registers itself in an IIFE so it do
 })();
 ```
 
-Add the new file to the `app-feature-scripts` JSON manifest in `index.html` alongside the other editor modules (`tinymce.js`, `etherpad.js`, `collab.js`, `latex.js`). Keep dependency order; editor registration finishes before feature controls are enabled. See [Startup sequence](startup.md).
+Add the new file to the appropriate editor group's `scripts` array in the
+`app-feature-scripts` JSON manifest in `index.html`; declare group prerequisites in
+`requires`. Preserve evaluation order; S03 still loads all editor groups before
+feature controls are enabled. See [Startup sequence](startup.md).
 
 ---
 
@@ -909,3 +1187,65 @@ requests. HTML, annotation, event and gRSShopper editors declare `loadDependenci
 the Share composer awaits its injected `ensureRich` dependency and preserves its
 plain draft on failure. Blogger awaits Google Identity before token authorization.
 Callers own visible feedback; the loader never publishes or installs editor state.
+
+## Guarded registration readiness (S05d)
+
+Picker population, queued `switchToEditor`/`initializeEditor` and direct `mountEditor`
+wait through `CList.startup.ensureGroups(null, current)` before resolving registrations.
+null is transitional eager-all readiness. Captured session/registered-account ownership
+and picker/request generations prevent late choices or mounts from redirecting a
+newer selection. Accountless editors remain available; direct guest/ad-hoc inputs
+retain their previous contract. Saved-account picker choices expire on removal.
+
+Queues capture carried content privately before waiting and postpone parking,
+reference-panel changes and pending-content changes until code is ready. Source
+bodies can keep changing during that wait. Library dependencies finish before
+mount dispatch and recheck the source editor/account, session and queue ownership.
+Expired pending requests settle idle, with no old error feedback; current load
+errors use the existing editor view and permit explicit retry.
+
+`initializeEditor` remains mount-only. Already-dispatched legacy handler DOM writes
+are not cancelled by readiness guards; existing serialization, content delivery,
+failed-mount rollback and metadata restoration remain necessary. Actual live
+collaboration/iframe/library behaviour requires separate evidence. No editor body,
+account credential or readiness promise enters `CList.state.editorSwitching`.
+
+## Etherpad account and guest loading (2026-12-07)
+
+A common lightweight `etherpad_entry.js` uses the shared startup `ensureGroups` loader
+for explicit guest/editor requests. The eight-file Etherpad group is account-aware;
+absent/disabled accounts do not request it during startup. Explicit guest links can
+still request that code, including while account access is disabled. Loaded code is
+not unloaded. Core Services controls/filtering and private original connection guards
+authorize account use; pre-dispatch account APIs reject disabled access. Guest relay
+read/write remains a distinct explicitly selected path. Disabling account access does
+not revoke a guest connection or cancel an already dispatched write or iframe.
+
+Capture session/editor/link intent before delayed loading; old links cannot replace
+newer selections. Accepted creation receipts remain accepted before later ownership
+checks, preventing welcome-seed replay. Private owner.serviceUse is not serialized or
+added to presentation/account records. See testing instructions for443 focused Node
+tests and the pending31-check user fixture; live iframe/relay/synchronization remains
+separate evidence. Current manifest381/foundation15/common318, with256 profiles checked.
+
+## gRSShopper selective loading and policy (2026-12-07)
+
+The two-file gRSShopper group uses trusted accountType metadata and the shared
+Services list/controller, enabled-account filtering and access generations. No
+service-specific toggle or loader. New Account/Post/editor choices follow shared
+policy; account records stay manageable. Annotation Send also uses shared filtering.
+
+Raw Save Post, Upload From URL and Upload For Post enforce policy before transport;
+file preparation reasserts its original guard after reading and before dispatch.
+Optional caller `assertCurrent` guards cross asynchronous file preparation. Editor
+Publish captures the rendered control's service lifetime; accepted post receipts
+precede reconciliation. Convergent annotation operations retain their original
+service capture across targets, keeping already accepted results while stopping
+later writes. Generic upload panes capture the original account/policy and suppress
+expired completion effects. No dispatched HTTP write is cancelled or auto-replayed.
+
+Private WeakMap upload receipts retain accepted/uncertain selections and prevent
+repeating the same retired pending selection; stale results do not clear a newer
+selection or mutate another draft. No persisted account/reference/publication shape
+changes, durable recovery or remote concurrency guarantee. Live editor and service
+behavior remains separate from mocked Node/browser fixtures; see testing documents.

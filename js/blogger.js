@@ -26,13 +26,15 @@ window.CList.schemas['Blogger'] = {
     window.CList.publishers = window.CList.publishers || {};
     window.CList.publishers['Blogger'] = {
         acceptedFormats: ['html', 'md', 'text'],
-        publish: async (accountData, title, content) => {
+        /** @type {CListPostPublisher['publish']} */
+        publish: async (accountData, title, content, refs = [], options = {}) => {
             const plainTitle = derivePlainTitle(title, content);
             return await publishBloggerPost(
                 accountData.instance,
                 accountData.id,
                 plainTitle,
-                content
+                content,
+                options
             );
         }
     };
@@ -45,12 +47,17 @@ window.CList.schemas['Blogger'] = {
  * @param {string} clientid
  * @param {string} bloggerTitle
  * @param {string} bloggerContent
+ * @param {CListPublisherOptions} [options]
  * @returns {Promise<CListPublisherResult>}
  */
-async function publishBloggerPost(blogid, clientid, bloggerTitle, bloggerContent) {
+async function publishBloggerPost(blogid, clientid, bloggerTitle, bloggerContent, options = {}) {
+    const serviceUse = window.CList.serviceAccess?.capture('Blogger');
+    const assertCurrent = () => { serviceUse?.assert(); options.assertCurrent?.(); };
+    assertCurrent();
     if (!bloggerContent) throw new Error('There is no content to publish to Blogger.');
     if (!blogid || !clientid) throw new Error('The Blogger account needs a Blog ID and Client ID. Check it under Accounts.');
-    const accessToken = await requestBloggerAccessToken(clientid);
+    const accessToken = await requestBloggerAccessToken(clientid, { assertCurrent });
+    assertCurrent();
     let response;
     try {
         response = await fetch(`https://www.googleapis.com/blogger/v3/blogs/${blogid}/posts/`, {
@@ -77,10 +84,15 @@ async function publishBloggerPost(blogid, clientid, bloggerTitle, bloggerContent
  * Google Identity Services reports OAuth errors in callback and popup errors in
  * error_callback: https://developers.google.com/identity/oauth2/web/reference/js-reference
  * @param {string} clientid
+ * @param {Pick<CListPublisherOptions, 'assertCurrent'>} [options]
  * @returns {Promise<string>} Transient access token; never persisted.
  */
-async function requestBloggerAccessToken(clientid) {
+async function requestBloggerAccessToken(clientid, options = {}) {
+    const serviceUse = window.CList.serviceAccess?.capture('Blogger');
+    const assertCurrent = () => { serviceUse?.assert(); options.assertCurrent?.(); };
+    assertCurrent();
     if (typeof window.ensureGoogleIdentity === 'function') await window.ensureGoogleIdentity();
+    assertCurrent();
     return new Promise((resolve, reject) => {
         if (typeof google === 'undefined' || !google.accounts?.oauth2?.initTokenClient) {
             reject(new Error('Google authorization is unavailable. Reload CList and try again.'));
@@ -90,6 +102,7 @@ async function requestBloggerAccessToken(clientid) {
             client_id: clientid,
             scope: 'https://www.googleapis.com/auth/blogger',
             callback: response => {
+                try { assertCurrent(); } catch (error) { reject(error); return; }
                 if (response?.error || !response?.access_token) {
                     const detail = response?.error_description || response?.error || 'No access token returned';
                     reject(new Error('Failed to authorize with Blogger: ' + detail));
@@ -98,13 +111,14 @@ async function requestBloggerAccessToken(clientid) {
                 }
             },
             error_callback: error => {
+                try { assertCurrent(); } catch (expired) { reject(expired); return; }
                 const detail = error?.type === 'popup_closed' ? 'The authorization window was closed.'
                     : error?.type === 'popup_failed_to_open' ? 'The authorization window could not open. Allow pop-ups and try again.'
                     : 'The authorization window failed.';
                 reject(new Error('Failed to authorize with Blogger: ' + detail));
             },
         });
-        client.requestAccessToken();
+        assertCurrent(); client.requestAccessToken();
     });
 }
 
@@ -119,7 +133,8 @@ window.CList.accountFlows = window.CList.accountFlows || {};
 window.CList.accountFlows['Blogger'] = function (context) {
     let controller;
     return { open() {
-        controller ||= createBloggerSetupController(accountSetupDependencies(context, { label: 'Blogger', stateKey: 'bloggerSetup' }));
+        if (!controller || !controller.isSourceCurrent()) controller = createBloggerSetupController(accountSetupDependencies(context,
+            { label: 'Blogger', serviceType: 'Blogger', stateKey: 'bloggerSetup' }));
         controller.mount(createBloggerSetupView(context.container));
     } };
 };

@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8"><title>Native annotation readiness checks</title>
+<pre id="result">Running…</pre>
+<script>window.CList={};window.fetch=()=>{throw Error('Unexpected live request');};</script>
+<script src="../js/annotation-workflow.js?v=2026-12-07.28"></script>
+<script src="../js/annotation-publishing.js?v=2026-12-08.1"></script>
+<script src="../js/annotate_requests.js?v=2026-12-08.1"></script>
+<script src="helpers/annotation-readiness-fixture.js?v=2026-12-07.28"></script>
+<script>
+(async()=>{let count=0;const result=document.getElementById('result');try{
+for(const [name,run] of annotationReadinessCases)await run((value,message)=>{if(!value)throw Error(name+': '+message);count++;});
+result.textContent='PASS: '+count+' checks';}catch(error){console.error(error);result.textContent='FAIL: '+error.message;}})();
+</script>

@@ -25,6 +25,18 @@ function fixture(){
 }
 const anno=(id='one')=>({id,creator:{id:'did:web:store.invalid:users:alice'},target:{source:'https://source.invalid'},body:{value:'Note'},created:'2026-11-20'});
 
+test('discovered native batch waits for optional readiness and rejects a replaced session',async()=>{
+ const f=fixture(),gate=defer(),loads=[];let requests=0;
+ f.setAccounts([{instance:'https://native.invalid'}]);
+ const row={id:'source',isConnected:true,reference:{url:'https://source.invalid'}};f.setNodes([row]);
+ f.cList.startup={ensureGroups:async(groups,current)=>{loads.push(groups);await gate.promise;return current();}};
+ f.setHttp(async()=>{requests++;return{ok:true,json:async()=>({results:{'https://source.invalid':1}})};});
+ const pending=f.ctx.window.checkAnnotationsBatch();await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(plainGroups(loads),[['annotate']]);f.setToken('replacement');gate.resolve();await pending;
+ assert.equal(requests,0);assert.equal(f.counts.length,0);
+});
+function plainGroups(value){return JSON.parse(JSON.stringify(value));}
+
 test('annotation reads report partial store failures while retaining successful annotations',async()=>{
  const f=fixture();f.setHttp(async url=>url.startsWith('https://failed.invalid')?{ok:false,status:503}:{ok:true,json:async()=>({items:[anno()]})});
  const result=await f.ctx.collectAnnotationRecords([{instance:'https://ok.invalid'},{instance:'https://failed.invalid'}],{url:'https://source.invalid'});

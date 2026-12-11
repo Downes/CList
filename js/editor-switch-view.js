@@ -16,6 +16,8 @@ window.CList.ui.editorSwitch = {
         this.shell();
         const root = document.getElementById(account ? 'editor-switch-account-options' : 'editor-switch-options');
         if (!root) return;
+        const mode = document.getElementById('editor-switch-options');
+        if (mode) mode.dataset.editorSwitchMode = 'choices';
         root.innerHTML = '';
         for (const option of options) root.appendChild(makeEditorButton(option.label, option.icon, option.select));
         if (!account) {
@@ -27,6 +29,7 @@ window.CList.ui.editorSwitch = {
         this.shell();
         const root = document.getElementById('editor-switch-options');
         if (!root) throw new Error('Editor choices are unavailable.');
+        root.dataset.editorSwitchMode = 'transfer';
         root.innerHTML = '';
         const accounts = document.getElementById('editor-switch-account-options');
         if (accounts) accounts.innerHTML = '';
@@ -45,6 +48,7 @@ window.CList.ui.editorSwitch = {
         }
         root.appendChild(row);
     },
+    canRefreshChoices() { return document.getElementById('editor-switch-options')?.dataset.editorSwitchMode === 'choices'; },
     open() { openRightInterface('editor-instructions'); },
     close() { if (typeof closeRightPane === 'function') closeRightPane({ preserveEditorControls: true }); },
     prepare(handler, editorType) {

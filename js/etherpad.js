@@ -51,6 +51,9 @@ editorHandlers.etherpad = {
     loadContent: (content, itemId) => etherpadDocuments().append(content, itemId),
 };
 function callEtherpadApi(method, params) {
+
+    _etherpadConnection?.serviceUse?.assert();
+    window.CList.serviceAccess?.capture('Etherpad').assert();
     if (!currentEtherpadAccount) return Promise.reject(new Error('No Etherpad account selected.'));
     const { instance, id: apiKey } = currentEtherpadAccount;
     return requestEtherpadDocument({ instance, apiKey, proxy: proxyUrl, headers: { ...kvstoreAuthHeader() } }, method, params, { fetch });
@@ -80,7 +83,7 @@ function extractEtherpadContent(format) { return etherpadDocuments().read(format
 function handleExtractContent() { return displayEtherpadExtract(); }
 function sharePad() { return etherpadDocuments().share(); }
 let _etherpadSharedOpening = 0;
-async function showPadShare(link) {
+async function openLoadedEtherpadShare(link) {
     const intent = ++_etherpadSharedOpening, source = captureEtherpadConnectionSource();
     try {
         const url = new URL(link), match = url.pathname.match(/^\/p\/([^/]+)\/?$/);

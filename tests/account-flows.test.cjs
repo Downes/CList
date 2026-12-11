@@ -23,7 +23,7 @@ function fixture() {
     const sandbox = {
         URL, structuredClone, document: { getElementById: () => null }, console: { error() {} }, setTimeout: fn => timers.push(fn),
         window: { location: { origin: 'https://clist.test' }, CList: {
-            config: { flaskSiteUrl: 'https://kv.test' }, keys: { ACCESS_TOKEN: 'access_token' },
+            config: { flaskSiteUrl: 'https://kv.test' }, keys: { SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN: 'access_token' },
             defaults: { ANNOTATIONS: 'https://anno.test' }, state: { username: 'stephen' },
             storage: { kv: {
                 put: async (...args) => writes.push(args), get: async () => null,
@@ -80,7 +80,9 @@ function fixture() {
         fetch: async () => ({ ok: true, json: async () => [], status: 200 }),
     };
     const ctx = vm.createContext(sandbox);
-    for (const file of ['account-state.js','oauth_account_workflow.js','oauth_account.js','account-setup.js','mastodon_setup.js','blogger_setup.js','wordpress_setup.js','collab_setup_workflow.js','account-registration-setup.js','collab_setup.js','annotate_setup_workflow.js','annotate_setup.js','discord_setup_requests.js','discord_setup.js','discord_admin.js','dropbox_setup.js']) vm.runInContext(source(file), ctx);
+    for (const file of ['service-catalog.js', 'service-preferences-state.js', 'service-preferences-workflow.js', 'account-state.js','oauth_account_workflow.js','oauth_account.js','account-setup.js','mastodon_setup.js','blogger_setup.js','wordpress_setup.js','collab_setup_workflow.js','account-registration-setup.js','collab_setup.js','annotate_setup_workflow.js','annotate_setup.js','discord_setup_requests.js','discord_setup.js','discord_admin.js','dropbox_setup.js']) vm.runInContext(source(file), ctx);
+    // Isolated post-startup flow tests explicitly restore a ready policy.
+    vm.runInContext('publishServicePreferencePolicy(createServiceTypePreferences(), captureServicePreferenceScope({storeUrl:window.CList.config.flaskSiteUrl,token:"token"}));',ctx);
     for (const file of files) {
         const text = source(file);
         // Existing platform publishing code is outside this account-flow test.

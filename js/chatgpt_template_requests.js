@@ -6,8 +6,10 @@ function createChatGptTemplateRequests(deps) {
     };
     return {
         async generate(templateType, outputFormat, caller = () => true) {
+            const serviceUse = typeof window !== 'undefined' ? window.CList?.serviceAccess?.capture('AI') : null;
             const source = deps.source(); let account = null;
             const assertCurrent = () => {
+                serviceUse?.assert();
                 if (!caller() || deps.source() !== source || (account && JSON.stringify(deps.account()) !== JSON.stringify(account)))
                     throw Object.assign(Error('The template generation account or session changed.'), { code: 'ExpiredTemplateRequest' });
             };

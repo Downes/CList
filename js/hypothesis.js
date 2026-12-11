@@ -17,6 +17,8 @@ window.CList.accountHooks.Hypothesis = {
      * @returns {Promise<CListAccountData>}
      */
     async prepareSave(data) {
+        const serviceUse = window.CList.serviceAccess?.capture('Hypothesis');
+        serviceUse?.assert(); data = structuredClone(data);
         if (!data.apiKey) throw new Error('Hypothes.is account requires an API key.');
         if (!data.username) throw new Error('Hypothes.is account requires a username.');
         const apiBase = data.instance?.includes('hypothes.is')
@@ -26,7 +28,7 @@ window.CList.accountHooks.Hypothesis = {
             headers: { Accept: 'application/json', Authorization: `Bearer ${data.apiKey}` },
         });
         if (!response.ok) throw new Error(`Hypothes.is rejected the API key (HTTP ${response.status}). Check your token and try again.`);
-        const profile = await response.json();
+        const profile = await response.json(); serviceUse?.assert();
         const returnedUser = (profile.userid || '').match(/^acct:([^@]+)@/)?.[1] || '';
         const enteredUser = data.username.split('@')[0];
         if (returnedUser.toLowerCase() !== enteredUser.toLowerCase()) {
@@ -103,7 +105,9 @@ function _hypothesisHeaders(acct) {
 // Collect acct: URIs to query for a given account: own username + followed users
 // whose DID documents advertise a Hypothes.is AnnotationService entry.
 // Returns a Map<acctUri, did> so callers can replace acct: creator IDs with DIDs.
-async function _hypothesisCollectUsers(acct) {
+async function _hypothesisCollectUsers(acct, assertCurrent = () => {}) {
+    const serviceUse = window.CList.serviceAccess?.capture('Hypothesis');
+    const assert = () => { serviceUse?.assert(); assertCurrent(); }; assert();
     const host    = new URL(acct.instance).hostname;
     const userMap = new Map(); // acct:URI → DID ('' if own DID can't be determined)
 
@@ -125,15 +129,16 @@ async function _hypothesisCollectUsers(acct) {
     }
 
     if (acct.apiKey && typeof window._getFollowedDids === 'function') {
-        const followedDids = await window._getFollowedDids();
+        const followedDids = await window._getFollowedDids(); assert();
         await Promise.all([...followedDids].map(async did => {
             try {
                 const m = did.match(/^did:web:([^:]+):users:(.+)$/);
                 if (!m) return;
+                assert();
                 const resp = await fetch(`https://${m[1]}/users/${m[2]}/did.json`,
                     { headers: { Accept: 'application/json' } });
                 if (!resp.ok) return;
-                const doc = await resp.json();
+                const doc = await resp.json(); assert();
                 (doc.service || [])
                     .filter(s => s.type === 'AnnotationService' &&
                                  s.serviceEndpoint &&
@@ -143,11 +148,12 @@ async function _hypothesisCollectUsers(acct) {
                         if (m2) userMap.set(`acct:${m2[1]}@${host}`, did);
                     });
             } catch (e) {
+                if (e.code === 'ServiceUseExpired') throw e;
                 console.error('[hypothesis] DID doc fetch failed for', did, e);
             }
         }));
     }
-    return userMap;
+    assert(); return userMap;
 }
 
 // ── Read ───────────────────────────────────────────────────────────────────────
@@ -156,9 +162,12 @@ async function _hypothesisCollectUsers(acct) {
 // logged-in user's own annotations plus annotations from followed users whose
 // DID documents advertise a Hypothes.is AnnotationService entry.
 window.hypothesisFetch = async function(acct, url) {
+    const serviceUse = window.CList.serviceAccess?.capture('Hypothesis');
+    serviceUse?.assert(); acct = structuredClone(acct);
     const apiBase = _hypothesisApiBase(acct.instance);
     const host    = new URL(acct.instance).hostname;
-    const userMap = await _hypothesisCollectUsers(acct);
+    const userMap = await _hypothesisCollectUsers(acct, () => serviceUse?.assert());
+    serviceUse?.assert();
 
     if (!userMap.size) return [];
 
@@ -168,20 +177,24 @@ window.hypothesisFetch = async function(acct, url) {
     await Promise.all([...userMap.keys()].map(async user => {
         try {
             const params = new URLSearchParams({ uri: url, user, limit: 50 });
+            serviceUse?.assert();
             const resp = await fetch(`${apiBase}/search?${params}`, { headers });
+            serviceUse?.assert();
             if (resp.ok) {
-                const data = await resp.json();
+                const data = await resp.json(); serviceUse?.assert();
                 rows.push(...(data.rows || []));
             } else {
                 console.error('[hypothesis] search returned', resp.status, 'for', user);
                 showErrorModal(`Hypothes.is: could not load annotations (HTTP ${resp.status}) — check your API key under Accounts.`, { title: 'Could Not Load Annotations' });
             }
         } catch (e) {
+            if (e.code === 'ServiceUseExpired') throw e;
             console.error('[hypothesis] search error for', user, e);
         }
     }));
 
     // Deduplicate (same annotation could appear from multiple followed users)
+    serviceUse?.assert();
     const seen = new Set();
     return rows
         .filter(r => { if (seen.has(r.id)) return false; seen.add(r.id); return true; })
@@ -207,8 +220,11 @@ window.hypothesisFetch = async function(acct, url) {
 // Check a list of URLs for annotation counts across own + followed users.
 // Uses limit=1 per request (existence check only). Returns { url: totalCount }.
 window.hypothesisBatchCheck = async function(acct, urls) {
+    const serviceUse = window.CList.serviceAccess?.capture('Hypothesis');
+    serviceUse?.assert(); acct = structuredClone(acct);
     const apiBase = _hypothesisApiBase(acct.instance);
-    const userMap = await _hypothesisCollectUsers(acct);
+    const userMap = await _hypothesisCollectUsers(acct, () => serviceUse?.assert());
+    serviceUse?.assert();
     if (!userMap.size || !urls.length) return {};
 
     const headers = _hypothesisHeaders(acct);
@@ -218,19 +234,22 @@ window.hypothesisBatchCheck = async function(acct, urls) {
         [...userMap.keys()].map(async user => {
             try {
                 const params = new URLSearchParams({ uri: url, user, limit: 1 });
+                serviceUse?.assert();
                 const resp = await fetch(`${apiBase}/search?${params}`, { headers });
+                serviceUse?.assert();
                 if (resp.ok) {
-                    const data = await resp.json();
+                    const data = await resp.json(); serviceUse?.assert();
                     if ((data.total || 0) > 0) counts[url] = (counts[url] || 0) + data.total;
                 } else {
                     console.error('[hypothesis] batch check returned', resp.status, 'for', user, url);
                 }
             } catch (e) {
+                if (e.code === 'ServiceUseExpired') throw e;
                 console.error('[hypothesis] batch check error for', url, user, e);
             }
         })
     ));
-    return counts;
+    serviceUse?.assert(); return counts;
 };
 
 // ── Feed ───────────────────────────────────────────────────────────────────────
@@ -238,9 +257,12 @@ window.hypothesisBatchCheck = async function(acct, urls) {
 // Fetch recent annotations by own + followed users without filtering by URL.
 // Used by showAnnotationFeed. Returns W3C annotation objects.
 window.hypothesisFeedFetch = async function(acct, since) {
+    const serviceUse = window.CList.serviceAccess?.capture('Hypothesis');
+    serviceUse?.assert(); acct = structuredClone(acct);
     const apiBase = _hypothesisApiBase(acct.instance);
     const host    = new URL(acct.instance).hostname;
-    const userMap = await _hypothesisCollectUsers(acct);
+    const userMap = await _hypothesisCollectUsers(acct, () => serviceUse?.assert());
+    serviceUse?.assert();
     if (!userMap.size) return [];
 
     const headers = _hypothesisHeaders(acct);
@@ -249,18 +271,22 @@ window.hypothesisFeedFetch = async function(acct, since) {
     await Promise.all([...userMap.keys()].map(async user => {
         try {
             const params = new URLSearchParams({ user, limit: 50, sort: 'created', order: 'desc' });
+            serviceUse?.assert();
             const resp   = await fetch(`${apiBase}/search?${params}`, { headers });
+            serviceUse?.assert();
             if (resp.ok) {
-                const items = (await resp.json()).rows || [];
+                const items = (await resp.json()).rows || []; serviceUse?.assert();
                 rows.push(...(since ? items.filter(r => r.created >= since) : items));
             } else {
                 console.error('[hypothesis] feed fetch returned', resp.status, 'for', user);
             }
         } catch (e) {
+            if (e.code === 'ServiceUseExpired') throw e;
             console.error('[hypothesis] feed fetch error for', user, e);
         }
     }));
 
+    serviceUse?.assert();
     const seen = new Set();
     return rows
         .filter(r => { if (seen.has(r.id)) return false; seen.add(r.id); return true; })
@@ -283,6 +309,8 @@ window.hypothesisFeedFetch = async function(acct, since) {
 // editor output: { target_url, body, tags, visibility }.
 // Returns the created annotation translated to W3C shape, or throws on failure.
 window.hypothesisCreate = async function(acct, payload) {
+    const serviceUse = window.CList.serviceAccess?.capture('Hypothesis');
+    serviceUse?.assert(); acct = structuredClone(acct);
     const apiBase = _hypothesisApiBase(acct.instance);
     const host     = new URL(acct.instance).hostname;
     const safeUser = acct.username.split('@')[0];  // strip accidental @host suffix

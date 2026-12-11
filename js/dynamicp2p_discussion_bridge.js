@@ -1,6 +1,7 @@
 let _p2pDiscussionActions = null;
 function ownsP2pDiscussionAction(op) {
     if (!op?.session.isCurrent()) return false;
+    if(op.directoryCurrent&&!op.directoryCurrent())return false;
     if (op.session.resources.peer?.id !== op.peerId) return false;
     const expected = op.effects.active ? (op.kind === 'create' ? op.name : null) : op.before;
     if (activeDiscussionName !== expected) return false;
@@ -15,18 +16,28 @@ function getP2pDiscussionActions() {
     const controller = createP2pDiscussionActionsController({
         source: () => JSON.stringify([p2pSessionSource(), window.CList.defaults.DISCUSSIONS]),
         state: state => { if (_p2pDiscussionActions === controller) window.CList.state.chatDiscussionAction = state; },
-        async capture(kind, values) {
+        captureNamePrompt() {
+            const session=ensureP2pSession(),peerId=session?.resources.peer?.id,before=activeDiscussionName,
+                accounts=JSON.stringify(window.CList.accounts||[]),channels={...session?.resources.connections};
+            return ()=>!!session?.isCurrent()&&session.resources.peer?.id===peerId&&activeDiscussionName===before
+                &&JSON.stringify(window.CList.accounts||[])===accounts
+                &&Object.keys(session.resources.connections).length===Object.keys(channels).length
+                &&Object.entries(channels).every(([id,channel])=>session.resources.connections[id]===channel);
+        },
+        async capture(kind, values, captureCurrent=()=>true) {
             const session = ensureP2pSession();
             if (!session?.isCurrent()) throw Error('Reopen Chat before changing a discussion.');
             const name = kind === 'leave' ? activeDiscussionName || values.name : values.name;
             if (!name) throw Error('Please enter a discussion name.');
             if (kind === 'create' && !session.resources.peer?.id) throw Error('Peer ID not available yet. Wait for the connection to establish.');
             const before = activeDiscussionName, channels = { ...session.resources.connections }, peerId = session.resources.peer?.id;
-            const url = window.CList.config.flaskSiteUrl;
-            const discussionsUrl = await getDiscussionsUrl();
-            return { name, public: values.public, peerId, session,
-                before, channels, effects: {},
-                url: discussionsUrl + '/api/discussions', token: getSiteSpecificCookie(url, window.CList.keys.ACCESS_TOKEN) };
+            const captured={kind,name,public:values.public,peerId,session,before,channels,effects:{}};
+            if(!captureCurrent())return null;
+            // Keep directory ownership private and separate from the controller source:
+            // an old write receipt may still need explicit review at its captured URL.
+            const request=await captureDiscussionsRequest(()=>ownsP2pDiscussionAction(captured));
+            if(!request||!captureCurrent())return null;
+            return {...captured,url:request.url,token:request.token,directoryCurrent:request.current};
         },
         owns: ownsP2pDiscussionAction,
         write(op) {

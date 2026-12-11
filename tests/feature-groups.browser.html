@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>S03 grouped script loading</title>
+<h1>S03 grouped script loading</h1>
+<p>Version 2026-12-05.1. Real dependency model, queue and startup controller;
+shared cases use synthetic script delivery. The final checks load two harmless
+local fixture scripts through the real DOM transport. No service, account or
+publication operations. Full application startup and live services are separate.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/feature-plan.js?v=2026-12-10.46"></script>
+<script src="../js/feature-loader.js?v=2026-12-10.46"></script>
+<script src="../js/app-startup.js?v=2026-12-10.46"></script>
+<script src="helpers/feature-groups-fixture.js?v=2026-12-10.46"></script>
+<script>
+(async()=>{
+    const result=document.getElementById('result');let count=0;
+    const check=(condition,message)=>{if(!condition)throw new Error(message);count++;};
+    try {
+        for(const [name,run] of featureGroupCases) await run((condition,message)=>check(condition,name+': '+message));
+        const loader=createFeatureLoader([
+            {id:'b',requires:['a'],scripts:['fixtures/feature-group-b.js?v=2026-12-05.1']},
+            {id:'a',requires:[],scripts:['fixtures/feature-group-a.js?v=2026-12-05.1']}
+        ],{loadScript:loadStartupScript});
+        await Promise.all([loader.loadGroups(['b']),loader.loadGroups(['a'])]);
+        check(window.featureGroupFixtureLog.join(',')==='a,b','Real classic scripts execute in dependency order once');
+        await loader.loadAll();
+        check(window.featureGroupFixtureLog.join(',')==='a,b','Real transport does not replay accepted scripts');
+        check(loader.loadedCount()===2,'Real delivery progress counts both fixture scripts');
+        result.textContent='PASS: '+count+' checks';
+    } catch(error) {console.error(error);result.textContent='FAIL: '+error.message;}
+})();
+</script>

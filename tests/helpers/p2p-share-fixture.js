@@ -41,6 +41,7 @@ function outgoingFixture(bridge = false) {
     }
     const f = { root, item, sourceRow, input, checkbox, session, resources, channel, states, packets, previews, notices, errors, creates, behavior,
         queue: id => bridge ? shareToChat(id || item.id) : controller.enqueue(id || item.id),
+        queueCaptured: captured => bridge ? getP2pShare().enqueue(captured.itemId,captured) : controller.enqueue(captured.itemId,captured),
         ready: () => bridge ? resumeP2pShare(session) : controller.ready(session),
         share: (kind, url, title, excerpt, extra) => bridge ? sendShareMessage(kind, url, title, excerpt, extra) : controller.share(kind, url, title, excerpt, extra),
         invite: invite => bridge ? window.sendCollabInvite(invite) : controller.invite(invite),
@@ -53,6 +54,18 @@ function outgoingFixture(bridge = false) {
     previousOutgoingFixture = f; return f;
 }
 const outgoingShareCases = [
+ ['common entry hands original captured values to the real waiting-peer queue',async check=>{
+ const f=outgoingFixture();const entry=createChatItemEntry({captureItem:id=>createP2pShareView().capture(id),captureOwner:()=>()=>true,handler:()=>({share:captured=>f.queueCaptured(captured)}),prepare(){throw Error('Unexpected loading');},error:error=>f.errors.push(error.message)});
+ const pending=entry.share(f.item.id);f.item.reference.title='Changed';f.item.textContent='Changed text';f.checkbox.checked=false;await pending;
+ check(f.creates.length===0&&f.packets.length===0,'existing queue waits for peer');f.channel('remote');f.resources.peer.id='local';await f.ready();
+ check(f.creates[0].name==='Original title'&&f.creates[0].public===true,'original name/public choice survives handoff');
+ check(f.packets[0].packet.title==='Original title'&&f.packets[0].packet.excerpt==='Original excerpt','actual queue dispatches captured content');
+ }],
+ ['common source expiry still cancels after handoff while waiting for peer',async check=>{
+ const f=outgoingFixture();let valid=true;const entry=createChatItemEntry({captureItem:id=>createP2pShareView().capture(id),captureOwner:()=>()=>valid,handler:()=>({share:captured=>f.queueCaptured(captured)}),prepare(){throw Error('Unexpected loading');},error:error=>f.errors.push(error.message)});
+ await entry.share(f.item.id);valid=false;f.resources.peer.id='local';await f.ready();
+ check(f.creates.length===0&&f.packets.length===0,'expired source cannot create or send after Peer readiness');
+ }],
     ['pure item preparation retains title/author fallback and bounded excerpt', async check => {
         const reference = { title: 'Mastodon', author_name: 'Author', url: 'https://exact.invalid/?a=1&b=2' };
         const data = prepareP2pItemShare(reference, 'x'.repeat(600), 'id');

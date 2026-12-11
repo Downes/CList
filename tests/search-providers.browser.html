@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8"><title>CList search providers regression</title>
 <h1>Google, DuckDuckGo and OASIS</h1>
-<p>Real Find state/controller/view, provider transport/normalization, shared renderer, reader menu view and row callbacks. HTTP, accounts, reader invalidation, listing widgets and actions mocked. No external requests or writes.</p>
+<p>Real Find state/controller/view, provider transport/normalization, shared renderer, reader menu view and row callbacks. HTTP, accounts, listing widgets and actions mocked. No external requests or writes.</p>
 <pre id="result">Checking search providers…</pre>
 <div id="left-content"></div><div id="feed-menu"></div><div id="feed-container"></div>
 <script>
@@ -10,21 +10,23 @@ let fixtureToken='fixture-token',behavior,requests=[],errors=[],actions=[];
 window.getSiteSpecificCookie=()=>fixtureToken;window.isRegistered=()=>true;
 window.ensureAccountsLoaded=async()=>{};window.parseAccountValue=record=>JSON.parse(record.value);
 window.openLeftInterface=panel=>document.getElementById('left-content').replaceChildren(panel);
-window.invalidateReader=()=>{invalidateFindRequest();CList.state.reader.requestId++;CList.ui.view.feedMenu.replaceChildren();};
 window.escapeHtml=value=>String(value||'').replaceAll('&','&amp;').replaceAll('<','&lt;');
 window.kvstoreAuthHeader=()=>({Authorization:'Bearer proxy-fixture'});
 window.translationEnabled=false;window.toggleTranslation=()=>{};
 window.fetch=async(url,options)=>{requests.push({url:String(url),options});if(!behavior)throw Error('Unexpected request');return behavior(String(url),options);};
 </script>
-<script src="../js/ui.js?v=2026-11-20.1"></script>
+<script src="../js/ui.js?v=2026-12-10.20"></script>
 <script src="../js/action-menu-view.js?v=2026-11-20.23"></script>
 <script src="../js/action-menu.js?v=2026-11-20.23"></script>
 <script src="../js/menu-shell-view.js?v=2026-11-21.2"></script>
 <script src="../js/menu-shell.js?v=2026-11-21.1"></script>
 <script src="../js/reader-view.js?v=2026-11-21.1"></script>
-<script src="../js/find-state.js"></script><script src="../js/find-view.js"></script><script src="../js/find.js?v=2026-11-20.1"></script>
+<script src="../js/reader-state.js?v=2026-12-10.4"></script>
+<script src="../js/reader.js?v=2026-12-10.4"></script>
+<script>window.CList.ui.reader ||= {reset(){}};window.showModal=content=>{document.getElementById('generic-modal')?.remove();const modal=document.createElement('div');modal.id='generic-modal';modal.appendChild(content);document.body.appendChild(modal);};</script>
+<script src="../js/find-state.js"></script><script src="../js/find-view.js?v=2026-12-10.4"></script><script src="../js/find.js?v=2026-12-10.4"></script>
 <script src="../js/search-provider-view.js?v=2026-11-20.2"></script>
-<script src="../js/googlesearch.js?v=2026-11-20.2"></script><script src="../js/duckduckgo.js?v=2026-11-20.2"></script><script src="../js/oasis.js?v=2026-11-20.2"></script>
+<script src="../js/googlesearch.js?v=2026-11-20.2"></script><script src="../js/duckduckgo.js?v=2026-11-20.2"></script><script src="../js/oasis.js?v=2026-12-07.23"></script>
 <script>
 (async()=>{let checks=0;const check=(value,label)=>{if(!value)throw Error(label);checks++;};
  const feed=document.getElementById('feed-container'),tick=()=>new Promise(resolve=>setTimeout(resolve,0));

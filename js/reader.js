@@ -82,6 +82,7 @@ function invalidateReader(mode = 'idle') {
 function readerSelectionCurrent(selection) {
     const session = readerSession();
     return _readerSelection === selection
+        && (!selection.serviceUse || selection.serviceUse.current())
         && session.storeUrl === selection.session.storeUrl && session.token === selection.session.token
         && session.username === selection.session.username
         && window.CList.accounts.some(record => record.key === selection.key && record.value === selection.value);
@@ -106,7 +107,7 @@ function populateReadAccountList(accounts) {
     if (state?.accountKey && !accounts.some(record => record.key === state.accountKey
         && (parseAccountValue(record)?.permissions || '').includes('r'))) invalidateReader();
     else if (state?.accountKey && _readerSelection && !readerSelectionCurrent(_readerSelection)) invalidateReader();
-    window.CList.ui.reader.accounts(accounts, {
+    window.CList.ui.reader.accounts(typeof availableServiceAccounts === 'function' ? availableServiceAccounts(accounts) : accounts, {
         annotations: !(window.CList.isLocalMode && window.CList.isLocalMode()), collections: isRegistered(),
         calendar: isRegistered(),
         onAccount: switchReaderAccount,
@@ -133,18 +134,32 @@ async function switchReaderAccount(key) {
     const record = window.CList.accounts.find(account => account.key === key);
     const account = record && parseAccountValue(record);
     if (!account || !(account.permissions || '').includes('r')) { view.invalidAccount(); return; }
-    const handler = window.CList.readers[account.type];
-    if (!handler) { view.unsupported(account.type); return; }
+    const serviceUse = window.CList.serviceAccess?.capture(account.type);
+    try { serviceUse?.assert(); }
+    catch (error) { console.error(error); view.failed(error); return; }
+    const startup = window.CList.startup;
+    const handler = startup?.ensureGroups ? null : window.CList.readers[account.type];
+    if (!startup?.ensureGroups && !handler) { view.unsupported(account.type); return; }
     const selection = { key, value: record.value, account: structuredClone(account), handler,
-        session: readerSession(), initialized: false };
+        session: readerSession(), initialized: false, serviceUse };
     _readerSelection = selection;
-    const feedName = Object.keys(handler.feedFunctions || {}).find(name => name !== 'Refresh' && !handler.uiActions?.includes(name)) || null;
-    return runReaderRequest(selection, feedName, async context => {
-        await handler.initialize?.(structuredClone(selection.account), context);
+    const firstFeed = () => Object.keys(selection.handler.feedFunctions || {}).find(name => name !== 'Refresh' && !selection.handler.uiActions?.includes(name)) || null;
+    return runReaderRequest(selection, handler ? firstFeed() : null, async context => {
+        await selection.handler.initialize?.(structuredClone(selection.account), context);
         if (context.isCurrent()) selection.initialized = true;
-    }, true);
+    }, true, startup?.ensureGroups ? async context => {
+        // Resolve code from the captured type, never account-supplied script URLs.
+        const ready = startup.ensureAccountTypes
+            ? await startup.ensureAccountTypes([selection.account.type], context.isCurrent)
+            : await startup.ensureGroups(null, context.isCurrent);
+        if (!ready || !context.isCurrent()) return;
+        selection.handler = window.CList.readers[selection.account.type];
+        if (!selection.handler) throw new Error('Unsupported reader account type: ' + selection.account.type);
+        return firstFeed();
+    } : null);
 }
-async function runReaderRequest(selection, feedName, load, initialize = false) {
+
+async function runReaderRequest(selection, feedName, load, initialize = false, prepare = null) {
     if (!readerSelectionCurrent(selection)) return;
     if(typeof invalidateFindRequest==='function')invalidateFindRequest();
     _readerAbort?.abort(); const abort = _readerAbort = new AbortController();
@@ -170,9 +185,17 @@ async function runReaderRequest(selection, feedName, load, initialize = false) {
         render: (items, options) => isCurrent() ? view.render(items, { ...options, isCurrent, rowContext: context }) : Promise.resolve(),
     };
     _readerContext = context;
-    view.begin(selection.account, state, Object.keys(selection.handler.feedFunctions || {}),
-        name => runReaderFeedAction(selection, name), initialize);
     try {
+        if (prepare) {
+            // Clear retired controls and show the captured selection while code is pending.
+            view.begin(selection.account, state, [], () => {}, initialize);
+            const preparedFeed = await prepare(context);
+            if (!isCurrent()) { if (readerState().requestId === requestId) invalidateReader(); return; }
+            feedName = preparedFeed ?? null; context.feedName = feedName;
+            window.CList.state.reader = { ...readerState(), feedName };
+        }
+        view.begin(selection.account, readerState(), Object.keys(selection.handler.feedFunctions || {}),
+            name => runReaderFeedAction(selection, name), initialize);
         await load(context);
         if (!isCurrent()) { if (readerState().requestId === requestId) invalidateReader(); return; }
         window.CList.state.reader = finishReaderRequest(readerState(), requestId);

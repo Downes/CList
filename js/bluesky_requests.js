@@ -1,6 +1,8 @@
 /// <reference path="./clist-types.js" />
 // Explicit Bluesky requests. No controls, current-account lookup or visible feedback.
-async function blueskyReadJson(session, path, query = {}, signal = null) {
+async function blueskyReadJson(session, path, query = {}, signal = null, assertCurrent = null) {
+    window.CList.serviceAccess?.capture('Bluesky').assert();
+    assertCurrent?.();
     const params = new URLSearchParams();
     Object.entries(query).forEach(([key, value]) => { if (value !== null && value !== undefined) params.set(key, String(value)); });
     const response = await fetch(`${session.pds}/xrpc/${path}?${params}`, {
@@ -34,21 +36,25 @@ async function fetchCapturedBlueskyPage(session, selection, cursor, signal) {
     return { posts: source.filter(post => post && !(post.labels || []).some(label => blocked.has(String(label.val).toLowerCase()))), cursor: data.cursor || null };
 }
 async function fetchCapturedBlueskyFeeds(session, type, signal) {
+    const serviceUse = window.CList.serviceAccess?.capture('Bluesky');
+    const assertCurrent = () => serviceUse?.assert();
+    assertCurrent();
     if (type !== 'pinned') {
-        const data = await blueskyReadJson(session, 'app.bsky.feed.getSuggestedFeeds', {}, signal);
+        const data = await blueskyReadJson(session, 'app.bsky.feed.getSuggestedFeeds', {}, signal, assertCurrent);
         return (data.feeds || []).map(feed => ({ title: feed.displayName || feed.name || 'Unnamed Feed', uri: feed.uri }));
     }
-    const data = await blueskyReadJson(session, 'app.bsky.actor.getPreferences', {}, signal);
+    const data = await blueskyReadJson(session, 'app.bsky.actor.getPreferences', {}, signal, assertCurrent);
     const preference = (data.preferences || []).find(item => item.$type === 'app.bsky.actor.defs#savedFeedsPrefV2');
     const result = [];
     for (const item of preference?.items || []) {
         if (!item.pinned || !item.value?.startsWith('at://')) continue;
-        const feed = await blueskyReadJson(session, 'app.bsky.feed.getFeedGenerator', { feed: item.value }, signal);
+        const feed = await blueskyReadJson(session, 'app.bsky.feed.getFeedGenerator', { feed: item.value }, signal, assertCurrent);
         result.push({ title: feed.view?.displayName || 'Unnamed Feed', uri: item.value });
     }
     return result;
 }
 async function toggleCapturedBlueskyRecord(session, target, action, recordUri) {
+    window.CList.serviceAccess?.capture('Bluesky').assert();
     const collection = action === 'favorite' ? 'app.bsky.feed.like' : action === 'repost' ? 'app.bsky.feed.repost' : null;
     if (!collection) throw new Error('Unsupported Bluesky action.');
     if (!target.uri || !target.cid) throw new Error('This Bluesky post has no usable identity.');

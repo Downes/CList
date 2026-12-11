@@ -93,6 +93,7 @@ function hasPostAccount() {
 }
 
 function hasAIAccount() {
+    if (window.CList.serviceAccess?.capture('AI').current() === false) return false;
     return isRegistered() && (window.CList.accounts || []).some(a => {
         const v = parseAccountValue(a);
         return v && v.type === 'AI';
@@ -571,6 +572,11 @@ window.addEventListener('popstate', (e) => {
 
         async function getAccounts(siteUrl = window.CList.config.flaskSiteUrl, retryCount = 3, retryDelay = 500) {
 
+            const storeUrl = siteUrl, epoch = window.CList.state.authEpoch || 0;
+            const local = !!window.CList.isLocalMode?.();
+            const targetCurrent = () => storeUrl === window.CList.config.flaskSiteUrl
+                && epoch === (window.CList.state.authEpoch || 0) && local === !!window.CList.isLocalMode?.();
+            if (!targetCurrent()) throw new Error('The account store changed. Reopen the requested tool.');
             // Set up debugging for this crucial function
             const stack = new Error().stack;
             const callerFunction = stack.split("\n")[2]?.trim(); // Get the caller function name
@@ -578,16 +584,17 @@ window.addEventListener('popstate', (e) => {
             console.log(`getAccounts() called using ${window.CList.config.flaskSiteUrl}`);
             console.log(`Called by: ${callerFunction}`);
 
-            let username = getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.USERNAME);
-            let token = getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.ACCESS_TOKEN);
+            let username = getSiteSpecificCookie(storeUrl, window.CList.keys.USERNAME);
+            let token = getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN);
 
                 // Retry logic: If username is not set, wait and retry
             let attempt = 0;
             while ((!username || username === "none" || !token) && attempt < retryCount) {
                 console.warn(`No username found in cookies. Retrying in ${retryDelay}ms... (${attempt + 1}/${retryCount})`);
                 await new Promise(resolve => setTimeout(resolve, retryDelay));
-                username = getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.USERNAME);
-                token = getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.ACCESS_TOKEN);
+                if (!targetCurrent()) throw new Error('The account store changed. Reopen the requested tool.');
+                username = getSiteSpecificCookie(storeUrl, window.CList.keys.USERNAME);
+                token = getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN);
                 attempt++;
             }
 
@@ -603,13 +610,16 @@ window.addEventListener('popstate', (e) => {
                 return;
             }
 
-            const encKey = await getEncKey(window.CList.config.flaskSiteUrl);
+            const current = () => targetCurrent() && token === getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN)
+                && username === getSiteSpecificCookie(storeUrl, window.CList.keys.USERNAME);
+            const encKey = await getEncKey(storeUrl);
+            if (!current()) throw new Error('The account session changed. Reopen the requested tool.');
             if (!encKey) {
                 loginRequired('Encryption key not found. Please log in again.');
                 return;
             }
             const accounts = await loadAccountRecords({
-                storeUrl: window.CList.config.flaskSiteUrl, token, encKey,
+                storeUrl, token, encKey, isCurrent: current,
             });
             const failedCount = accounts.filter(account => parseAccountValue(account)?.type === 'bad').length;
             if (failedCount > 0 && failedCount === accounts.length) {

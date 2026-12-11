@@ -23,18 +23,6 @@
 //  (@tiptap/extension-collaboration-cursor); Link (@tiptap/extension-link);
 //  HocuspocusProvider (@hocuspocus/provider); and the whole yjs module namespace as Y.
 
-// Account schema — lets users configure a custom collab server via kvstore
-window.CList.schemas = window.CList.schemas || {}
-window.CList.schemas['Collab'] = {
-    type: 'Collab',
-    instanceFromKey: true,
-    kvKey: { label: 'WebSocket URL', placeholder: 'wss://collab.mooc.ca' },
-    fields: [
-        { key: 'title',       label: 'Server name', editable: true, inputType: 'text', placeholder: 'My Collab Server', default: '' },
-        { key: 'permissions', label: 'Permissions', editable: true, inputType: 'text', placeholder: 'e',                default: 'e' },
-    ]
-}
-
 ;(function () {
 
     const COLLAB_WS_URL = window.CList.defaults.COLLAB.replace(/^http/, 'ws')
@@ -159,13 +147,13 @@ window.CList.schemas['Collab'] = {
         }, createCollabOpeningView((label, title) => { setDocTitle(label); currentDocTitle = title }))
         return openingController
     }
-    function openIncomingCollab(kind, input) {
+    function openIncomingCollab(kind, input, current = () => true) {
         try { normalizeCollabOpening(kind, input); creationController?.dispose() }
         catch { /* The opening controller owns invalid-input feedback. */ }
-        return getOpeningController().open(kind, input)
+        return getOpeningController().open(kind, input, current)
     }
     function openCollabUrl(href) { return openIncomingCollab('url', href) }
-    window.openCollabUrl = openCollabUrl
+    window.CList.collabOpeningHandler = { open: openIncomingCollab }
 
     // Set the document title in both the collab input and the CList write-title field.
     function setDocTitle(value) {
@@ -349,8 +337,7 @@ window.CList.schemas['Collab'] = {
     // --- Load handler: browse and open existing collab documents ---
 
     ;(function () {
-        window.CList.loaders = window.CList.loaders || []
-        window.CList.loaders.push({
+        window.CList.collabDocumentsLoader = {
             label:   'Collab documents',
             icon:    'group',
             requiresLogin:   true,
@@ -367,7 +354,7 @@ window.CList.schemas['Collab'] = {
                     if (current()) closeRightPane()
                 }
             })
-        })
+        }
     })()
 
     let headerController = null
@@ -482,16 +469,6 @@ window.CList.schemas['Collab'] = {
         console.error('editorHandlers is not defined — collab.js must load after editors.js')
     }
 
-    // Intercept clicks on collab share links anywhere in the feed or chat.
-    document.addEventListener('click', (e) => {
-        const a = e.target.closest('a[href]')
-        if (!a) return
-        if (isCollabUrl(a.href)) {
-            e.preventDefault()
-            openCollabUrl(a.href)
-        }
-    })
-
     let creationController = null
     function creationSource(kind) {
         return JSON.stringify([readerSession(), window.CList.state.authEpoch || 0, window.CList.accounts || [],
@@ -505,7 +482,17 @@ window.CList.schemas['Collab'] = {
             before: () => openingController?.dispose(),
             capture: kind => ({ key: creationSource(kind), invite: window.sendCollabInvite }),
             current: (source, kind) => source.key === creationSource(kind),
-            select: selectCollabOpening, intent: () => connectionIntent, expand: slug => expandDocId(slug),
+            async select(current) {
+                const selected = await selectCollabOpening(current);
+                if (!selected) return null;
+                const accepted = await reviewCollabCreation({
+                    capture: () => ({editor:tiptapEditor, docId:currentDocId, server:currentWsUrl}),
+                    current: target => current() && selected() && target.editor === tiptapEditor &&
+                        target.docId === currentDocId && target.server === currentWsUrl,
+                    save: guard => playSaveAndWait(guard),
+                }, createCollabCreationView(() => {}));
+                return accepted ? selected : null;
+            }, intent: () => connectionIntent, expand: slug => expandDocId(slug),
             async connect(docId, current) {
                 const resource = await connectToDoc(docId, 'edit', null, current)
                 return { resource, editor: resource.editor, docId, server: resource.target.wsUrl }
@@ -518,10 +505,7 @@ window.CList.schemas['Collab'] = {
         }, createCollabCreationView((slug, title) => { setDocTitle(slug); currentDocTitle = title }))
         return creationController
     }
-    window.openCollabWithCollection = (name, items) => getCreationController().create('collection', { name, items })
-    window.openCollabFromChat = (html, name) => getCreationController().create('chat', { html, name })
+    window.CList.collabCreationHandler = { create: (kind, input, current) => getCreationController().create(kind, input, current) }
 
-    // Called by chat invite cards — switches to Collab editor and connects.
-    window.openCollabInvite = invite => openIncomingCollab('invite', invite)
 
 })()

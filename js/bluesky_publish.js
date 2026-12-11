@@ -7,6 +7,9 @@ window.CList.publishers.Bluesky = {
     acceptedFormats: ['text'],
     /** @type {CListPostPublisher['publish']} */
     publish: async (account, title, content, refs = [], options = {}) => {
+        const serviceUse = window.CList.serviceAccess?.capture('Bluesky');
+        const assertCurrent = () => { serviceUse?.assert(); options.assertCurrent?.(); };
+        assertCurrent();
         const snapshot = structuredClone(account);
         const replies = (refs || []).filter(ref => ref.replyToken?.type === 'Bluesky');
         const parent = replies[0]?.replyToken;
@@ -14,8 +17,8 @@ window.CList.publishers.Bluesky = {
         if (replies.length > 1) options.onWarning?.(
             `Replying to "${replies[0].author_name}" on Bluesky. Cannot simultaneously reply to ${replies.length - 1} other Bluesky post${replies.length > 2 ? 's' : ''} - Bluesky only supports one reply target.`);
         const text = removeHtml(content);
-        const session = await createBlueskyAccountSession(snapshot);
-        return publishBlueskyRecord(session, text, reply, options);
+        const session = await createBlueskyAccountSession(snapshot, { assertCurrent });
+        return publishBlueskyRecord(session, text, reply, { ...options, assertCurrent });
     },
 };
 
@@ -27,6 +30,9 @@ window.CList.publishers.Bluesky = {
  * @returns {Promise<CListPublisherResult>}
  */
 async function publishBlueskyRecord(session, text, reply = null, options = {}) {
+    const serviceUse = window.CList.serviceAccess?.capture('Bluesky');
+    const assertCurrent = () => { serviceUse?.assert(); options.assertCurrent?.(); };
+    assertCurrent();
     const { accessToken, did, pds } = session || {};
     if (!accessToken || !did || !pds) throw new Error('A valid Bluesky session is required before posting.');
     if (!text?.trim()) throw new Error('Please enter a post before publishing to Bluesky.');
@@ -40,6 +46,7 @@ async function publishBlueskyRecord(session, text, reply = null, options = {}) {
     const record = { $type: 'app.bsky.feed.post', text, createdAt: new Date().toISOString() };
     if (reply?.parent?.uri && reply.parent.cid && reply.root?.uri && reply.root.cid) record.reply = structuredClone(reply);
     let response;
+    assertCurrent();
     try {
         response = await fetch(`${pds}/xrpc/com.atproto.repo.createRecord`, {
             method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
@@ -61,16 +68,21 @@ async function publishBlueskyRecord(session, text, reply = null, options = {}) {
  * Authenticate the selected publishing account without touching the reader cache.
  * The handle/password are captured before any asynchronous work.
  * @param {CListAccountData} accountData
+ * @param {Pick<CListPublisherOptions, 'assertCurrent'>} [options]
  * @returns {Promise<CListBlueskySession>}
  */
-async function createBlueskyAccountSession(accountData) {
+async function createBlueskyAccountSession(accountData, options = {}) {
+    const serviceUse = window.CList.serviceAccess?.capture('Bluesky');
+    const assertCurrent = () => { serviceUse?.assert(); options.assertCurrent?.(); };
+    assertCurrent();
     const handle = accountData?.instance;
     const appPassword = accountData?.id;
     if (accountData?.type !== 'Bluesky' || typeof handle !== 'string' || !handle
         || typeof appPassword !== 'string' || !appPassword) {
         throw new Error('The selected Bluesky publishing account needs a handle and app password. Check it under Accounts.');
     }
-    const { pdsUrl, did: resolvedDid } = await resolveBlueskyPds(handle);
+    const { pdsUrl, did: resolvedDid } = await resolveBlueskyPds(handle, assertCurrent);
+    assertCurrent();
     const response = await fetch(`${pdsUrl}/xrpc/com.atproto.server.createSession`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

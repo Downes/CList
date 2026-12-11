@@ -11,6 +11,12 @@ At the start of every coding session, before planning or changing code, read
 [CList first principles for AI](docs/ai/first-principles.md). Preserve this design
 intent; distinguish principles from implemented guarantees.
 
+For account-aware script loading, follow the incremental
+[plan and progress map](docs/ai/selective-loading-plan.md).
+
+Track requested future integrations in [Planned services](docs/planned-services.md).
+Suggest category letters; record them as confirmed only after the user agrees.
+
 ## Architecture
 
 - **No server-side logic** — all files are static HTML/CSS/JS served by Caddy
@@ -249,6 +255,7 @@ See `docs/adding-a-service.md` for the complete pattern.
 | `window.CList.keys.TOKEN_EXPIRES` | `'token_expires'` | token expiry timestamp (site-specific cookie) |
 | `window.CList.keys.OAUTH_CALLBACK_RESULT` | `'oauth_callback_result'` | OAuth popup result (localStorage) |
 | `window.CList.keys.KVSTORE_URL` | `'clist_kvstore_url'` | selected kvstore server URL (localStorage) |
+| `window.CList.keys.SERVICE_TYPE_PREFERENCES` | `'clist:service-type-preferences'` | encrypted user/store preference record (Options Services controls and shared service guards including Dropbox; Dropbox S09d user confirmed; LocalRSS S09e user confirmed; Etherpad S09f1 user confirmed; gRSShopper S09f2 user confirmed; Hypothesis S09f3 user confirmed; AI S09f4 user confirmed; JSONBin S09f5a user confirmed; Gist S09f5b user confirmed; 0x0 S09f5c user confirmed; CListBin S09f5d user confirmed on local version) |
 
 These constants are declared in the inline `<script>` block in `index.html` and are available before any deferred script loads. Using them ensures a rename is a one-line change and prevents typo-silent bugs.
 
@@ -298,3 +305,307 @@ by CI and listed on `desktop.html` and the GitHub Releases page.
   `accounts`, `readers`, `publishers`, `savers`, `loaders`, `schemas`
 - TinyMCE is loaded from `https://www.downes.ca/assets/tinymce/tinymce.min.js`
 - Do **not** use `flask-cors` for kvstore — handle CORS entirely in Caddy (see README.md)
+
+Additional proxy servers besides Proxyp are planned in docs/roadmap.md. The experimental
+Web relay switch was removed at the user's request; do not reinstate it implicitly.
+
+## Calendar selective-loading checkpoint (2026-12-07)
+
+S09f7 is implemented; 294 focused Node tests pass. User browser fixture (22 checks)
+and normal Calendar/Event editor/service-toggle checks are pending. Only Calendar
+subscription schema/transport are optional; preserve local Calendar/ICS tools.
+See docs/ai/selective-loading-plan.md before proceeding to S09f8 Collab.
+
+## Collab selective-loading checkpoint (2026-12-07)
+
+Calendar S09f7 is user-confirmed. S09f8 isolates three Collab setup files; 224 focused
+Node tests pass. User loading fixture (26 checks) and normal setup/editor checks are
+pending. No Collab switch: preserve independent local/shared-link/LaTeX entry paths.
+Default Collab account metadata stays in post-login.js. Next after confirmation:
+S09f9 Annotate boundary. See docs/ai/selective-loading-plan.md.
+
+## Annotate selective-loading checkpoint (2026-12-07)
+
+S09f8 user-confirmed: fixture, New Account, Collab/Slides/LaTeX editors work.
+S09f9a isolates four Annotate setup files; default metadata is in post-login.js.
+314 focused Node tests pass; user loading fixture (26 checks) and normal account/
+annotation editor checks pending. Native/shared reader/editor modules stay common;
+no Annotate switch yet. Next after confirmation is S09f9b shared/native service
+boundary. See docs/ai/selective-loading-plan.md for contracts and pending checks.
+
+## Shared annotation checkpoint (2026-12-07)
+
+S09f9a user-confirmed. S09f9b extracts annotation-context.js and annotation-quotes.js;
+annotation-editor depends on common context, not native annotate. Native schema/
+publisher remain common until S09f9c captured-readiness audit. No Annotate switch.
+325 focused Node tests pass; user shared-context fixture (21 checks) and normal
+quote/Alt+A/editor/read checks pending. See docs/ai/selective-loading-plan.md.
+
+## Native annotation readiness checkpoint (2026-12-07)
+
+S09f9b user-confirmed except Write about this. S09f9c makes native Annotate schema/
+publisher optional; shared reads/counts and locked publication prepare native code
+with captured ownership. No Annotate switch yet. 331 focused Node tests pass; user
+readiness fixture (15 checks) and normal app checks pending. Next S09f9d audits
+full native-service policy. See docs/ai/selective-loading-plan.md.
+
+## Annotate policy audit checkpoint (2026-12-07)
+
+S09f9c user-confirmed including Write about this. S09f9d audit complete; no runtime
+change or Annotate switch. 75 focused Node tests pass. Next S09f9e: full native
+policy boundary; read docs/ai/annotate-service-policy-audit.md before implementation.
+
+## Annotate shared service control checkpoint (2026-12-08)
+
+S09f9e implements the approved native policy using shared service preferences/access.
+Configured/federated/peer native requests, setup, raw transport and default setup are
+guarded. Local drafts/editor and other providers remain independent. Active native
+rows/counts and Send choices refresh without writes; receipts survive policy expiry.
+358 distinct focused Node checks pass. User fixture (31 checks) and normal-app toggle
+checks pending. Next after confirmation: scope S10 children. Read current plan.
+
+## S10 planning checkpoint (2026-12-08)
+
+S09f9e user-confirmed: PASS 31 and normal CList tests. S10a audit/map complete;
+45 focused Node checks pass; no runtime changes. Read docs/ai/feature-loading-plan.md.
+Next S10b adds lightweight metadata while keeping implementations eager; S10c adds
+shared explicit-demand selection before Slides is the first actual omission.
+
+## Discussions integration checkpoint (2026-12-08)
+
+Pulled 0b69ad9/PR16 with existing local work intact. Discussions is now an application-
+neutral directory; P2P adapts p2p-chat/joinInfo.peerId. Common service catalogue now
+recognizes Discussions. 58 focused Node checks pass; no browser/live tests. Read
+docs/ai/feature-loading-plan.md S10h0-h3 before optional Chat loading. S10b stays next.
+
+## S10b editor metadata checkpoint (2026-12-08)
+
+Common editor-feature-catalog.js describes eight local editors without executable
+handlers. Picker/file choices prefer loaded handlers; missing implementations use
+shared explicit group readiness with original guards. All production code remains
+eager. 307 distinct focused Node tests pass. User metadata fixture (21 checks) and
+normal editor/file checks pending. Next S10c demand-only manifest selection.
+
+## S10c demand loading checkpoint (2026-12-08)
+
+S10b user-confirmed. S10c adds onDemand independent group roots through the existing
+plan/loader; ordinary readiness omits them and explicit requests include dependencies.
+No production onDemand groups yet. 103 focused Node tests pass; user fixture (30 checks)
+and normal app checks pending. Next S10d audits all Slides entry points before omission.
+
+## S10d Slides demand loading checkpoint (2026-12-08)
+
+S10c user-confirmed. Slides is the first actual onDemand group (seven scripts);
+metadata and shared picker/file readiness remain common. Transfer prompts prepare
+missing target handlers before presenting real supported actions. Common scripts
+291, full inventory384/foundation15. 345 distinct focused Node tests pass; user
+Slides fixture (26 checks) and normal first-open/transfer/native-file checks pending.
+Next after confirmation S10e LaTeX. Read the current feature-loading plan.
+
+## S10e LaTeX demand loading checkpoint (2026-12-08)
+
+S10d user-confirmed. LaTeX's eight scripts are now onDemand; shared Collab remains
+common. Preserve registered-only discovery, real handler visibility, shared file/
+picker readiness and live reference resync. Full inventory384/foundation15/common283.
+338 focused Node tests pass. User LaTeX fixture (23 checks) and normal first-open/
+transfer/reactivation checks pending. Next after confirmation S10f annotation editor.
+
+## S10f1 local annotation editor checkpoint (2026-12-08)
+
+S10e user-confirmed. Local annotation editor (8 files) is onDemand; navigation
+requires common annotation-context. HTML/TinyMCE handler stays common until S10f2
+shared-helper audit. Alt+A/reference/file paths await shared readiness; generic
+quoting/reading/services stay common. Inventory384/foundation15/common275.
+406 distinct focused Node checks pass; user fixture (27 checks) and normal first-use
+annotation/draft/reading checks pending. Next after confirmation S10f2 HTML audit.
+
+## S10f2 HTML handler checkpoint (2026-12-08)
+
+S10f1 user-confirmed. createReference/pushAndDisplayReference/displayReferences
+now live in common references.js; preserve their legacy API and live metadata.
+HTML handler is onDemand; annotation body requires external-libraries, not HTML
+handler. Shared ensureTinyMCE remains unchanged. Inventory384/foundation15/common274.
+455 focused Node checks pass; user HTML fixture (21 checks) and normal first-use/
+reference/editor checks pending. Next after confirmation S10g search metadata.
+
+## Find metadata checkpoint (2026-12-10)
+
+S10f2 user-confirmed (21 checks plus normal CList). S10g0 metadata/readiness is
+implemented; all five providers remain eager. See docs/ai/feature-loading-plan.md
+and docs/ai/testing.md. Node:325 focused tests pass. User fixture: search-metadata
+(34 checks), normal Find/reader/editor validation pending. Next after confirmation:
+OpenAlex demand loading, one provider per child. Reuse shared startup/Find controller,
+visibility and registered handlers; metadata is not authorization.
+
+## OpenAlex loading checkpoint (2026-12-10)
+
+S10g0 user-confirmed (34 checks and browser tests). S10g1 marks only search-openalex
+onDemand and reuses existing Find metadata/readiness; provider code is unchanged.
+Node:327 focused tests pass. User fixture: openalex-demand (51 checks), normal
+Find/OpenAlex validation pending. Next after confirmation: Commons (S10g2).
+Inventory385/foundation15/common274/all configured360, five demand groups25 scripts.
+
+## Find correction checkpoint (2026-12-10)
+
+S10g1 fixture PASS:51, but normal first-use OpenAlex failed (reader state absent).
+Fixed through shared readerState(); fixtures now use actual reader controller and
+start without reader state. Added user-requested empty-query input dialog via shared
+modal builder, captured controller ownership and sidebar synchronization.
+105 targeted Node tests pass. Retest openalex-demand v2026-12-10.4 (52 checks), then
+normal first-use OpenAlex and query dialog. Commons remains pending.
+
+## Commons loading checkpoint (2026-12-10)
+
+S10g1 correction user-confirmed:52 checks, OpenAlex and query dialog work. S10g2
+marks search-commons onDemand using shared Find/reader/startup; no service code
+changed. Node:356 focused tests pass. User commons-demand fixture v2026-12-10.5
+expects52 checks, normal Commons validation pending. Next after confirmation:
+DuckDuckGo (S10g3). Inventory385/foundation15/common273/all configured359; demand26.
+
+## DuckDuckGo loading checkpoint (2026-12-10)
+
+S10g2 user-confirmed:52 checks, Commons works. S10g3 marks search-duckduckgo
+onDemand via existing Find/reader/startup; no service code changed. Node:358 focused
+tests pass. User duckduckgo-demand fixture v2026-12-10.6 expects51 checks and normal
+DuckDuckGo validation pending. Next after confirmation: OASIS (S10g4).
+Inventory385/foundation15/common272/all configured358; seven demand groups27 scripts.
+
+## OASIS loading checkpoint (2026-12-10)
+
+S10g3 user-confirmed:51 checks, CList works. S10g4 marks search-oasis onDemand via
+shared Find/reader/startup; no service code changed. Node:360 focused tests pass.
+User oasis-demand fixture v2026-12-10.7 expects54 checks; native parsing and normal
+OASIS validation pending. Next after confirmation: Google (S10g5). Inventory385/
+foundation15/common271/all configured357; eight demand groups28 scripts.
+
+## Google loading checkpoint (2026-12-10)
+
+S10g4 user-confirmed:54 checks, OASIS works. S10g5 marks search-google onDemand via
+shared Find/reader/startup; no service code changed. All five providers now deferred.
+Node:362 focused tests pass. User google-demand fixture v2026-12-10.8 expects57;
+normal Google/query/pagination/modes validation pending. Then complete S10g and
+proceed to S10h0 Discussions/Chat discovery. Inventory385/foundation15/common270/
+all configured356; nine demand groups29 scripts.
+
+## Discussions account checkpoint (2026-12-10)
+
+User deferred live Google access to docs/roadmap.md; fixture PASS:57 remains separate.
+S10h0 moves unchanged schema/getDiscussionsUrl into common discussions-account.js;
+Chat depends on it and all32 Chat files remain eager. Node:423 focused tests pass.
+Session heartbeat fixture now mocks directory resolution and awaits existing async
+setup; no claim of S10h1 async ownership coverage. User discussions-account fixture
+v2026-12-10.9 expects18; normal account/Chat checks pending. Next:S10h1.
+Inventory386/foundation15/common271/all configured357; demand29 scripts.
+
+## Live chat / Room directory correction (2026-12-10)
+
+User adopted category Live chat and account display label Room directory. Keep
+internal type Discussions and permission d. New Account picker omission fixed;
+common catalogue labels used for presentation. Empty Create gets a captured name
+dialog through shared modal + existing controller/write workflow, preserving
+visibility and receipts. Node:124 targeted tests pass. User p2p-discussion-actions
+fixture v2026-12-10.11 expects50; discussions-account expects18. Normal account/
+prompt validation pending. Google deferred; next after confirmation remains S10h1.
+
+## Discussion fixture correction (2026-12-10)
+
+Room directory user fixture PASS:18. Create/Leave browser lacked the Node-only
+getDiscussionsUrl mock; reproduced the same Enter write-count failure without it.
+Moved that mock to shared helper and removed private Node setup; production code
+unchanged. Node:124 targeted tests pass, action fixture50 assertions. Retest
+p2p-discussion-actions v2026-12-10.12; normal dialog/picker checks remain pending.
+
+## Directory list ownership checkpoint (2026-12-10)
+
+User confirms Join and small green controls after Claude's Caddy CORS fix; Google
+live issue stays deferred. S10h1a guards real asynchronous directory lookup before
+list transport using common captured source/token helpers; no Chat omission.
+Node:97 targeted tests pass. discussions-list-ownership v2026-12-10.14 expects22;
+normal Join validation pending. Next:S10h1b Create/Leave; then h1c heartbeat.
+
+## Create/Leave ownership checkpoint (2026-12-10)
+
+S10h1a user-confirmed:22 checks, normal Join works. S10h1b reuses captured directory/
+token resolution for Create/Leave with original controls/session/peer/conversation
+guards; retain original accepted/uncertain receipts and explicit review/retry targets.
+Node:123 targeted tests pass. discussions-action-ownership v2026-12-10.15 expects64;
+normal Create/Leave/name dialog pending. No agent live writes. Next:S10h1c heartbeat.
+
+## Heartbeat ownership checkpoint (2026-12-10)
+
+S10h1b user-confirmed:64 checks and normal flows. S10h1c captures original directory/
+token/session/peer/name before resolution, rejects old setup, expires pending work
+on Stop, validates starts before stopping existing timer and preserves participant
+growth. Node:139 targeted tests pass. discussions-heartbeat-ownership v2026-12-10.16
+expects34; normal one-minute heartbeat/Leave evidence pending. Then S10h2.
+
+## Chat display-name checkpoint (2026-12-10)
+
+S10h1c user-confirmed:34 checks, one-minute heartbeat and Leave work. User Anonymous
+label reproduced for state username without cookie. Shared p2pSessionUsername now
+initializes name before identity lookup and supplies open/ready/announce fallbacks;
+state username joins session source. No crypto/wire change. Node:139 targeted tests
+pass. p2p-session v2026-12-10.17 expects43; normal own-name confirmation pending.
+Next remains S10h2 after this corrective gate.
+
+## Directory wire-contract checkpoint (2026-12-10)
+
+Username fix user-confirmed:43 checks and correct name. S10h2 adds mixed/unknown
+application and malformed P2P joinInfo tests to existing directory fixture; production
+filter/wire unchanged. Opaque extension data stays untouched and out of P2P state/
+dispatch. Node:91 targeted tests pass. p2p-discussions v2026-12-10.18 expects39;
+normal validation pending. Chat remains eager; next:S10h3 entry-point audit/loading.
+
+## Chat entry checkpoint (2026-12-10)
+
+S10h2 user-confirmed:39 checks and normal flows. S10h3a adds common main-menu
+readiness + late implementation handler registration; all32 Chat files remain eager.
+Audit/map:docs/ai/chat-loading-audit.md. Node:542 focused tests pass (all account
+profiles included). chat-entry v2026-12-10.19 expects12; normal menu/share checks
+pending. Next:h3b captured feed share/remaining menu, before any omission.
+Inventory387/foundation15/common272/all configured358; demand29 scripts.
+
+## Captured feed-share checkpoint (2026-12-10)
+
+S10h3b captures feed item/reference/text/public and row/session before readiness;
+passes it to existing queued share workflow. Reused share view moved common;31
+implementation files remain eager. Both menu paths prepared; chat-only visibility
+unchanged. Document Share remains deferred. Node:555 focused tests pass. User
+chat-share-entry v2026-12-10.20 expects18; normal feed chat-bubble/menu checks pending.
+Next:h3c active-only consumers/lifecycle, then h3d omission. Inventory unchanged.
+
+## Passive Chat checkpoint (2026-12-10)
+
+S10h3b user-confirmed:18 checks plus feed share/both menus. S10h3c adds passive
+annotation/invite and Etherpad-without-Chat cases; existing popup/session and guest
+asset checks pass. No application change; document Share stays deferred. Node:96
+targeted tests. chat-passive-consumers v2026-12-10.21 expects12; normal popup/chat/
+annotation checks pending. Next:h3d omission with fresh entry/auth/guest matrix.
+
+## Chat omission checkpoint (2026-12-10)
+
+S10h3c user-confirmed:12 checks and normal Chat/pop-out/annotations. S10h3d marks
+chat31 onDemand; common menu/toggle/feed capture/Room directory remain. No new
+service code. Node:580 focused tests incl profiles; final49 focused rerun passes.
+chat-demand v2026-12-10.22 expects29 (actual scripts, fake peers/services); fresh
+normal Chat/feed/heartbeat/pop-out validation pending. Inventory387/foundation15/
+common241/all configured327; demand60. After confirmation:S10i loading audit; keep
+Google and document Share investigations deferred.
+
+## Discussion directory visibility (2026-12-10)
+
+User reports normal Chat works after omission; successful Create should hide the
+directory/empty status. Accepted action view now hides discussionListDiv; accepted
+Leave restores it; pending/rejected Create preserves it. Node:55 targeted tests pass.
+p2p-discussion-actions v2026-12-10.23 expects54; normal hide/restore check pending.
+Chat demand fixture29 has not been explicitly reported. Deferred issues unchanged.
+
+## Collab setup dependency checkpoint (2026-12-10)
+
+Chat correction54 and normal CList user-confirmed; demand29 not explicitly reported.
+S10i1 moves unchanged setup workflow from core to Collab account group4 and removes
+setup->core dependency. Core30/editor-sharing1 stay eager. Node:599 focused tests
+pass incl all profiles/setup regressions. collab-setup-boundary v2026-12-10.24
+expects19; normal setup/editor checks pending. Next:i2; map docs/ai/collab-loading-plan.md.
+Keep document Share/Google issues deferred. Inventory387/foundation15/common240/
+all configured327/demand60.

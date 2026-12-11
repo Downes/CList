@@ -3,6 +3,7 @@
 /** @param {{account: CListAccountData, mode: string, newDbName: string, file: Blob}} request
  * @param {{fetch: Function, headers: Object, FormData: Function}} dependencies */
 async function importLocalrssOpml(request, { fetch: send, headers, FormData: Form }) {
+    if (typeof window !== 'undefined') window.CList?.serviceAccess?.capture('LOCALRSS').assert();
     const account = structuredClone(request.account), mode = request.mode;
     if (!['merge', 'replace', 'newdb'].includes(mode) || !request.file) throw new Error('Choose an OPML file and valid import mode.');
     const base = account._effectiveServiceUrl || account.serviceUrl;
@@ -25,6 +26,7 @@ async function importLocalrssOpml(request, { fetch: send, headers, FormData: For
 /** @param {CListAccountData} account
  * @param {{fetch: Function, headers: Object}} dependencies */
 async function exportLocalrssOpml(account, { fetch: send, headers }) {
+    if (typeof window !== 'undefined') window.CList?.serviceAccess?.capture('LOCALRSS').assert();
     const captured = structuredClone(account), base = captured._effectiveServiceUrl || captured.serviceUrl;
     if (!base || !captured.database) throw new Error('LocalRSS needs a service URL and database.');
     const response = await send(base.replace(/\/$/, '') + '/api/opml_export?' + new URLSearchParams({ db: captured.database }),

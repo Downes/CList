@@ -2,7 +2,7 @@
 function postLoginFixture({mode='register',local=false}={}) {
  const C=window.CList;let token='secret',alive=true,dialog=null;
  C.config={flaskSiteUrl:'https://store.invalid'};C.state={reader:{requestId:0}};C.accounts=[];
- C.defaults={LOCALRSS:'https://rss.invalid',COLLAB:'https://collab.invalid',ANNOTATIONS:'https://annotations.invalid',PASTEBIN:'https://bin.invalid'};C.keys={ACCESS_TOKEN:'token'};
+ C.defaults={LOCALRSS:'https://rss.invalid',COLLAB:'https://collab.invalid',ANNOTATIONS:'https://annotations.invalid',PASTEBIN:'https://bin.invalid'};C.keys={SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN:'token'};
  const records=new Map(),adds=[],requests=[],loads=[],navigation=[],behavior={},feed=document.createElement('div');feed.textContent='Previous reader';fixtureAttach(feed);C.ui.view={feedContainer:feed};
  globalThis.captureAuthCredentialTarget=()=>({serverUrl:C.config.flaskSiteUrl,source:token,local,keys:C.keys});
  globalThis.authCredentialDependencies=t=>({assertCurrent(){if(t.source!==token||C.config.flaskSiteUrl!==t.serverUrl)throw Error('Session changed');}});
@@ -13,6 +13,7 @@ function postLoginFixture({mode='register',local=false}={}) {
  globalThis.loadAccountRecords=async()=>{loads.push(adds.length);if(behavior.load)return behavior.load();return[...records].map(([key,value])=>({key,value:value.replace(/^cipher:/,'')}));};
  globalThis.updateUIVisibility=()=>{};globalThis.populateReadAccountList=()=>{};globalThis.populatePostOptions=()=>{};globalThis.playRead=async()=>{navigation.push(1);};globalThis.playAccounts=()=>{};globalThis.parseAccountValue=account=>JSON.parse(account.value);
  globalThis.showModal=root=>{if(dialog)fixtureDetach(dialog);dialog=root;fixtureAttach(root);};
+ publishServicePreferencePolicy(createServiceTypePreferences(),()=>true);
  const action=label=>{const button=Array.from(dialog.querySelectorAll('button')).find(b=>b.textContent===label);if(!button)throw Error('Missing action '+label);return button.onclick();};
  return{records,adds,requests,loads,navigation,behavior,feed,action,dialog:()=>dialog,state:()=>C.state.postLoginSetup,expire:()=>{alive=false;},token:()=>{token='new';},reader:()=>{C.state.reader.requestId++;},setup:()=>finishAuthSetup({input:{mode},authenticated:true},{ownsSetup:()=>alive})};
 }

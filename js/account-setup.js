@@ -21,18 +21,19 @@ function createServiceAccountSetupController(config, deps) {
         if (pending) return pending;
         if (!current() || operationBusy || redirected) return Promise.resolve(false);
         state('working', true);
-        pending = Promise.resolve().then(operation).catch(error => {
+        pending = Promise.resolve().then(() => current() ? operation() : false).catch(error => {
             deps.log(error); if (current()) { state('failed', false); view.error(error); } return false;
         }).finally(() => { pending = null; operationBusy = false; if (current()) state(phase === 'working' ? 'ready' : phase, false); });
         return pending;
     }
     const controller = {
+        isSourceCurrent: () => !!source && deps.current(source),
         mount(nextView) {
             view = nextView; disposed = false;
             if (!source) {
                 source = deps.capture();
                 saver = deps.saver({
-                    capture: () => { const draft = requestedDraft; return { ...deps.capture(), draft: { ...draft, current: () => !disposed && draft.current() } }; },
+                    capture: () => { const draft = requestedDraft; return { ...deps.capture(), draft: { ...draft, current: () => !disposed && deps.current(source) && draft.current() } }; },
                     state: value => state(value.phase, value.busy, value.receipt),
                 }, accountView());
             }
@@ -69,20 +70,24 @@ function createServiceAccountSetupController(config, deps) {
 }
 
 function accountSetupDependencies(context, config) {
+    const capture = () => ({ ...captureOAuthAccountSaveSource(),
+        serviceUse: config.serviceType ? window.CList.serviceAccess?.capture(config.serviceType) : undefined });
+    const current = source => currentOAuthAccountSaveSource(source) && (!source.serviceUse || source.serviceUse.current());
     return {
-        capture: captureOAuthAccountSaveSource, current: currentOAuthAccountSaveSource, back: context.back,
+        capture, current, back: context.back,
         state: value => { window.CList.state[config.stateKey] = value; },
         saved: () => showStatusMessage(config.label + ' account saved.'),
         authorize: config.authorize,
         log: error => console.error('[' + config.label + ' setup]', error),
         saver: (panel, view) => createOAuthAccountSaveController({
-            capture: panel.capture, current: currentOAuthAccountSaveSource,
-            surfaceCurrent: captured => oauthAccountSaveSurfaceCurrent(captured) && captured.draft.current(),
+            reconcile: reconcileAccountRecords,
+            capture: panel.capture, current,
+            surfaceCurrent: captured => current(captured) && oauthAccountSaveSurfaceCurrent(captured) && captured.draft.current(),
             state: panel.state, key: captured => getEncKey(captured.storeUrl),
             save: (request, session, captured) => saveAccount(request, { ...session,
                 isCurrent: () => session.isCurrent() && captured.draft.current() }),
             accounts: () => context.reloadAccounts(),
-            install: (accounts, captured) => { window.CList.accounts = accounts; if (captured.draft.current() && oauthAccountSaveSurfaceCurrent(captured)) { if (config.reader) populateReadAccountList(accounts); populatePostOptions(accounts); } },
+            install: (accounts, captured) => { window.CList.accounts = accounts; if (current(captured) && captured.draft.current() && oauthAccountSaveSurfaceCurrent(captured)) { if (config.reader) populateReadAccountList(accounts); populatePostOptions(accounts); } },
             visibility: () => updateUIVisibility(), navigate: async () => { context.finish(); await context.refreshList(); },
             log: error => console.error('[' + config.label + ' account save]', error),
         }, view),

@@ -22,7 +22,7 @@ window.playCollectionPublish = async function playCollectionPublish() {
         const accounts = structuredClone(await ensureAccountsLoaded());
         assertCollectionPublicationSession(session);
         state.selectedAccountKeys = [];
-        view.mount(accounts, state.selectedAccountKeys, key => {
+        view.mount(typeof availableServiceAccounts === 'function' ? availableServiceAccounts(accounts) : accounts, state.selectedAccountKeys, key => {
             if (state.busy) return state.selectedAccountKeys.includes(key);
             const index = state.selectedAccountKeys.indexOf(key);
             if (index < 0) state.selectedAccountKeys.push(key); else state.selectedAccountKeys.splice(index, 1);
@@ -116,7 +116,9 @@ async function runCollectionPublication(accounts, session, { webPage = false, re
         }
         const targets = request.targets;
         if (!targets.length) throw new Error('No destinations selected.');
-        const catalogFallback = structuredClone(accounts.map(parseAccountValue).filter(Boolean)
+        const serviceUses = new Map(targets.map(target => [target.account.type, window.CList.serviceAccess?.capture(target.account.type)]));
+        const catalogUse = window.CList.serviceAccess?.capture('CListBin');
+        const catalogFallback = catalogUse?.current?.() === false ? null : structuredClone(accounts.map(parseAccountValue).filter(Boolean)
             .find(a => a.type === 'CListBin' && (a.permissions || '').includes('b')) || null);
         session = { ...session, encKey: session.token ? await getEncKey(session.storeUrl) : null };
         assertCollectionPublicationSession(session);
@@ -131,6 +133,7 @@ async function runCollectionPublication(accounts, session, { webPage = false, re
             throw new Error('Log in before publishing a collection containing nested collections.');
         state.operation.status = 'publishing';
         const outcome = await runCollectionPublishingWorkflow(request, {
+            captureService: type => serviceUses.get(type),
             publishers: window.CList.publishers, bins: window.CList.binPublishers, formats: collectionFormats,
             flatten: items => session.encKey ? _flattenForExport(items, identity.id, session.token, session.encKey)
                 : items.filter(item => item.url && !item.url.startsWith('blob:') && item.role !== 'contains'),
@@ -175,8 +178,8 @@ async function runCollectionPublication(accounts, session, { webPage = false, re
             }
             const catalog = request.targets.find(t => t.account.type === 'CListBin' && t.account.permissions?.includes('b')
                 && outcome.destinations.some(r => r.key === t.key && r.status === 'published'))?.account || catalogFallback;
-            if (catalog && !republish) await _updatePagesCatalog(session.token, session.encKey, catalog, {
-                assertSession: () => assertCollectionPublicationSession(session), throwOnError: true,
+            if (catalog && !republish && catalogUse?.current?.() !== false) await _updatePagesCatalog(session.token, session.encKey, catalog, {
+                assertSession: () => { catalogUse?.assert(); assertCollectionPublicationSession(session); }, throwOnError: true,
             });
           } catch (error) {
             console.error('[collection publish] completion action failed', error);

@@ -62,7 +62,7 @@ function fixture() {
         document: { createElement: tag => new Element(tag), getElementById: id => dom[id] || null },
         window: { crypto: webcrypto, CList: {
             state: { get username() { return user; } },
-            defaults: { LOCALRSS: 'https://rss.example' }, config: { flaskSiteUrl: 'https://kv.example' }, keys: { ACCESS_TOKEN: 'access_token' },
+            defaults: { LOCALRSS: 'https://rss.example' }, config: { flaskSiteUrl: 'https://kv.example' }, keys: { SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN: 'access_token' },
             accounts: [{ key, value: JSON.stringify(metadata) }],
             ui: { view: { feedContainer: fc } },
             storage: { kv: { list: async () => [...records.entries()].filter(([recordKey]) => recordKey.startsWith(user + ':')).map(([recordKey, value]) => ({ key: recordKey.slice(user.length + 1), value })), remove: async key => records.delete(`${user}:${key}`), get: async key => records.has(`${user}:${key}`) ? { value: records.get(`${user}:${key}`) } : null, update: async (key, value) => {
@@ -147,7 +147,8 @@ function fixture() {
     for (const name of ['public-feed-requests','public-feed-view','public-feed-reader']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
     const utilitiesSource = fs.readFileSync('js/utilities.js', 'utf8');
     vm.runInContext(utilitiesSource.slice(utilitiesSource.indexOf('function _parseCollectionData('), utilitiesSource.indexOf('// Lists kvstore records')), context);
-    vm.runInContext(fs.readFileSync('js/account-state.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('js/service-catalog.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('js/service-preferences-state.js', 'utf8'), context); vm.runInContext(fs.readFileSync('js/service-preferences-workflow.js', 'utf8'), context); vm.runInContext(fs.readFileSync('js/account-state.js', 'utf8'), context);
     const collectionSource = fs.readFileSync(path.join(__dirname, '../js/collections.js'), 'utf8');
     vm.runInContext(collectionSource.slice(collectionSource.indexOf('function _newCollectionIdentity()'), collectionSource.indexOf('// Fetches and decrypts all of the user')), context);
     for (const name of ['collection-session', 'collection-workflow', 'collection-opening-workflow', 'collection-opening-view', 'collection-opening', 'collection-browser-view', 'collection-browser']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), context);
@@ -527,6 +528,7 @@ test('a user with only feed collections sees them in Collections and can edit or
 
 test('Collections includes saved, public-feed and LocalRSS collections with registered edit operations', async () => {
     const f = fixture(), c = f.context;
+    c.publishServicePreferencePolicy(c.createServiceTypePreferences(),()=>true);
     const source = fs.readFileSync(path.join(__dirname, '../js/localrss.js'), 'utf8');
     vm.runInContext(source.slice(0, source.indexOf('// ---- Module state ----')), c);
     c._localrssResolveServiceUrl = async account => { account._effectiveServiceUrl = 'https://rss.example'; };
@@ -542,7 +544,7 @@ test('Collections includes saved, public-feed and LocalRSS collections with regi
     await c.window.showSavedCollections();
     const localTitle = find(c.window.CList.ui.view.feedContainer, node => node.className === 'saved-collection-name' && node.textContent === 'Local Feeds');
     await find(localTitle.parent, node => node.title === 'Edit collection').click();
-    assert.equal(f.writeTitle.textContent, 'Local Feeds');
+    assert.equal(f.writeTitle.textContent, 'Local Feeds', f.errors.flat().map(String).join(' | '));
     await c.window.playCollectionSave();
     await find(f.saveOptions, node => node.tagName === 'button' && node.textContent.endsWith('Save to CList')).click();
     const saved = JSON.parse(f.records.get('alice:local-feeds'));
