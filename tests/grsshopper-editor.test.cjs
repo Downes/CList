@@ -4,13 +4,13 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { Element } = require('./helpers/account-fixture.cjs');
 
-const grsshopperSource = fs.readFileSync('js/grsshopper-editor.js', 'utf8');
+const grsshopperSource = fs.readFileSync('js/services/grsshopper/grsshopper-editor.js', 'utf8');
 
-// Runs the real pane-switcher (editor-panes-state.js/editor-panes-view.js/editor-panes.js)
+// Runs the real pane-switcher (editor-panes-state.js/editors/editor-panes-view.js/editor-panes.js)
 // instead of re-implementing it, so pane show/hide/render behavior is the genuine article,
 // not a stand-in that could silently drift from it.
 function _paneSwitcherSource() {
-    return ['js/editor-panes-state.js', 'js/editor-panes-view.js', 'js/editor-panes.js']
+    return ['js/editors/editor-panes-state.js', 'js/editors/editor-panes-view.js', 'js/editors/editor-panes.js']
         .map(path => fs.readFileSync(path, 'utf8')).join('\n');
 }
 
@@ -69,7 +69,7 @@ function fixture() {
         parseAccountValue: record => JSON.parse(record.value),
         buildAccountSelect: () => { const el = new Element('select'); el.value = '0'; return el; },
     });
-    vm.runInContext(fs.readFileSync('js/oauth_callback.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/accounts/oauth_callback.js', 'utf8'), ctx);
     vm.runInContext(_paneSwitcherSource(), ctx);
     vm.runInContext(grsshopperSource, ctx);
 
@@ -459,7 +459,7 @@ for (const change of ['newer-selection','clear','account','session']) test('uplo
 });
 
 function installServicePolicy(f) {
-    vm.runInContext(fs.readFileSync('js/service-preferences-state.js','utf8'),f.ctx);
+    vm.runInContext(fs.readFileSync('js/accounts/service-preferences-state.js','utf8'),f.ctx);
     vm.runInContext(`let testServicePolicy={phase:'ready',preferences:createServiceTypePreferences()};
         window.CList.serviceAccess=createServiceAccessController({policy:()=>testServicePolicy,captureOwner:()=>()=>true,types:servicePreferenceTypes()});
         function setTestServiceEnabled(enabled){testServicePolicy={phase:'ready',preferences:{clistServiceTypePreferences:1,disabledTypes:enabled?[]:['gRSShopper']}};window.CList.serviceAccess.refresh();}`,f.ctx);

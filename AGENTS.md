@@ -46,7 +46,7 @@ satisfy a general error-feedback rule.
 ## Shared data contracts
 
 - Before changing account, collection, reference, or publishing data shapes,
-  read `js/clist-types.js` and `docs/data-contracts.md`.
+  read `js/core/clist-types.js` and `docs/data-contracts.md`.
 - Reuse the shared JSDoc typedefs in function `@param`, `@returns`, and variable
   `@type` annotations where applicable; do not invent conflicting local shapes.
 - Update typedefs and affected annotations in the same change as their producers
@@ -106,7 +106,7 @@ through scripts or tools. Preserve binary files unchanged.
 ```
 index.html          — main application entry point
 about.html          — about page
-js/                 — all JavaScript modules
+js/                 — JavaScript grouped by service and feature; see docs/js-organization.md
 css/
   interface.css     — layout and UI chrome
   reader.css        — feed reader styles
@@ -265,7 +265,7 @@ closing Find controls separate from ownership of visible feed pagination.
 
 The central boundary uses `reader.js` (controller), `reader-state.js` (pure
 transitions), and `reader-view.js` (Read/account/feed-menu UI). Read
-`docs/reader-workflow.md` and `js/reader-types.js` before changing it. Keep account
+`docs/reader-workflow.md` and `js/reader/reader-types.js` before changing it. Keep account
 credentials/service sessions outside `CList.state.reader`.
 
 LocalRSS list reads use `localrss_requests.js` (explicit data/transport),

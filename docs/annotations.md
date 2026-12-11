@@ -43,7 +43,7 @@ following people and "flowing" (re-annotating) annotations you find interesting.
 
 **Server** (the annotations service repository) — FastAPI application, SQLite database, Docker container.
 
-**Client** (`js/annotate.js`) — pure browser JavaScript; no build step.
+**Client** (`js/services/annotate/annotate.js`) — pure browser JavaScript; no build step.
 Registers an `Annotate` account type in CList's account schema system.
 
 ---

@@ -1,9 +1,10 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { webPageFixture } = require('./helpers/collection-publishing-fixture.cjs');
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 function fixture() {
     const f = webPageFixture(), records = [], revoked = [], feedback = [], reads = [];
     const item = { url: 'blob:original', localOnly: true, title: 'Local title', mimeType: 'text/html' };
@@ -131,8 +132,8 @@ test('local-entry view presents confirmed upload plus metadata failure separatel
 test('entry controller loads after its dependencies are declared, remains small, and parses without UI dependencies', () => {
     const html = fs.readFileSync('index.html', 'utf8'); const script = source('collection-entry-publishing');
     new vm.Script(script); assert.ok(script.split('\n').length < 500);
-    assert.ok(html.indexOf('js/collection-entry-publishing.js') > html.indexOf('js/collection-publishing.js'));
-    assert.ok(html.indexOf('js/collection-entry-publishing.js') < html.indexOf('js/interface.js'));
+    assert.ok(html.indexOf('js/publishing/collections/collection-entry-publishing.js') > html.indexOf('js/publishing/collections/collection-publishing.js'));
+    assert.ok(html.indexOf('js/publishing/collections/collection-entry-publishing.js') < html.indexOf('js/core/interface.js'));
 });
 
 test('original CListBin lifetime expires while reading a local entry',async()=>{

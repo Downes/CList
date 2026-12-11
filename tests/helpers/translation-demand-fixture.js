@@ -10,7 +10,7 @@ async function fetch(url,options){translationDemandRequests.push({url,options});
 async function runTranslationDemandChecks(check){
  const C=window.CList,plan=createFeaturePlan(translationDemandGroups),entry=translationDemandGroups.find(g=>g.id==='translation-entry'),impl=translationDemandGroups.find(g=>g.id==='translation');
  check(!entry.onDemand&&impl.onDemand&&impl.scripts.length===1,'preference/controller common and workflow demand-only');
- check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'production counts');
+ check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'production counts');
  for(const types of [[],null,['AI']])check(!plan.forAccountTypes(types).scripts.includes(impl.scripts[0]),'ordinary profile omits workflow');
  const files=new Set([...entry.scripts,...impl.scripts]),delivered=[];const loader=createFeatureLoader(translationDemandGroups,{loadScript:async url=>{delivered.push(url);if(files.has(url))await deliverTranslationDemandScript(url);}});
  await loader.loadAccountTypes(null);const count=delivered.length;

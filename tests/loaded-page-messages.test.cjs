@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
@@ -9,7 +10,7 @@ test('loaded-file notices use transient status without an extra row; publication
     const context = vm.createContext({ currentLoadedPage: null, document: { getElementById: id => elements[id] }, showStatusMessage: text => messages.push(text) })
     context.window = { CList: { state: {}, loaders: [], ui: {view: {}} } };
     for (const name of ['editor-controls-state', 'editor-controls-view', 'editor-controls']) {
-        vm.runInContext(readFileSync('js/' + name + '.js', 'utf8'), context);
+        vm.runInContext(readFileSync(scriptPath(name + '.js'), 'utf8'), context);
     }
     const file = { kind: 'file', title: 'Presentation.pptx' }
     context.setLoadedPage(file)

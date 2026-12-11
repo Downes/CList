@@ -1,10 +1,11 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { Element } = require('./helpers/account-fixture.cjs');
 const { workflowFixture, controllerFixture, webPageFixture } = require('./helpers/collection-publishing-fixture.cjs');
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 
 test('collection controller captures social authorization before encryption-key preparation', async () => {
     const f = controllerFixture(); let release, generation = 0, calls = 0;
@@ -212,8 +213,8 @@ test('new collection scripts parse, stay below 500 lines, and load after their v
     const html = fs.readFileSync('index.html', 'utf8');
     for (const name of ['collection-publishing-workflow', 'collection-publishing-view', 'collection-publishing']) {
         new vm.Script(source(name)); assert.ok(source(name).split('\n').length < 500);
-        assert.ok(html.indexOf('js/' + name + '.js') > html.indexOf('js/collection-editor.js'));
-        assert.ok(html.indexOf('js/' + name + '.js') < html.indexOf('js/interface.js'));
+        assert.ok(html.indexOf(scriptPath(name + '.js')) > html.indexOf('js/collections/collection-editor.js'));
+        assert.ok(html.indexOf(scriptPath(name + '.js')) < html.indexOf('js/core/interface.js'));
     }
 });
 

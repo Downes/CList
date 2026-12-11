@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element:Base}=require('./helpers/account-fixture.cjs');
 class Element extends Base {
@@ -5,7 +6,7 @@ class Element extends Base {
  removeAttribute(key){delete this[key];}
  get classList(){const owner=this;return{toggle(key,value){const values=new Set((owner.className||'').split(' ').filter(Boolean));if(value===undefined)value=!values.has(key);if(value)values.add(key);else values.delete(key);owner.className=[...values].join(' ');},contains(key){return(owner.className||'').split(' ').includes(key);}};}
 }
-const read=name=>fs.readFileSync('js/'+name+'.js','utf8');
+const read=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const defer=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
 function fixture(){
  const requests=[],renders=[],errors=[],messages=[],forms=[],navigation=[];let responder=async()=>({ok:true,status:200,headers:{get:()=>null},json:async()=>[]});

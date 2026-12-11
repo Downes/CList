@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Authorizing...</title>
-    <script src="js/oauth-config.js?v=2026-11-23.5"></script>
-    <script src="js/oauth-strategies.js"></script>
-    <script src="js/oauth_start_workflow.js?v=2026-11-23.5"></script>
-    <script src="js/oauth_callback_workflow.js?v=2026-11-23.5"></script>
-    <script src="js/wordpress_auth_workflow.js?v=2026-11-23.6"></script>
-    <script src="js/oauth-client.js?v=2026-12-07.7"></script>
+    <script src="js/accounts/oauth-config.js?v=2026-11-23.5"></script>
+    <script src="js/accounts/oauth-strategies.js"></script>
+    <script src="js/accounts/oauth_start_workflow.js?v=2026-11-23.5"></script>
+    <script src="js/accounts/oauth_callback_workflow.js?v=2026-11-23.5"></script>
+    <script src="js/services/wordpress/wordpress_auth_workflow.js?v=2026-11-23.6"></script>
+    <script src="js/accounts/oauth-client.js?v=2026-12-07.7"></script>
     <script>
         window.addEventListener('DOMContentLoaded', async () => {
             const msg = document.getElementById('msg');
@@ -20,7 +20,7 @@
             // wordpress.js sends https://clist.mooc.ca/callback.html?local_port=PORT.
             // We receive the credentials here and immediately redirect them to the local
             // launcher, which serves the real callback.html that processes them.
-            // See the comment in js/wordpress.js for context on why this exists.
+            // See the comment in js/services/wordpress/wordpress.js for context on why this exists.
             try {
                 const relay = wordPressCallbackRelay(window.location.search);
                 if (relay) { window.location.replace(relay); return; }

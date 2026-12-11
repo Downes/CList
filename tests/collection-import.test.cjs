@@ -1,9 +1,10 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const plain = value => JSON.parse(JSON.stringify(value));
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 const defer = () => { let resolve; const promise = new Promise(done => resolve = done); return { promise, resolve }; };
 function fixture(records = []) {
     const stored = new Map(records.map(record => [record.key, JSON.stringify(record)])), writes = [], messages = [], errors = [], views = [];

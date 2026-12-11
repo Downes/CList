@@ -1,5 +1,14 @@
 // Real startup/metadata/loader/editor/file routing; delivery, resources and views mocked.
-const latexDemandScripts=['latex_connection_preparation','latex_resource','latex_resource_view','latex_controls_workflow','latex_content','latex_controls','latex_controls_view','latex'].map(name=>'js/'+name+'.js');
+const latexDemandScripts=[
+    'js/editors/latex/latex_connection_preparation.js',
+    'js/editors/latex/latex_resource.js',
+    'js/editors/latex/latex_resource_view.js',
+    'js/editors/latex/latex_controls_workflow.js',
+    'js/editors/latex/latex_content.js',
+    'js/editors/latex/latex_controls.js',
+    'js/editors/latex/latex_controls_view.js',
+    'js/editors/latex/latex.js'
+];
 function latexDemandDefinitions(){return[
  {id:'catalog',foundation:true,requires:[],scripts:['catalog.js']},
  {id:'storage',foundation:true,requires:['catalog'],scripts:['storage.js']},
@@ -15,7 +24,7 @@ function latexDemandEditorFixture(registered=true){
  globalThis.removeHtml=value=>String(value).replace(/<[^>]*>/g,'');
  const loader=createFeatureLoader(latexDemandDefinitions(),{loadScript:async url=>{
    calls.push(url);if(behavior.script)await behavior.script(url);
-   if(url==='js/latex.js'){
+   if(url==='js/editors/latex/latex.js'){
      const handler=f.handler('latex',{label:'LaTeX',icon:'functions',contentTypes:['text/plain'],visible:()=>registered,
        getDocId:()=> 'captured-document',resyncReferences:()=>{f.events.push('resync');setReferences(remote);}});
      delete handler.setContent;
@@ -46,7 +55,7 @@ const latexDemandCases=[
    await transfer.actions.insert();check(currentEditor==='latex'&&f.bodies.latex==='Source draft','Original text transferred after preparation');
    await switchToEditor('texteditor');f.remote([{url:'https://newer-remote.invalid',extension:{keep:true}}]);await switchToEditor('latex');
    check(f.events.includes('resync')&&f.refs()[0].url==='https://newer-remote.invalid','Live handler resync replaces stale parked reference snapshot');
-   check(f.calls.filter(url=>url==='js/latex.js').length===1&&!f.calls.includes('unused-slides.js'),'Returning does not reload LaTeX or load Slides');
+   check(f.calls.filter(url=>url==='js/editors/latex/latex.js').length===1&&!f.calls.includes('unused-slides.js'),'Returning does not reload LaTeX or load Slides');
  }],
  ['text file choice prepares the absent implementation and preserves literal source metadata',async check=>{
    const f=latexDemandEditorFixture(),value='\\documentclass{article}\n\\begin{document}A < B\\end{document}';
@@ -61,11 +70,11 @@ const latexDemandCases=[
    check(f.bodies.texteditor==='Source draft'&&!f.events.includes('prepare')&&pendingContent===null,'Source draft and pending transfer remain safe');
  }],
  ['visible download failure retries only the failed script on explicit reopen',async check=>{
-   const f=latexDemandEditorFixture();let fail=true;f.behavior.script=async url=>{if(url==='js/latex.js'&&fail)throw Error('LaTeX download failed');};
+   const f=latexDemandEditorFixture();let fail=true;f.behavior.script=async url=>{if(url==='js/editors/latex/latex.js'&&fail)throw Error('LaTeX download failed');};
    check(await switchToEditor('latex')===false&&f.errors.includes('LaTeX download failed'),'Download failure reaches editor feedback');
    check(currentEditor==='texteditor'&&f.bodies.texteditor==='Source draft','Failure preserves source');
-   await f.C.startup.ensureGroups(null);check(f.calls.filter(url=>url==='js/latex.js').length===1,'Common readiness does not repeat demand download');
+   await f.C.startup.ensureGroups(null);check(f.calls.filter(url=>url==='js/editors/latex/latex.js').length===1,'Common readiness does not repeat demand download');
    fail=false;check(await switchToEditor('latex')===true,'Explicit reopen succeeds');
-   check(f.calls.filter(url=>url===latexDemandScripts[0]).length===1&&f.calls.filter(url=>url==='js/latex.js').length===2,'Completed dependencies are not replayed');
+   check(f.calls.filter(url=>url===latexDemandScripts[0]).length===1&&f.calls.filter(url=>url==='js/editors/latex/latex.js').length===2,'Completed dependencies are not replayed');
  }],
 ];

@@ -1,5 +1,6 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const {Element}=require('./helpers/account-fixture.cjs');const source=name=>fs.readFileSync('js/'+name+'.js','utf8');
+const {Element}=require('./helpers/account-fixture.cjs');const source=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const deferred=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
 function fixture(){
  let token='fixture-token',local=false;const calls=[],requests=[];const CList={config:{flaskSiteUrl:'https://store.invalid'},keys:{ACCESS_TOKEN:'access_token',DID_IDENTITY_KEY:'_did_identity_key'},state:{username:'alice'},ui:{},storage:{get mode(){return local?'local':'remote';},kv:{get:async key=>{calls.push(['get',key]);return {value:'encrypted'};}}},isLocalMode:()=>local};

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { Element } = require('./helpers/account-fixture.cjs');
-const source = fs.readFileSync('js/calendar-browser-view.js', 'utf8');
+const source = fs.readFileSync('js/calendar/calendar-browser-view.js', 'utf8');
 
 function fixture() {
     const CList = { ui: { reader: { menu: () => {} } } };
@@ -64,7 +64,7 @@ test("a calendar row with no description falls back to its location for the refe
     assert.equal(specific.reference.summary, 'HQ');
 });
 
-test('a calendar row carries its id and reference on .statusSpecific, not .status-box, matching js/ui.js\'s makeListing convention', () => {
+test('a calendar row carries its id and reference on .statusSpecific, not .status-box, matching js/core/ui.js\'s makeListing convention', () => {
     const f = fixture();
     const model = { viewRange: 'Day', events: [{ id: 'e4', title: 'Sync', start: '2026-12-01T09:00:00Z', location: 'HQ' }] };
     f.CList.ui.calendarBrowser.list(f.view, model, {});

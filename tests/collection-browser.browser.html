@@ -42,8 +42,8 @@ window.sendShareMessage = (...args) => calls.push(['share', ...args]);
 window.openCollabWithCollection = (...args) => calls.push(['collab', ...args]);
 window.showStatusMessage = text => messages.push(text);
 </script>
-<script src="../js/collection-browser-view.js?v=2026-11-19.4"></script>
-<script src="../js/collection-browser.js?v=2026-12-10.27"></script>
+<script src="../js/collections/collection-browser-view.js?v=2026-12-11.2"></script>
+<script src="../js/collections/collection-browser.js?v=2026-12-11.2"></script>
 <script>
 (async () => {
  let count = 0; const check = (value, label) => { if (!value) throw Error(label); count++; };

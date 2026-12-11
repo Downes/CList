@@ -10,7 +10,7 @@ async function runPublicFeedReadingDemandChecks(check){
  const C=window.CList,plan=createFeaturePlan(publicFeedReadingDemandGroups),reader=publicFeedReadingDemandGroups.find(g=>g.id==='public-feeds'),catalog=publicFeedReadingDemandGroups.find(g=>g.id==='public-feed-catalog'),view=publicFeedReadingDemandGroups.find(g=>g.id==='public-feed-presentation'),membership=publicFeedReadingDemandGroups.find(g=>g.id==='public-feed-membership');
  check(reader.onDemand&&reader.scripts.length===2,'two loading implementation files demand-only');
  check(!catalog.onDemand&&!view.onDemand,'visitor discovery and presentation remain common');
- check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'production counts');
+ check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'production counts');
  for(const types of [[],null,['PublicFeed'],['LOCALRSS']])check(reader.scripts.every(url=>!plan.forAccountTypes(types).scripts.includes(url)),'ordinary selection omits loading implementation');
  check(membership.scripts.every(url=>!plan.resolve(['public-feeds']).scripts.includes(url)),'reading does not force membership operations');
  const target=new Set([...catalog.scripts,...view.scripts,...reader.scripts]),delivered=[];

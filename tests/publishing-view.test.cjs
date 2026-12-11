@@ -14,7 +14,7 @@ test('publishing view maps data updates to existing progress, success, warning, 
         showPostMessage: (container, text) => { assert.equal(container, result); calls.push(['message', text]); },
         showErrorModal: (message, options) => calls.push(['modal', message, options.title]),
     });
-    vm.runInContext(fs.readFileSync('js/publishing-view.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('js/publishing/publishing-view.js', 'utf8'), context);
     const view = context.window.CList.ui.publishing;
     view.begin(); assert.equal(result.innerHTML, ''); view.setBusy(true);
     for (const status of ['publishing', 'published', 'failed', 'skipped', 'unconfirmed']) {
@@ -53,8 +53,8 @@ function panelFixture() {
             return list;
         },
     });
-    vm.runInContext(fs.readFileSync('js/publishing-view.js', 'utf8'), context);
-    vm.runInContext(fs.readFileSync('js/publish.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('js/publishing/publishing-view.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('js/publishing/publish.js', 'utf8'), context);
     context.postAll = async () => calls.push(['publish']);
     context.postToWebPage = async () => calls.push(['web-page']);
     const accounts = [

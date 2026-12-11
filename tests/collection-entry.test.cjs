@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -22,7 +23,7 @@ function fixture() {
         _fetchAllCollections: async () => [{ id: 'child', title: 'Child', items: [] }], _fetchAllPublishedPages: async () => [{ id: 'page', title: 'Page', url: 'https://page.invalid', mimeType: 'text/html' }],
         _wouldCreateCycle: async () => false,
     });
-    for (const name of ['collection-entry-workflow', 'collection-entry']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), ctx);
+    for (const name of ['collection-entry-workflow', 'collection-entry']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), ctx);
     return { ctx, items, events, writes, blobs, ui, cList, select: target => selecting(target), detected: value => { detected = value; }, token: value => { token = value; } };
 }
 const file = (read = async () => new ArrayBuffer(0)) => ({ name: 'Exact.wrong', type: 'application/xml', arrayBuffer: read });

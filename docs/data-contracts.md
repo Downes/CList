@@ -1,6 +1,6 @@
 # Shared JavaScript data contracts
 
-`js/clist-types.js` contains shared JSDoc typedefs for accounts, collections,
+`js/core/clist-types.js` contains shared JSDoc typedefs for accounts, collections,
 collection saves, references, and publishing. Read it before changing those
 structures. Relevant functions reference the definitions with `@param` and
 `@returns`; triple-slash reference comments make the shared file discoverable
@@ -242,7 +242,7 @@ by the original member in a WeakMap. Credentials are excluded from receipts.
 and controller callbacks to the view. The view reflects those values without
 reading or modifying publishing state or using button attributes as selection.
 
-Reader contracts live in `js/reader-types.js`, referenced by `js/clist-types.js`.
+Reader contracts live in `js/reader/reader-types.js`, referenced by `js/core/clist-types.js`.
 `CListReaderState` contains only safe selection/loading data. `CListReaderContext`
 is transient and may carry credentials in its detached account, so never persist
 or log it. Its guard/render methods are cooperative boundaries; services must

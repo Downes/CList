@@ -132,9 +132,9 @@ object-property permissions. Existing account permission letters retain their me
 
 ## Responsibilities
 
-- `js/service-preferences-state.js`: detached validation, one-type updates and
+- `js/accounts/service-preferences-state.js`: detached validation, one-type updates and
   enabled-type selection. No DOM, storage, accounts or runtime activation.
-- `js/service-preferences-workflow.js`: captured encrypted KV reads/writes and
+- `js/accounts/service-preferences-workflow.js`: captured encrypted KV reads/writes and
   read-only receipt verification. Callers provide the original key, record-key
   constant, session assertion and captured/bound transport functions.
 - Future controllers/views: visible errors, busy state, receipt ownership and

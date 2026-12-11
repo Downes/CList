@@ -17,7 +17,7 @@ function fixture(){
   collectItem:id=>calls.push(['collect',id]),shareItemToChat:id=>calls.push(['share',id]),clistAnnotate:id=>calls.push(['annotate',id]),
   console:{error(){}},toggleEntryExpanded:id=>calls.push(['expand',id]),openInBrowser:url=>calls.push(['browser',url]),
  });
- const source=fs.readFileSync('js/ui.js','utf8'),start=source.indexOf('window.CList.ui.listing ='),end=source.indexOf('// ── feedHeader',start);
+ const source=fs.readFileSync('js/core/ui.js','utf8'),start=source.indexOf('window.CList.ui.listing ='),end=source.indexOf('// ── feedHeader',start);
  vm.runInContext(source.slice(start,end),ctx);
  const item={service:'Test',url:'https://original.invalid',title:'Original',titleHtml:'<span>Original</span>',desc:'Summary',full_content:new SafeHtml('<p>Full article content</p>')};
  const row=ctx.window.makeListing(item,{rowContext:context});root.appendChild(row);
@@ -45,12 +45,12 @@ test('thread and summary editor controls retain their shared loading action afte
  const calls=[],output=new RowElement('div');
  const ctx=vm.createContext({window:{CList:{ui:{}}},document:{createElement:tag=>new RowElement(tag),getElementById:()=>output},
   loadContentToEditor:id=>calls.push(id),getInputText:()=> 'Thread',summarizeText:async()=> 'Summary',console});
- const ui=fs.readFileSync('js/ui.js','utf8'),start=ui.indexOf('window.CList.ui.feedHeader ='),end=ui.indexOf('// ──',start);
+ const ui=fs.readFileSync('js/core/ui.js','utf8'),start=ui.indexOf('window.CList.ui.feedHeader ='),end=ui.indexOf('// ──',start);
  vm.runInContext(ui.slice(start,end),ctx);
  const header=ctx.window.CList.ui.feedHeader('thread');
  const load=header.querySelectorAll('button').find(button=>button.title==='Load thread into editor');
  vm.runInContext(load.onClick,ctx);assert.deepEqual(calls,['thread']);
- vm.runInContext(fs.readFileSync('js/summarize-view.js','utf8'),ctx);
+ vm.runInContext(fs.readFileSync('js/ai/summarize-view.js','utf8'),ctx);
  ctx.document.getElementById=id=>id==='feed-summary-content'?output.querySelector('#feed-summary-content'):output;
  ctx.createSummaryView('feed-container','feed-summary').show('Summary',ctx.loadContentToEditor);
  const button=output.querySelectorAll('button').find(button=>button.title==='Load into editor');

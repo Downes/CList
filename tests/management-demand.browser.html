@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8"><title>Management tools on-demand loading</title>
+<h1>Management tools on-demand loading</h1>
+<p>Actual production group selection, loader and deferred identity/migration/administration definitions. Entry mounts and preparation delays are controlled. No identity generation, migration, settings writes or external requests.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/core/feature-plan.js?v=2026-12-11.2"></script>
+<script src="../js/core/feature-loader.js?v=2026-12-11.2"></script>
+<script src="helpers/management-demand-fixture.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/kvstore.js?v=2026-12-11.2"></script>
+<script>
+function deliverManagementDemandScript(url){return new Promise((resolve,reject)=>{
+    const script=document.createElement('script');script.src='../'+url;script.onload=resolve;
+    script.onerror=()=>reject(Error('Management script failed'));document.head.appendChild(script);
+});}
+(async()=>{let count=0;try{
+    const response=await fetch('../index.html?v=2026-12-11.1');if(!response.ok)throw Error('Manifest unavailable');
+    const page=new DOMParser().parseFromString(await response.text(),'text/html');
+    window.managementDemandGroups=JSON.parse(page.getElementById('app-feature-scripts').textContent);
+    await runManagementDemandChecks((ok,label)=>{if(!ok)throw Error(label);count++;});
+    document.getElementById('result').textContent='PASS: '+count+' checks';
+}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

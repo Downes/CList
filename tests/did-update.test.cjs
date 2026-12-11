@@ -1,5 +1,6 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const {Element}=require('./helpers/account-fixture.cjs');const read=name=>fs.readFileSync('js/'+name+'.js','utf8');const gate=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
+const {Element}=require('./helpers/account-fixture.cjs');const read=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');const gate=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
 const key={kty:'OKP',crv:'Ed25519',x:'PUBLIC'},profile=()=>({id:'did:web:self',verificationMethod:[{publicKeyJwk:key}],service:[{id:'did:web:self#mastodon',type:'SocialWebAccount',serviceEndpoint:'https://mastodon',extension:{keep:1}},{id:'external',type:'Custom',extra:{keep:true}}],alsoKnownAs:['did:key:PUBLIC','at://alice.test','https://profile']});
 function fixture(){
  let token='token',local=false,doc=profile();const records=new Map([['mastodon',JSON.stringify({type:'Mastodon',instance:'https://mastodon',title:'Masto',id:'SECRET',public:false,extension:{preserve:true}})],['bluesky',JSON.stringify({type:'Bluesky',instance:'alice.test',id:'APP-PASSWORD',public:true})],['clist:pages-catalog',JSON.stringify({opmlUrl:'https://pages/opml',apUrl:'https://pages/outbox'})]]),writes=[],puts=[];

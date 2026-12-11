@@ -1,8 +1,9 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const read = name => fs.readFileSync('js/' + name, 'utf8');
+const read = name => fs.readFileSync(scriptPath(name), 'utf8');
 
 function fixture() {
     const posts = [], warnings = [];

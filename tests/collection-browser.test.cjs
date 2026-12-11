@@ -42,7 +42,7 @@ function fixture() {
         sendShareMessage: (...args) => calls.push(['share', ...args]),
     });
     ctx.window.openCollabWithCollection = (...args) => calls.push(['collab', ...args]);
-    vm.runInContext(fs.readFileSync('js/collection-browser.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/collections/collection-browser.js', 'utf8'), ctx);
     return { ctx, CList, views, calls, messages, events, show: () => CList.loaders[0].load(), feed: () => ctx.window.showSavedCollections(),
         view: () => views.at(-1), token: value => token = value, list: fn => listing = fn,
         deleting: fn => deletion = fn, flatten: fn => flatten = fn };

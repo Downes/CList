@@ -1,7 +1,8 @@
+const {scriptPath}=require('./script-paths.cjs');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { Element } = require('./account-fixture.cjs');
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 function workflowFixture() {
     const ctx = vm.createContext({ structuredClone }); vm.runInContext(source('collection-publishing-workflow'), ctx);
     const request = { name: 'Original', identity: { key: 'collection:one', id: 'urn:uuid:one' },

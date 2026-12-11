@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element}=require('./helpers/account-fixture.cjs');
 const gate=()=>{let resolve;const promise=new Promise(done=>resolve=done);return {promise,resolve};};
@@ -13,7 +14,7 @@ function fixture(){
  fetch:async(url,options)=>{calls.push([url,options]);if(behavior.fetch)return behavior.fetch(url,options);
  if(url.endsWith('/auth/register'))return {ok:true};if(url.endsWith('/auth/login'))return {ok:!behavior.loginFail,status:401,json:async()=>({token:'dest-secret'})};
  if(url.endsWith('/get_kvs/'))return {ok:!behavior.listFail,status:503,json:async()=>dest};throw Error('Unexpected request');}});
- for(const name of ['workflow','view',''])vm.runInContext(fs.readFileSync('js/migration-preparation'+(name?'-'+name:'')+'.js','utf8'),ctx);
+ for(const name of ['workflow','view',''])vm.runInContext(fs.readFileSync(scriptPath('migration-preparation'+(name?'-'+name:'')+'.js'),'utf8'),ctx);
  const open=()=>{
  const root=new Element();for(const id of ['step-1','step-2','new-url','new-username','new-password','register','prepare-btn','cancel-btn','run-btn','preview','progress']){const el=new Element(id.includes('btn')?'button':'div');el.id='migrate-'+id;root.appendChild(el);}
  const get=id=>root.querySelector('#migrate-'+id);get('new-url').value='https://dest.invalid/';get('new-username').value=' BOB ';get('new-password').value='password-secret';

@@ -36,8 +36,8 @@ function fixture({ withDocument = true } = {}) {
         },
     });
     if (withDocument) ctx.document = { getElementById: () => response };
-    vm.runInContext(fs.readFileSync('js/bluesky.js', 'utf8'), ctx);
-    vm.runInContext(fs.readFileSync('js/bluesky_publish.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/services/bluesky/bluesky.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/services/bluesky/bluesky_publish.js', 'utf8'), ctx);
     vm.runInContext("_bskyToken = 'reader-token'; _bskyDid = 'did:plc:reader'; _bskyPds = 'https://reader.pds.test';", ctx);
     const account = name => ({ type: 'Bluesky', instance: name + '.test', id: name + '-password', title: name });
     return { ctx, logins, posts, response, account, failLogin: handle => { failedLogin = handle; } };

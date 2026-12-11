@@ -19,7 +19,7 @@ as well. This document describes contracts, not a substitute for checking code.
 
 For the human explanation, callable service reference, and detailed current
 behaviour, see [How CList publishes your work](../publish_structure.md). Consult
-[js/clist-types.js](../../js/clist-types.js) and
+[js/core/clist-types.js](../../js/core/clist-types.js) and
 [data-contracts.md](../data-contracts.md) before changing a data shape.
 
 ## Current work boundary
@@ -34,13 +34,13 @@ web-page workflow. Preserve the reviewed behaviour of each publishing path.
 
 | Responsibility | Current source | Required boundary |
 |---|---|---|
-| Ordinary post capture/controller | [publish.js](../../js/publish.js) | Capture editor inputs, own operation lifetime, load accounts, record results, and invoke views. |
-| Ordinary publication workflow | [publishing-workflow.js](../../js/publishing-workflow.js) | Explicit dependencies and plain updates/results; no controls, selectors, modals, or global-state reads. |
-| Ordinary progress/results view | [publishing-view.js](../../js/publishing-view.js), [ui.js](../../js/ui.js) | DOM and existing feedback components; no external publishing writes. |
-| Standalone page controller | [web-page-publishing.js](../../js/web-page-publishing.js) | Capture editor/page/session, await a version choice, guard operations, reconcile only the original active source. |
-| Standalone page workflow | [web-page-workflow.js](../../js/web-page-workflow.js) | Explicit adapter/storage/identity dependencies; distinguish external publication from metadata persistence. |
-| Page choices/results view | [web-page-view.js](../../js/web-page-view.js) | Standard buttons, choice promises, and feedback; no adapter or metadata writes. |
-| Published-page identity/indexing | [web-page-records.js](../../js/web-page-records.js) | Preserve identity/authorship and compatibility with file saving; no UI. |
+| Ordinary post capture/controller | [publish.js](../../js/publishing/publish.js) | Capture editor inputs, own operation lifetime, load accounts, record results, and invoke views. |
+| Ordinary publication workflow | [publishing-workflow.js](../../js/publishing/publishing-workflow.js) | Explicit dependencies and plain updates/results; no controls, selectors, modals, or global-state reads. |
+| Ordinary progress/results view | [publishing-view.js](../../js/publishing/publishing-view.js), [ui.js](../../js/core/ui.js) | DOM and existing feedback components; no external publishing writes. |
+| Standalone page controller | [web-page-publishing.js](../../js/publishing/web-page-publishing.js) | Capture editor/page/session, await a version choice, guard operations, reconcile only the original active source. |
+| Standalone page workflow | [web-page-workflow.js](../../js/publishing/web-page-workflow.js) | Explicit adapter/storage/identity dependencies; distinguish external publication from metadata persistence. |
+| Page choices/results view | [web-page-view.js](../../js/publishing/web-page-view.js) | Standard buttons, choice promises, and feedback; no adapter or metadata writes. |
+| Published-page identity/indexing | [web-page-records.js](../../js/publishing/web-page-records.js) | Preserve identity/authorship and compatibility with file saving; no UI. |
 | Local file saving | `file-save.js`, `file-save-workflow.js`, `file-save-view.js` | Capture export/editor/session, write before indexing, distinguish native write from browser handoff, and reconcile only the original editor/page. Keep native/raw formats and session-scoped handles. |
 | My Pages | `my-pages-state.js`, `my-pages-workflow.js`, `my-pages.js`, `my-pages-view.js` | Guard captured rows/session, validate the latest standalone destination, keep uncertain deletions indexed, and retain confirmed-delete receipts for metadata-only retry. Controls and inline feedback belong to the view. |
 | Dropbox file operations | `dropbox_session.js`, `dropbox_save_workflow.js`, `dropbox_save.js`, `dropbox_save_view.js`, `dropbox_picker.js`, `dropbox_picker_view.js` | Preserve captured account/folder/body, native formats, explicit overwrite and accepted receipts. Only definite 401 allows refresh/retry; no uncertain upload replay. Views own feedback and pending choice cancellation. Collection exports reuse the save controller. |

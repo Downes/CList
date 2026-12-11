@@ -1,9 +1,10 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const { webPageFixture, workflowFixture } = require('./helpers/collection-publishing-fixture.cjs');
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 function fixture() {
     const f = webPageFixture(), touches = [], feedback = [];
     f.ctx.currentLoadedPage = { kind: 'collection', collectionKey: 'collection:one', id: 'urn:uuid:one',

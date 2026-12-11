@@ -37,7 +37,7 @@ function setup(records = []) {
     }
     const context = vm.createContext({ document, window, console: { error() {} }, crypto: { randomUUID: () => String(++serial) }, Date,
         setTimeout: (callback, delay) => { timers.set(++timerId, { callback, delay }); return timerId }, clearTimeout: id => timers.delete(id) })
-    vm.runInContext(readFileSync('js/slides-recovery.js', 'utf8').replace('export function', 'function'), context)
+    vm.runInContext(readFileSync('js/editors/slides/slides-recovery.js', 'utf8').replace('export function', 'function'), context)
     controller = context.createSlideRecovery({ editor, store, report: value => reports.push(value), showError: value => errors.push(value),
         showDialog: body => { choices = body; dialogOpen = true; return () => { dialogOpen = false } } })
     return { controller, store, editor, container, document, window, timers, reports, errors, writes, rows,

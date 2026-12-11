@@ -23,14 +23,14 @@ window.showSavedCollections=async()=>{CList.ui.view.feedContainer.replaceChildre
 window.showStatusMessage=message=>messages.push(message);window.showErrorModal=message=>errors.push(message);
 window.fetch=async(url)=>{if(!request)throw Error('Unexpected external request: '+url);return request(url);};
 </script>
-<script src="../js/collection-formats.js?v=2026-11-19.5"></script>
-<script src="../js/file-recognition.js?v=2026-11-19.5"></script>
-<script src="../js/collection-session.js"></script>
-<script src="../js/collection-workflow.js"></script>
-<script src="../js/collection-import-workflow.js"></script>
-<script src="../js/collection-members-view.js"></script>
-<script src="../js/collection-import-view.js"></script>
-<script src="../js/collection-import.js"></script>
+<script src="../js/collections/collection-formats.js?v=2026-12-11.2"></script>
+<script src="../js/files/file-recognition.js?v=2026-12-11.2"></script>
+<script src="../js/collections/collection-session.js"></script>
+<script src="../js/collections/collection-workflow.js"></script>
+<script src="../js/collections/collection-import-workflow.js"></script>
+<script src="../js/collections/collection-members-view.js"></script>
+<script src="../js/collections/collection-import-view.js"></script>
+<script src="../js/collections/collection-import.js"></script>
 <script>
 (async()=>{
  let checks=0;const check=(ok,label)=>{if(!ok)throw Error(label);checks++;};

@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -12,12 +13,12 @@ function fixture(){
   openRightInterface(){opened++;},closeRightPane(){closed++;ctx.invalidateSavePanel();},
   showErrorModal:message=>errors.push(message),showStatusMessage:message=>notices.push(message),
  });
- for(const name of ['save-state','save-view','save-panel'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx);
+ for(const name of ['save-state','save-view','save-panel'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx);
  const button=label=>{const button=root.querySelectorAll('button').find(item=>item.textContent.endsWith(label));assert.ok(button,label);return button;};
  return{ctx,root,errors,notices,button,closed:()=>closed,opened:()=>opened};
 }
 test('pure save state retains the in-flight lock across panel refresh and ignores obsolete completion',()=>{
- const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('js/save-state.js','utf8'),ctx);
+ const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('js/publishing/save-state.js','utf8'),ctx);
  const ready=ctx.openSavePanelState(),saving=ctx.startSaveState(ready,'File'),reopened=ctx.openSavePanelState(saving);
  assert.equal(ready.busy,false);assert.equal(reopened.busy,true);assert.equal(ctx.startSaveState(reopened,'Other'),reopened);
  assert.equal(ctx.finishSaveState(reopened,0),reopened);assert.equal(ctx.finishSaveState(reopened,saving.operationId).busy,false);
@@ -106,7 +107,7 @@ test('collection controller errors are visible and shared save state contains no
 test('reopening a pending real Dropbox overwrite prompt retains its resolving controls and unlocks on Cancel/Overwrite',async()=>{
  for(const mode of ['Cancel','Overwrite']){
   const f=fixture();let writes=0;
-  vm.runInContext(fs.readFileSync('js/dropbox_save_view.js','utf8'),f.ctx);
+  vm.runInContext(fs.readFileSync('js/services/dropbox/dropbox_save_view.js','utf8'),f.ctx);
   f.ctx.window.CList.savers.push({label:'Dropbox',async save(){
    const ui=f.ctx.window.CList.ui.dropboxSave,view=ui.mount(f.root);
    const choice=await ui.chooseOverwrite(view,'existing.html');

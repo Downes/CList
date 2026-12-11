@@ -6,9 +6,9 @@ window.CList={state:{}};
 window.escapeHtml=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 window.fetch=()=>{throw Error('Unexpected service request');};
 </script>
-<script src="../js/annotation-context.js?v=2026-12-08.1"></script>
-<script src="../js/annotation-quotes.js?v=2026-12-07.27"></script>
-<script src="helpers/annotation-context-fixture.js?v=2026-12-07.27"></script>
+<script src="../js/annotations/annotation-context.js?v=2026-12-11.2"></script>
+<script src="../js/annotations/annotation-quotes.js?v=2026-12-11.2"></script>
+<script src="helpers/annotation-context-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{let count=0;const result=document.getElementById('result');try{
 for(const [name,run] of annotationContextCases)await run((value,message)=>{if(!value)throw Error(name+': '+message);count++;});

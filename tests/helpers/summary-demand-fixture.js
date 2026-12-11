@@ -6,7 +6,7 @@ async function fetch(url,options){summaryDemandRequests.push({url,options});retu
 async function runSummaryDemandChecks(check){
  const C=window.CList,plan=createFeaturePlan(summaryDemandGroups),entry=summaryDemandGroups.find(g=>g.id==='summary-entry'),impl=summaryDemandGroups.find(g=>g.id==='summarization');
  check(!entry.onDemand&&impl.onDemand&&impl.scripts.length===2,'common API/view and demand request/controller');
- check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'production counts');
+ check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'production counts');
  for(const types of [[],null,['AI']])check(impl.scripts.every(url=>!plan.forAccountTypes(types).scripts.includes(url)),'ordinary account profile omits implementation');
  const files=new Set([...entry.scripts,...impl.scripts]),delivered=[];const loader=createFeatureLoader(summaryDemandGroups,{loadScript:async url=>{delivered.push(url);if(files.has(url))await deliverSummaryDemandScript(url);}});
  await loader.loadAccountTypes(null);

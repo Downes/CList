@@ -1,5 +1,7 @@
 # CList documentation
 
+JavaScript files are grouped by service and feature; see the [directory guide](js-organization.md).
+
 AI coding tools must begin each coding session with
 [CList first principles for AI](ai/first-principles.md), the compact design context
 derived from the [full article](first-principles-for-learning.md).
@@ -7,6 +9,7 @@ derived from the [full article](first-principles-for-learning.md).
 Account-aware JavaScript loading is planned in the
 [AI implementation plan and progress map](ai/selective-loading-plan.md).
 Current startup behaviour remains documented in [Startup sequence](startup.md).
+The additional [identity, migration and administration loading plan](ai/management-loading-plan.md) records the next implemented groups and validation status.
 The [S01 findings and baseline protocol](selective-loading.md) and
 [complete script snapshot](ai/selective-loading-inventory.md) record the initial audit.
 

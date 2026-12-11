@@ -1,6 +1,7 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element}=require('./helpers/account-fixture.cjs');
-const source=name=>fs.readFileSync('js/'+name+'.js','utf8');
+const source=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 class Node extends Element {
  replaceChildren(...nodes){for(const child of this.children){child.parentNode=null;child.isConnected=false;}this.children=[];this.text='';nodes.forEach(node=>this.appendChild(node));}
  contains(node){return this===node||this.children.some(child=>child.contains?.(node));}

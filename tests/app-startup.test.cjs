@@ -1,9 +1,10 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm');
 const gate = () => {let resolve, reject; const promise = new Promise((a,b) => {resolve=a; reject=b;}); return {promise,resolve,reject};};
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function loadStartup(ctx) {
-    for (const name of ['feature-plan','feature-loader','app-startup']) vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx);
+    for (const name of ['feature-plan','feature-loader','app-startup']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx);
 }
 function fixture(overrides = {}) {
     const calls = [], states = [], errors = []; let retry;
@@ -59,8 +60,8 @@ test('manifest separates core and feature modules, preserves registry prerequisi
     const core=[...html.matchAll(/<script[^>]*src="(js\/[^"?]+)[^"]*"/g)].map(match=>match[1]);
     assert.equal(new Set(flattened.map(url=>url.split('?')[0])).size, flattened.length);
     for(const url of flattened) {assert.ok(fs.existsSync(url.split('?')[0]), url); assert.ok(!core.includes(url.split('?')[0]), url);}
-    assert.ok(core.includes('js/kvstore.js')); assert.ok(!core.includes('js/editors.js'));
-    const index=name=>flattened.findIndex(url=>url.split('?')[0]==='js/'+name+'.js');
+    assert.ok(core.includes('js/accounts/kvstore.js')); assert.ok(!core.includes('js/editors/editors.js'));
+    const index=name=>flattened.findIndex(url=>url.split('?')[0]===scriptPath(name + '.js'));
     for(const [a,b] of [['service-catalog','account-state'],['crypto_utils','account-state'],['storage','kvstore-remote'],['editors','editor-switch'],['oauth-client','blogger'],['reader','mastodon']]) assert.ok(index(a)<index(b), a+' before '+b);
 });
 

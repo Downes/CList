@@ -3,7 +3,7 @@ async function runPublicFeedBoundaryChecks(check){
  const C=window.CList,plan=createFeaturePlan(publicFeedBoundaryGroups),catalog=publicFeedBoundaryGroups.find(g=>g.id==='public-feed-catalog'),reader=publicFeedBoundaryGroups.find(g=>g.id==='public-feeds'),membership=publicFeedBoundaryGroups.find(g=>g.id==='public-feed-membership');
  check(catalog.scripts.length===1&&reader.scripts.length===2&&membership.scripts.length===1,'five files split by responsibility');
  check(!catalog.onDemand&&!catalog.accountType&&reader.onDemand&&membership.onDemand,'common discovery; reading and membership demand-only');
- check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'production counts unchanged');
+ check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'production counts unchanged');
  const editing=plan.resolve(['public-feed-membership']).scripts,reading=plan.resolve(['public-feeds']).scripts;
  check(reader.scripts.every(url=>!editing.includes(url)),'membership readiness does not force reading implementation');
  check(membership.scripts.every(url=>!reading.includes(url)),'reading readiness does not force collection editing');

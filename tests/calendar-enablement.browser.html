@@ -2,14 +2,14 @@
 <meta charset="utf-8"><title>Calendar enablement checks</title>
 <pre id="result">Running…</pre>
 <script>window.CList={state:{},ui:{}};</script>
-<script src="../js/utilities.js?v=2026-12-07.24"></script>
-<script src="../js/service-preferences-state.js?v=2026-12-08.1"></script>
-<script src="../js/account-state.js?v=2026-12-07.24"></script>
-<script src="../js/oauth_callback.js?v=2026-12-07.24"></script>
-<script src="../js/ics.js?v=2026-12-07.24"></script>
-<script src="../js/calendar-subscriptions.js?v=2026-12-07.24"></script>
-<script src="../js/calendar-browser.js?v=2026-12-07.24"></script>
-<script src="helpers/calendar-enablement-fixture.js?v=2026-12-07.24"></script>
+<script src="../js/core/utilities.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/service-preferences-state.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/account-state.js?v=2026-12-11.2"></script>
+<script src="../js/accounts/oauth_callback.js?v=2026-12-11.2"></script>
+<script src="../js/calendar/ics.js?v=2026-12-11.2"></script>
+<script src="../js/calendar/calendar-subscriptions.js?v=2026-12-11.2"></script>
+<script src="../js/calendar/calendar-browser.js?v=2026-12-11.2"></script>
+<script src="helpers/calendar-enablement-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{let count=0;const result=document.getElementById('result');try{
 for(const [name,run] of calendarEnablementCases)await run((value,message)=>{if(!value)throw Error(name+': '+message);count++;});

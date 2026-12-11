@@ -6,7 +6,7 @@ async function runPublicFeedDemandChecks(check){
  const C=window.CList,plan=createFeaturePlan(publicFeedDemandGroups),membership=publicFeedDemandGroups.find(g=>g.id==='public-feed-membership'),catalog=publicFeedDemandGroups.find(g=>g.id==='public-feed-catalog'),reader=publicFeedDemandGroups.find(g=>g.id==='public-feeds');
  check(membership.onDemand&&membership.scripts.length===1,'collection editing implementation is demand-only');
  check(!catalog.onDemand&&reader.onDemand,'visitor metadata remains common with guarded reading');
- check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'production counts');
+ check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'production counts');
  for(const types of [[],null,['LOCALRSS'],['PublicFeed']])check(!plan.forAccountTypes(types).scripts.includes(membership.scripts[0]),'ordinary selection omits membership implementation');
  const targets=new Set([...catalog.scripts,...publicFeedDemandGroups.find(g=>g.id==='public-feed-presentation').scripts,...reader.scripts,...membership.scripts]),delivered=[];
  const loader=createFeatureLoader(publicFeedDemandGroups,{loadScript:async url=>{delivered.push(url);if(targets.has(url))await deliverPublicFeedDemandScript(url);}});

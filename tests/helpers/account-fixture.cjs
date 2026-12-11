@@ -1,7 +1,8 @@
+const {scriptPath}=require('./script-paths.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = name => fs.readFileSync(path.join(__dirname, '../../js', name), 'utf8');
+const source = name => fs.readFileSync(path.resolve(__dirname, '../..', scriptPath(name)), 'utf8');
 
 // Small DOM fixture for account navigation and forms, not a rendering engine.
 class Element {

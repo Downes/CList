@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {menuShellDocument}=require('./helpers/menu-shell-dom.cjs');
 test('actual core modules render identity before service schemas or account APIs exist', async()=>{
@@ -20,7 +21,7 @@ test('actual core modules render identity before service schemas or account APIs
             document:doc,location:{href:'https://app.invalid/'},URL,structuredClone,console:{log(){},error:console.error,warn(){}},setTimeout,clearTimeout,fetch,
             sessionStorage:{getItem:key=>store.get(key)??null},localStorage:{getItem:()=>null},atob:()=> 'key'});
         const core=['local-kvstore','utilities','ui','kvstore','session-lifecycle-workflow','session-lifecycle-view','session-lifecycle','pane-state','pane-view','panes','interface'];
-        for(const name of core){vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx,{filename:name+'.js'});Object.assign(ctx,ctx.window);}
+        for(const name of core){vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx,{filename:name+'.js'});Object.assign(ctx,ctx.window);}
         const expires=new Date(Date.now()+60000).toISOString();
         ctx.getSiteSpecificCookie=(_site,key)=>!authenticated?null:({user:'alice',token:'test-token',expires}[key]);
         if(authenticated)store.set(site+'_alice_encKey','test-key');
@@ -30,7 +31,7 @@ test('actual core modules render identity before service schemas or account APIs
         assert.equal(doc.getElementById('logoutButton').style.display,authenticated?'block':'none');
         assert.equal(doc.getElementById('loginButton').style.display,authenticated?'none':'inline-block');
         assert.equal(ctx.loadAccountRecords,undefined);
-        vm.runInContext(fs.readFileSync('js/service-preferences-state.js','utf8'),ctx); vm.runInContext(fs.readFileSync('js/service-preferences-workflow.js','utf8'),ctx); vm.runInContext(fs.readFileSync('js/account-state.js','utf8'),ctx);
+        vm.runInContext(fs.readFileSync('js/accounts/service-preferences-state.js','utf8'),ctx); vm.runInContext(fs.readFileSync('js/accounts/service-preferences-workflow.js','utf8'),ctx); vm.runInContext(fs.readFileSync('js/accounts/account-state.js','utf8'),ctx);
         ctx.loadAccountRecords=async()=>{calls.push('accounts');return [];};
         ctx.populateReadAccountList=()=>{calls.push('account-view');};ctx.populatePostOptions=()=>{};
         releaseFoundation();await new Promise(resolve=>setImmediate(resolve));

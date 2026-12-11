@@ -1,6 +1,7 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element}=require('./helpers/account-fixture.cjs');
-const read=name=>fs.readFileSync('js/'+name+'.js','utf8');
+const read=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const plain=value=>JSON.parse(JSON.stringify(value));
 function fixture(){
  const root=new Element(),left=new Element(),feed=new Element(),errors=[],serviceErrors=[],requests=[];

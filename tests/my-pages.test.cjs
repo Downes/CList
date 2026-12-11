@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -24,7 +25,7 @@ function fixture(records = []) {
         loadSavedPage: async (...args) => { loads.push(args); }, initializeEditor: async key => { ctx.currentEditor = key; },
         setLoadedPage: page => { ctx.currentLoadedPage = page; }, closeLoadSurfaces() {},
     });
-    for (const name of ['web-page-workflow', 'my-pages-state', 'my-pages-workflow', 'my-pages']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), ctx);
+    for (const name of ['web-page-workflow', 'my-pages-state', 'my-pages-workflow', 'my-pages']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), ctx);
     return { ctx, errors, messages, loads, deletes, removes, updates, show: () => ctx.showMyPages(), model: () => model, actions: () => actions,
         token(value) { token = value; }, key(fn) { key = fn; }, list(fn) { listing = fn; }, fetch(fn) { fetching = fn; },
         deleting(fn) { deleting = fn; }, removing(fn) { removing = fn; }, updating(fn) { updating = fn; }, close() { onClose(); mounted.root.isConnected = false; } };
@@ -42,9 +43,9 @@ function sharedCollectionFixture() {
     };
     f.ctx._resolveCollectionIdentity = (key, id) => ({ key: key || 'collection:generated', id: id || 'generated' });
     f.ctx.closeRightPane = () => {};
-    const collections = fs.readFileSync('js/collections.js', 'utf8');
+    const collections = fs.readFileSync('js/collections/collections.js', 'utf8');
     vm.runInContext(collections.slice(collections.indexOf('window.openParsedAsCollection ='), collections.indexOf('// Public bridge: parse text')), f.ctx);
-    for (const name of ['editor-load-state', 'editor-load']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), f.ctx);
+    for (const name of ['editor-load-state', 'editor-load']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), f.ctx);
     return { ...f, choice: () => choice, review: () => review, draft: value => { draft = value; },
         active: () => f.ctx._activeCollection };
 }

@@ -5,7 +5,7 @@ test('TinyMCE and Google Identity are absent from eager script tags', () => {
     const scripts = html.match(/<script[^>]*src="[^"]+"[^>]*>/g);
     assert.ok(!scripts.some(tag => tag.includes('www.downes.ca/assets/tinymce') || tag.includes('accounts.google.com/gsi/client') || tag.includes('cdn.jsdelivr.net/npm/peerjs@')));
     const features=JSON.parse(html.match(/id="app-feature-scripts" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-    assert.ok(features.flatMap(group=>group.scripts).findIndex(url=>url.startsWith('js/external-libraries.js')) < features.flatMap(group=>group.scripts).findIndex(url=>url.startsWith('js/blogger.js')));
+    assert.ok(features.flatMap(group=>group.scripts).findIndex(url=>url.startsWith('js/core/external-libraries.js')) < features.flatMap(group=>group.scripts).findIndex(url=>url.startsWith('js/services/blogger/blogger.js')));
 });
 
 test('startup uses the bundled icon stylesheet and a valid local WOFF2 asset', () => {

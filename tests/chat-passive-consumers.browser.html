@@ -2,10 +2,10 @@
 <meta charset="utf-8"><title>Passive Chat consumers</title>
 <pre id="result">Running…</pre>
 <script>window.CList={state:{}};window.escapeHtml=String;window.fetch=()=>{throw Error('Unexpected network');};</script>
-<script src="../js/annotation-context.js?v=2026-12-10.21"></script>
-<script src="../js/dynamicp2p_share_workflow.js?v=2026-12-10.21"></script>
-<script src="../js/dynamicp2p_share.js?v=2026-12-10.21"></script>
-<script src="helpers/chat-passive-consumers-fixture.js?v=2026-12-10.21"></script>
+<script src="../js/annotations/annotation-context.js?v=2026-12-11.2"></script>
+<script src="../js/chat/dynamicp2p_share_workflow.js?v=2026-12-11.2"></script>
+<script src="../js/chat/dynamicp2p_share.js?v=2026-12-11.2"></script>
+<script src="helpers/chat-passive-consumers-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{let count=0;const result=document.getElementById('result');try{
 for(const [name,run] of chatPassiveConsumerCases)await run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;});

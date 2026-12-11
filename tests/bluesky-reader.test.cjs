@@ -1,7 +1,8 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-const read=name=>fs.readFileSync('js/'+name+'.js','utf8');
+const read=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return{promise,resolve,reject};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const post=(uri='at://did:author/app.bsky.feed.post/post')=>({uri,cid:'post-cid',author:{handle:'author.test',displayName:'Author'},record:{text:'Body',createdAt:'2026-11-20'},viewer:{}});

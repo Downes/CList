@@ -10,7 +10,7 @@ const today = hour => { const d = new Date(); d.setHours(hour, 0, 0, 0); return 
 
 // A calendar is now a collection: events are stand-alone calendar:{id} records (unchanged),
 // referenced by role:'event' membership entries in a collection's items. calendar-browser.js
-// is loaded in isolation here, same as before -- js/calendar.js and js/collection-workflow.js
+// is loaded in isolation here, same as before -- js/calendar/calendar.js and js/collections/collection-workflow.js
 // are stubbed out rather than loaded, so each of their exports used by calendar-browser.js
 // needs its own stand-in below.
 function fixture() {
@@ -68,7 +68,7 @@ function fixture() {
         unpublishOwnCalendar: (...args) => { calls.push(['unpublish', ...args]); return unpublishing(...args); },
         showErrorModal(message) { modalMessages.push(message); },
 
-        // js/calendar.js stand-ins.
+        // js/calendar/calendar.js stand-ins.
         listEventsForCollection: (collection, session) => { calls.push(['listEvents', collection.key]); return eventsFor(collection, session); },
         saveCalendarEvent: (...args) => { calls.push(['save', ...args]); return saving(...args); },
         applyEventToCollection(collection, event) {
@@ -96,7 +96,7 @@ function fixture() {
             return Promise.resolve(sidebarCollection);
         },
 
-        // js/collection-workflow.js stand-ins.
+        // js/collections/collection-workflow.js stand-ins.
         collectionDependencies(session) {
             return { session, createIdentity: () => { idSeq += 1; return { key: `col-new-${idSeq}`, id: `id-new-${idSeq}` }; } };
         },
@@ -109,7 +109,7 @@ function fixture() {
             return Promise.resolve(saved);
         },
     });
-    vm.runInContext(fs.readFileSync('js/calendar-browser.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/calendar/calendar-browser.js', 'utf8'), ctx);
     return { ctx, CList, views, calls, messages, modalMessages, collectionStore, myCalendar, sidebarCollection,
         show: () => ctx.window.showCalendar(),
         showFor: (collection, t, encKey) => ctx.showCalendarForCollection(collection, t, encKey),

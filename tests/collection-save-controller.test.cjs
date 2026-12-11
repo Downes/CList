@@ -25,7 +25,7 @@ function fixture() {
         readActiveCollectionDraft: () => draft,
         _refreshIdDisplay: () => { refreshed++; },
     });
-    const source = fs.readFileSync(path.join(__dirname, '../js/collections.js'), 'utf8');
+    const source = fs.readFileSync(path.join(__dirname, '../js/collections/collections.js'), 'utf8');
     vm.runInContext(source.slice(source.indexOf('async function persistCollectionSave('), source.indexOf('window.playCollectionSave =')), context);
     return {
         context, request, session, calls,

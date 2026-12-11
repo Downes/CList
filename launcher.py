@@ -174,7 +174,7 @@ def _is_port_open(host, port):
 def maybe_start_bundled_localrss():
     """If this is a "CList + LocalRSS" build and nothing is already
     listening on LOCALRSS_PORT, start the bundled backend in a background
-    thread. CList's own local-instance probe (js/localrss.js) then finds and
+    thread. CList's own local-instance probe (js/services/localrss/localrss.js) then finds and
     prefers it automatically -- no further wiring needed on the JS side.
     Silently skips (with a log line) if the bundle isn't present, something
     else already owns the port, or the backend fails to load."""
@@ -383,7 +383,7 @@ class CListHandler(http.server.SimpleHTTPRequestHandler):
         # SimpleHTTPRequestHandler's default do_GET(), which otherwise sets no
         # Cache-Control at all, letting a browser reuse a previous install's cached
         # copy on the same fixed port and silently run stale JS (e.g. a cached
-        # kvstore.js from before js/localrss.js existed).
+        # kvstore.js from before js/services/localrss/localrss.js existed).
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()
 
@@ -435,7 +435,7 @@ class CListHandler(http.server.SimpleHTTPRequestHandler):
             f' kvstoreUrl: {json.dumps(KVSTORE_URL)},'
             f' port: {PORT},'
             # proxyBase: generic same-origin relay for any remote service (e.g. a
-            # LocalRSS account's serviceUrl) -- see js/localrss.js and PROXY_PREFIX.
+            # LocalRSS account's serviceUrl) -- see js/services/localrss/localrss.js and PROXY_PREFIX.
             f' proxyBase: {json.dumps(BASE_URL + PROXY_PREFIX)}'
             f' }};\n'
             # Monkey-patch window.fetch to intercept kvstore calls and route them through

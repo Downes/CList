@@ -88,7 +88,7 @@ without saving; confirm the Collab editor, an existing document/shared link if
 available, and LaTeX still open normally. Report actual live collaboration separately.
 S09f8 awaits user confirmation; next is S09f9 Annotate editor/service boundary.
 
-Accounts are credentials stored in the kvstore (encrypted). Each account has a **type** (Mastodon, Bluesky, PublicFeed, LOCALRSS, etc.) and a set of fields defined by that type's schema. The schema drives the Manage Accounts form in `js/account-form.js` and the JSON saved through the selected local or remote account store.
+Accounts are credentials stored in the kvstore (encrypted). Each account has a **type** (Mastodon, Bluesky, PublicFeed, LOCALRSS, etc.) and a set of fields defined by that type's schema. The schema drives the Manage Accounts form in `js/accounts/account-form.js` and the JSON saved through the selected local or remote account store.
 
 ---
 
@@ -142,7 +142,7 @@ The `permissions` string is checked with `includes()`, so a single account can c
 
 ## Account recognition
 
-`js/service-catalog.js` owns trusted account-type recognition metadata, separately
+`js/core/service-catalog.js` owns trusted account-type recognition metadata, separately
 from schemas and service execution. `loadAccountRecords()` uses
 `CList.serviceCatalog.getAccountType(type)` before its existing normalization.
 The 20 existing types are registered even when their runtime schema is absent.
@@ -196,7 +196,7 @@ The kvstore `key` field follows the same rule: always editable on create, always
 
 Used for credentials obtained via OAuth redirect rather than direct entry (currently Mastodon only). In both modes the stored token is shown as `(token stored)` or `(no token)`. In edit mode a **Re-authorize** button calls `window.top.mastodonOAuthStart(title, username, permissions)`.
 
-New account creation for Mastodon is special-cased in `selectAccountType()` in `js/kvstore.js` — it shows a username input and redirects to the instance's OAuth authorize endpoint rather than using the generic form.
+New account creation for Mastodon is special-cased in `selectAccountType()` in `js/accounts/kvstore.js` — it shows a username input and redirects to the instance's OAuth authorize endpoint rather than using the generic form.
 
 ---
 
@@ -280,7 +280,7 @@ This class (defined in `reader.css`) adds margin, padding, a light border, and r
 
 ## Adding a new account type
 
-1. Add recognition metadata to `js/service-catalog.js`, or explicitly register a
+1. Add recognition metadata to `js/core/service-catalog.js`, or explicitly register a
    trusted extension before account discovery:
    ```js
    window.CList.serviceCatalog.registerAccountType({
@@ -292,7 +292,7 @@ This class (defined in `reader.css`) adds margin, padding, a light border, and r
    window.CList.schemas = window.CList.schemas || {};
    window.CList.schemas['MyType'] = { type, instanceFromKey, kvKey, fields };
    ```
-3. Add a button for the new type to the type list in `showTypePicker()` in `js/account-panel.js`.
+3. Add a button for the new type to the type list in `showTypePicker()` in `js/accounts/account-panel.js`.
 4. Implement the service handler and register it in `window.CList.readers['MyType']` if it supports reading.
 5. Register `window.CList.publishers['MyType']` if it supports writing.
 
@@ -442,7 +442,7 @@ not change policy; dispatch enforcement and controls remain S08c/d. See
 ## Discussions directory account discovery
 
 The generic Discussions account schema and existing getDiscussionsUrl resolver
-live in common js/discussions-account.js, independently of P2P presentation and
+live in common js/services/discussions/discussions-account.js, independently of P2P presentation and
 transport. The Chat group explicitly depends on it; no room request or PeerJS
 connection occurs merely by registering this schema. Stored fields and permission
 d are unchanged. Asynchronous ownership at Chat callers is separate planned work.

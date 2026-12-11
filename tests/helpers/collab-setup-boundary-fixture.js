@@ -9,7 +9,7 @@ const collabSetupBoundaryCases=[
         check(plan.forAccountTypes([]).scripts.every(url=>!setup.scripts.includes(url)),'unconfigured setup omitted');
         check(plan.forAccountTypes(['Collab']).scripts.filter(url=>setup.scripts.includes(url)).length===4,'configured account gets complete setup');
         check(plan.forAccountTypes(['Collab'],['Collab']).scripts.every(url=>!setup.scripts.includes(url)),'disabled account does not load setup');
-        check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'production inventory and selection counts');
+        check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'production inventory and selection counts');
     }],
     ['late setup registration needs no editor, library or service request',async check=>{
         const C=window.CList={...window.CList,state:{},accountFlows:{}},delivered=[],requests=[];

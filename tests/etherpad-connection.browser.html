@@ -11,15 +11,15 @@ window.CList={state:{},config:{},ui:{}};var editorHandlers={};
 const originalEtherpadCreate=document.createElement.bind(document);
 document.createElement=function(tag,...args){const node=originalEtherpadCreate(tag,...args);if(tag.toLowerCase()==='iframe'){let url='';Object.defineProperty(node,'src',{get:()=>url,set:value=>{url=value;}});}return node;};
 </script>
-<script src="../js/etherpad_requests.js?v=2026-12-07.23"></script>
-<script src="../js/etherpad_document_requests.js?v=2026-12-07.23"></script>
-<script src="../js/etherpad_document_workflow.js?v=2026-11-22.12"></script>
-<script src="../js/etherpad_document.js?v=2026-12-07.23"></script>
-<script src="../js/etherpad_document_view.js?v=2026-11-22.12"></script>
-<script src="../js/etherpad_connection.js?v=2026-12-07.23"></script>
-<script src="../js/etherpad_connection_view.js?v=2026-11-22.12"></script>
-<script src="../js/etherpad.js?v=2026-12-07.23"></script>
-<script src="helpers/etherpad-connection-fixture.js?v=2026-11-22.12"></script>
+<script src="../js/services/etherpad/etherpad_requests.js?v=2026-12-11.2"></script>
+<script src="../js/services/etherpad/etherpad_document_requests.js?v=2026-12-11.2"></script>
+<script src="../js/services/etherpad/etherpad_document_workflow.js?v=2026-12-11.2"></script>
+<script src="../js/services/etherpad/etherpad_document.js?v=2026-12-11.2"></script>
+<script src="../js/services/etherpad/etherpad_document_view.js?v=2026-12-11.2"></script>
+<script src="../js/services/etherpad/etherpad_connection.js?v=2026-12-11.2"></script>
+<script src="../js/services/etherpad/etherpad_connection_view.js?v=2026-12-11.2"></script>
+<script src="../js/services/etherpad/etherpad.js?v=2026-12-11.2"></script>
+<script src="helpers/etherpad-connection-fixture.js?v=2026-12-11.2"></script>
 <script>
 (async()=>{const result=document.getElementById('result');let count=0;
 try{for(const[name,run]of etherpadConnectionCases){result.textContent='Checking: '+name;let timer;

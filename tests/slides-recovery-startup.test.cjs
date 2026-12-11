@@ -4,19 +4,10 @@ const { readFileSync } = require('node:fs')
 const vm = require('node:vm')
 
 function setup(loading = false) {
-    const source = readFileSync('js/slides.js', 'utf8')
+    const source = readFileSync('js/editors/slides/slides.js', 'utf8')
     const start = source.indexOf('initialize: async () => {') + 'initialize: '.length
-    // Match the function body's own braces rather than assuming which key follows it,
-    // since a sibling method can be inserted between initialize and getDocId.
-    const braceStart = start + 'async () => '.length
-    let depth = 0, end = braceStart
-    do {
-        if (source[end] === '{') depth++
-        else if (source[end] === '}') depth--
-        end++
-    } while (depth > 0)
-    let initialize = source.slice(start, end).trim()
-    initialize = initialize.replace(/await import\('\.\.\/slides\/clist-slides-poc\/clist\.js(?:\?v=[^']+)?'\)/, 'await editorModule()')
+    let initialize = source.slice(start, source.indexOf('\n        getSharing:', start)).trim().replace(/,$/, '')
+    initialize = initialize.replace(/await import\('\.\.\/\.\.\/\.\.\/slides\/clist-slides-poc\/clist\.js(?:\?v=[^']+)?'\)/, 'await editorModule()')
         .replace(/await import\('\.\/slides-recovery\.js\?v=\d+'\)/, 'await recoveryModule()')
     const timers = [], errors = [], container = { style: {} }, titleRow = { style: {} }
     const context = vm.createContext({

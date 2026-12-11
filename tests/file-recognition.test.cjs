@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -5,7 +6,7 @@ const vm = require('node:vm');
 const { Element } = require('./helpers/account-fixture.cjs');
 const {NavigationElement}=require('./helpers/navigation-dom.cjs');
 const {createAnnotationTinyFake}=require('./helpers/annotation-tiny-fixture.js');
-const source = name => fs.readFileSync('js/' + name + '.js', 'utf8');
+const source = name => fs.readFileSync(scriptPath(name + '.js'), 'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
 function recognitionFixture(extra = {}) {
     const ctx = vm.createContext({TextDecoder, TextEncoder, ArrayBuffer, Uint8Array, structuredClone,

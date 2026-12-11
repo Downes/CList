@@ -1,5 +1,6 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const {Element}=require('./helpers/account-fixture.cjs');const read=name=>fs.readFileSync('js/'+name+'.js','utf8');
+const {Element}=require('./helpers/account-fixture.cjs');const read=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const gate=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
 function fixture(){
  const body=new Element(),notices=[],observers=[];let token='token',storedKey=btoa(String.fromCharCode(1,2));

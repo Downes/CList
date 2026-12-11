@@ -1,5 +1,6 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const {Element}=require('./helpers/account-fixture.cjs');const source=name=>fs.readFileSync('js/'+name+'.js','utf8');
+const {Element}=require('./helpers/account-fixture.cjs');const source=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const gate=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
 const key=x=>({kty:'OKP',crv:'Ed25519',x}),documentFor=x=>({verificationMethod:[{publicKeyJwk:key(x)}],service:[{type:'KVStore',id:'server'},{type:'SocialWebAccount',id:'keep',extension:{x:1}}],alsoKnownAs:['did:key:'+x,'https://profile.invalid']});
 function fixture(){

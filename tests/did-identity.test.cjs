@@ -1,6 +1,7 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element}=require('./helpers/account-fixture.cjs');
-const read=name=>fs.readFileSync('js/'+name+'.js','utf8');
+const read=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const gate=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
 function fixture(){
  let token='fixture-token',local=false,identityKey=null,records=[];const requests=[],states=[];
@@ -49,7 +50,6 @@ test('new identity requests supersede previous reads independently of the accoun
 });
 test('existing DID panel mounts extracted reads and retains checkbox/write compatibility without writes',async()=>{
  const f=fixture();f.records([{key:'account',value:JSON.stringify({type:'Bluesky',title:'Existing account',public:true})}]);
- const source=read('kvstore'),start=source.indexOf('function kvstoreDidPanel()'),end=source.indexOf('function playOptions()',start);vm.runInContext(source.slice(start,end),f.ctx);
- const root=f.ctx.kvstoreDidPanel();await new Promise(resolve=>setImmediate(resolve));assert.match(root.querySelector('#did-status').textContent,/did:web:/);
+ const root=f.ctx.createDidManagementPanel();await new Promise(resolve=>setImmediate(resolve));assert.match(root.querySelector('#did-status').textContent,/did:web:/);
  assert.equal(root.querySelector('#did-btn').textContent,'Regenerate Key');assert.equal(root.querySelector('#public-accounts-section').style.display,'');assert.equal(root.querySelector('#account-list').querySelector('input').dataset.key,'account');assert.equal(typeof root.querySelector('#did-update-btn').onclick,'function');
 });

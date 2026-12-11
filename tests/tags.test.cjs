@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -19,7 +20,7 @@ function fixture(){
   getSiteSpecificCookie:()=>token,getEncKey:url=>getKey(url),encryptWithKey:(...args)=>encrypt(...args),
   showErrorModal:message=>errors.push(message),showStatusMessage:message=>messages.push(message),
  });
- for(const name of ['tags-state','tags-workflow','tags-view','tags'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx);
+ for(const name of ['tags-state','tags-workflow','tags-view','tags'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx);
  ctx.window.refreshWriteTags();
  const input=()=>body.querySelector('#write-tag-input');
  const type=value=>{input().focus();input().value=value;return input().listeners.input({target:input()});};
@@ -31,14 +32,14 @@ function fixture(){
   flushTimers(){const callbacks=[...timers.values()];timers.clear();callbacks.forEach(fn=>fn());},timers};
 }
 test('pure tag rules preserve exact duplicates/case and prefix suggestions without DOM',()=>{
- const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('js/tags-state.js','utf8'),ctx);
+ const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('js/references/tags-state.js','utf8'),ctx);
  const first=ctx.createWriteTagsState(),one=ctx.addWriteTag(first,'Alpha');assert.equal(first.selected.length,0);
  assert.equal(ctx.addWriteTag(one,'Alpha'),one);assert.deepEqual(plain(ctx.addWriteTag(one,'alpha').selected),['Alpha','alpha']);
  const state={...one,collections:['Alpha','Alpine','Beta'],query:'al'};assert.deepEqual(plain(ctx.suggestedWriteTags(state)),['Alpine']);
  assert.equal(ctx.unknownWriteTag(state,'ALPHA'),false);assert.equal(ctx.removeWriteTag(state,'Alpha').selected.length,0);
 });
 test('explicit workflow preserves encrypted empty legacy records, add-only semantics and confirmed AlreadyExists',async()=>{
- const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('js/tags-workflow.js','utf8'),ctx);const calls=[];
+ const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('js/references/tags-workflow.js','utf8'),ctx);const calls=[];
  const deps={assertSession:()=>calls.push('check'),getKey:async()=>{calls.push('key');return 'key';},encrypt:async(key,value)=>{calls.push([key,value]);return 'cipher';},
   add:async(key,value)=>calls.push([key,value])};
  assert.equal((await ctx.createWriteTagCollection('New',deps)).status,'created');assert.deepEqual(calls.at(-1),['collection:New','cipher']);
@@ -139,7 +140,7 @@ test('a real delayed editor mount retains tag text typed while the new editor is
  const f=fixture();Object.assign(f.ctx,{structuredClone,pendingContent:null,currentLoadedPage:null,EDITOR_TEST_VERSION:'fixture',
   getReferences:()=>[],setReferences(){},setLoadedPage(){},closeReferencesPanel(){},editorHandlers:{}});
  f.ctx.window.CList.ui.editorSwitch={prepare:()=>()=>{},close(){},indicator(){},choices(){},error:error=>f.errors.push(error.message)};
- for(const name of ['editor-state','editor-switch'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),f.ctx);
+ for(const name of ['editor-state','editor-switch'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),f.ctx);
  f.ctx.populateEditorList=async()=>{};let finish;
  f.ctx.editorHandlers.slow={label:'Slow',initialize:()=>{f.ctx.currentEditor='slow';return new Promise(resolve=>finish=resolve);}};
  const pending=f.ctx.switchToEditor('slow');await new Promise(resolve=>setImmediate(resolve));

@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8"><title>CList JavaScript directory checks</title>
+<style>body{font:16px/1.5 system-ui;max-width:1050px;margin:24px auto;padding:0 16px}iframe{width:100%;height:720px;border:1px solid #999}li{margin:6px 0}pre{white-space:pre-wrap}</style>
+<h1>JavaScript directory checks</h1>
+<p>One combined run of18 isolated fixtures. Real local scripts and layout measurements where indicated; service calls, accounts/storage and AI responses are mocked. No live AI requests, account imports, publishing or event writes. Leave this page open until the run finishes.</p>
+<pre id="result" role="status">Preparing…</pre><ol id="checks"></ol><iframe id="fixture" title="Current test fixture"></iframe>
+<script>
+const cases=["feature-groups","demand-loading","public-feed-reading-demand","public-feed-demand","summary-demand","summary-entry","translation-entry","translation-demand","calendar-demand","collab-core-demand","editor-sharing-demand","collab-creation-review","collab-layout","collab-documents-layout","management-demand","service-dispatch","oauth-callback","p2p-popup"];
+(async()=>{let total=0,passed=0,failed=0;const result=document.getElementById('result'),list=document.getElementById('checks'),frame=document.getElementById('fixture');
+for(const name of cases){result.textContent='Running '+(passed+failed+1)+'/'+cases.length+': '+name;const row=document.createElement('li');row.textContent=name+': running';list.appendChild(row);
+try{await new Promise((resolve,reject)=>{let timer,limit,settled=false;const finish=(error,value)=>{if(settled)return;settled=true;clearInterval(timer);clearTimeout(limit);error?reject(error):resolve(value);};
+frame.src=name+'.browser.html?v=2026-12-11.2';timer=setInterval(()=>{try{if(!frame.contentWindow.location.pathname.endsWith('/'+name+'.browser.html'))return;const text=frame.contentDocument?.getElementById('result')?.textContent||'';if(/^FAIL/i.test(text))finish(Error(text));const match=text.match(/^PASS:\s*(\d+)\s+checks/i);if(match){total+=Number(match[1]);finish(null);}}catch(error){finish(error);}},150);limit=setTimeout(()=>finish(Error('Timed out waiting for fixture')),90000);});row.textContent=name+': PASS';passed++;}
+catch(error){row.textContent=name+': FAIL — '+error.message;failed++;}
+}
+result.textContent=failed?'FAIL: '+failed+' of '+cases.length+' fixtures failed. '+passed+' passed.':'PASS: '+passed+' fixtures, '+total+' checks. Automated mocked/layout fixtures only; normal CList checks remain separate.';
+})();
+</script>

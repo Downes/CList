@@ -3,10 +3,10 @@ async function runEditorSharingDemandChecks(check) {
  const plan=createFeaturePlan(editorSharingDemandGroups),group=editorSharingDemandGroups.find(g=>g.id==='editor-sharing'),core=editorSharingDemandGroups.find(g=>g.id==='collab-core');
  check(group.onDemand&&group.scripts.length===1,'one dispatch implementation is demand-only');
  check(core.onDemand&&core.scripts.length===28,'Collab core is demand-only');
- check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===206&&plan.forAccountTypes(null).scripts.length===293,'production selection counts');
+ check(plan.scripts.length===389&&plan.forAccountTypes([]).scripts.length===174&&plan.forAccountTypes(null).scripts.length===261,'production selection counts');
  check(!plan.forAccountTypes([]).scripts.includes(group.scripts[0]),'unconfigured profile omits panel dispatch');
  check(!plan.forAccountTypes(null).scripts.includes(group.scripts[0]),'all configured profile also omits panel dispatch');
- check(plan.forAccountTypes([]).scripts.some(url=>url.startsWith('js/editor-sharing.js?')),'visibility and compatibility API remain common');
+ check(plan.forAccountTypes([]).scripts.some(url=>url.startsWith('js/editors/editor-sharing.js?')),'visibility and compatibility API remain common');
  const delivered=[],loader=createFeatureLoader(editorSharingDemandGroups,{loadScript:async url=>{delivered.push(url);if(group.scripts.includes(url))await deliverEditorSharingPanel(url);}});
  window.CList.startup={ensureGroups:async(ids,current)=>{if(!current())return false;await loader.loadGroups(ids);return current();}};
  await loader.loadAccountTypes(null);

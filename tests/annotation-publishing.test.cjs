@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,7 +14,7 @@ function fixture(ui = false) {
         console: { error() {}, log() {} }, getSiteSpecificCookie: () => token,
         fetch: async (url, options) => { calls.push({ url, ...options }); return { ok: true, json: async () => ({ id: 'opaque' }) }; },
         showErrorModal: message => errors.push(message), showStatusMessage: message => messages.push(message) });
-    const load = name => vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), ctx, { filename: name });
+    const load = name => vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), ctx, { filename: name });
     for (const name of ['annotation-workflow', 'annotation-publishing', 'annotate_publish', 'hypothesis_publish']) load(name);
     if (ui) {
         const container = new Element('div');
@@ -31,7 +32,7 @@ function fixture(ui = false) {
 
 test('annotation workflow runs without DOM/global state and snapshots unique valid targets and selectors', async () => {
     const ctx = vm.createContext({ structuredClone });
-    vm.runInContext(fs.readFileSync('js/annotation-workflow.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('js/annotations/annotation-workflow.js', 'utf8'), ctx);
     const refs = [{ url: 'https://a', title: 'A' }, { url: 'https://a' }, { url: '' }, { url: '(no URL provided)' }, { url: 'https://b' }];
     const request = ctx.captureAnnotationRequest({ body: '<p>HTML</p>', references: refs, tags: ['one'], selectors: true });
     refs[0].url = 'https://changed';
@@ -318,10 +319,10 @@ test('annotation scripts exist, parse, and load before their consumers; interfac
     const html = fs.readFileSync('index.html', 'utf8');
     const files = ['annotation-workflow', 'annotation-view', 'annotation-publishing', 'annotate_publish', 'hypothesis_publish'];
     for (const file of files) {
-        assert.ok(html.includes('js/' + file + '.js')); new vm.Script(fs.readFileSync('js/' + file + '.js', 'utf8'));
-        assert.ok(fs.readFileSync('js/' + file + '.js', 'utf8').split('\n').length < 500);
+        assert.ok(html.includes(scriptPath(file + '.js'))); new vm.Script(fs.readFileSync(scriptPath(file + '.js'), 'utf8'));
+        assert.ok(fs.readFileSync(scriptPath(file + '.js'), 'utf8').split('\n').length < 500);
     }
-    assert.ok(html.indexOf('js/annotation-workflow.js') < html.indexOf('js/annotate-editor.js'));
-    assert.ok(html.indexOf('js/hypothesis.js') < html.indexOf('js/hypothesis_publish.js'));
-    assert.ok(html.lastIndexOf('js/interface.js') > html.indexOf('js/hypothesis_publish.js'));
+    assert.ok(html.indexOf('js/annotations/annotation-workflow.js') < html.indexOf('js/editors/annotation/annotate-editor.js'));
+    assert.ok(html.indexOf('js/services/hypothesis/hypothesis.js') < html.indexOf('js/services/hypothesis/hypothesis_publish.js'));
+    assert.ok(html.lastIndexOf('js/core/interface.js') > html.indexOf('js/services/hypothesis/hypothesis_publish.js'));
 });

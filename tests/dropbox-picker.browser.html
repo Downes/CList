@@ -29,12 +29,12 @@ window.showErrorModal=message=>{throw Error(message);};
 window.escapeHtml=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 window.fetch=()=>Promise.reject(Error('Unexpected network request'));
 </script>
-<script src="../js/collection-formats.js"></script>
-<script src="../js/file-recognition.js"></script>
-<script src="../js/files.js"></script>
-<script src="../js/dropbox_session.js?v=2026-12-07.7"></script>
-<script src="../js/dropbox_picker_view.js"></script>
-<script src="../js/dropbox_picker.js"></script>
+<script src="../js/collections/collection-formats.js"></script>
+<script src="../js/files/file-recognition.js"></script>
+<script src="../js/files/files.js"></script>
+<script src="../js/services/dropbox/dropbox_session.js?v=2026-12-11.2"></script>
+<script src="../js/services/dropbox/dropbox_picker_view.js"></script>
+<script src="../js/services/dropbox/dropbox_picker.js"></script>
 <script>
 (async()=>{
  let checks=0;const check=(value,label)=>{if(!value)throw Error(label);checks++;};

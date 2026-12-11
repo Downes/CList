@@ -12,7 +12,7 @@ test('web-page choice is a view-only promise, blocks invalid overwrite, and uses
         renderPublicationSuccess: (...args) => successes.push(args), showStatusMessage() {},
         showErrorModal: (message, options) => errors.push({ message, ...options }),
     });
-    vm.runInContext(fs.readFileSync('js/web-page-view.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('js/publishing/web-page-view.js', 'utf8'), context);
     const view = context.window.CList.ui.webPagePublishing;
     assert.equal(view.readTitle(), 'Title');
     const pending = view.chooseVersion(false), controls = result.querySelectorAll('button');

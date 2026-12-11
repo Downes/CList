@@ -1,3 +1,4 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -39,7 +40,7 @@ function fixture() {
         fetchDecryptedKvRecordsByPrefix: async (prefix, encKey) =>
             records.filter(record => record.key.startsWith(prefix)).map(record => ({ key: record.key, value: JSON.parse(record.value) })),
     });
-    for (const name of ['collection-workflow', 'calendar']) vm.runInContext(fs.readFileSync('js/' + name + '.js', 'utf8'), ctx);
+    for (const name of ['collection-workflow', 'calendar']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), ctx);
     return { ctx, puts, removes, kvMap,
         setRecords: events => { records = events.map(event => ({ key: 'calendar:' + event.id, value: JSON.stringify(event) })); },
         failPut: err => failPut = err, failRemove: err => failRemove = err };

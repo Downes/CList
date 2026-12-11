@@ -1,6 +1,7 @@
+const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const context=vm.createContext({window:{CList:{keys:{SERVICE_TYPE_PREFERENCES:'fixture-service-type-preferences',UNRELATED_TEST_RECORD:'fixture-unrelated-record'}}},structuredClone});
-for(const name of ['service-preferences-state','service-preferences-workflow'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),context,{filename:name+'.js'});
+for(const name of ['service-preferences-state','service-preferences-workflow'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),context,{filename:name+'.js'});
 vm.runInContext(fs.readFileSync('tests/helpers/service-preferences-fixture.js','utf8'),context);
 let count=0;
 for(const [name,run] of vm.runInContext('servicePreferenceCases',context))test(name,{timeout:2000},()=>run((condition,message)=>{assert.ok(condition,message);count++;}));
@@ -11,11 +12,11 @@ test('audited service controls have one entry per type',()=>{
     assert.equal(types.filter(type=>type==='Etherpad').length,1);
 });
 test('pure policy requires no browser globals',()=>{
-    const pure=vm.createContext({structuredClone});vm.runInContext(fs.readFileSync('js/service-preferences-state.js','utf8'),pure);
+    const pure=vm.createContext({structuredClone});vm.runInContext(fs.readFileSync('js/accounts/service-preferences-state.js','utf8'),pure);
     assert.equal(pure.serviceTypeEnabled(pure.createServiceTypePreferences(),'Mastodon'),true);assert.equal('window' in pure,false);
 });
 test('encrypted preference metadata travels through existing account bundle operations',async()=>{
-    vm.runInContext(fs.readFileSync('js/account-transfer-workflow.js','utf8'),context);
+    vm.runInContext(fs.readFileSync('js/accounts/account-transfer-workflow.js','utf8'),context);
     const key=context.window.CList.keys.SERVICE_TYPE_PREFERENCES,prefs={clistServiceTypePreferences:1,disabledTypes:['Bluesky'],future:{keep:true}},rows=new Map([[key,'cipher:'+JSON.stringify(prefs)]]),destination=new Map();
     const deps={assert(){},auth:async()=> 'hash',digest:async()=> 'digest',now:()=> 'test',key:async()=> 'destination-key',derive:async()=> 'source-key',
         decrypt:async(_key,value)=>value.slice(7),encrypt:async(_key,value)=>'destination:'+value};
@@ -34,7 +35,7 @@ test('the preference body is not recognized as a service account',async()=>{
         {key:'account',value:'cipher:'+JSON.stringify({type:'Mastodon',title:'Account'})}
     ]}}};
     const accounts=vm.createContext({window:{CList:C},structuredClone,getSiteSpecificCookie:()=> 'token',decryptWithKey:async(_key,value)=>value.slice(7)});
-    for(const file of ['service-catalog','service-preferences-state','service-preferences-workflow','account-state'])vm.runInContext(fs.readFileSync('js/'+file+'.js','utf8'),accounts);
+    for(const file of ['service-catalog','service-preferences-state','service-preferences-workflow','account-state'])vm.runInContext(fs.readFileSync(scriptPath(file + '.js'),'utf8'),accounts);
     const result=await accounts.loadAccountRecords({storeUrl:site,token:'token',encKey:'mock-key'});
     assert.equal(result.length,1);assert.equal(result[0].key,'account');
 });

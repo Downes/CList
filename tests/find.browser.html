@@ -15,16 +15,16 @@ window.openLeftInterface = panel => document.getElementById('left-content').repl
 window.fetch = () => { throw Error('Unexpected API request'); };
 window.escapeHtml = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;');
 </script>
-<script src="../js/ui.js?v=2026-12-10.20"></script>
-<script src="../js/reader-state.js?v=2026-12-10.4"></script>
-<script src="../js/reader.js?v=2026-12-10.4"></script>
+<script src="../js/core/ui.js?v=2026-12-11.2"></script>
+<script src="../js/reader/reader-state.js?v=2026-12-11.2"></script>
+<script src="../js/reader/reader.js?v=2026-12-11.2"></script>
 <script>window.CList.ui.reader ||= {reset(){}};window.showModal=content=>{document.getElementById('generic-modal')?.remove();const modal=document.createElement('div');modal.id='generic-modal';modal.appendChild(content);document.body.appendChild(modal);};</script>
-<script src="../js/find-state.js?v=2026-11-19.1"></script>
-<script src="../js/find-view.js?v=2026-12-10.4"></script>
-<script src="../js/find.js?v=2026-12-10.4"></script>
-<script src="../js/search-provider-view.js?v=2026-11-20.2"></script>
-<script src="../js/openalex.js?v=2026-11-20.3"></script>
-<script src="../js/commons.js?v=2026-11-20.3"></script>
+<script src="../js/search/find-state.js?v=2026-12-11.2"></script>
+<script src="../js/search/find-view.js?v=2026-12-11.2"></script>
+<script src="../js/search/find.js?v=2026-12-11.2"></script>
+<script src="../js/search/search-provider-view.js?v=2026-12-11.2"></script>
+<script src="../js/search/providers/openalex/openalex.js?v=2026-12-11.2"></script>
+<script src="../js/search/providers/commons/commons.js?v=2026-12-11.2"></script>
 <script>
 (async () => {
  const check = (value,message) => { if (!value) throw Error(message); };
