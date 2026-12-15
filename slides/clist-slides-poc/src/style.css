@@ -418,3 +418,9 @@
 /* Object commands remain bound for shortcuts; their old upper-bar icons retire. */
 .clist-slides .toolbar > .slide-menu-bar:first-child > .clist-action-btn,
 .clist-slides .toolbar > .slide-menu-bar:first-child > .rule { display: none; }
+
+.clist-slides.shared-slide-reader { width: 100%; min-width: 0; }
+.clist-slides.shared-slide-reader nav { display: flex; align-items: center; gap: .75rem; margin-bottom: .75rem; }
+.clist-slides.shared-slide-reader .presenter-slide { position: relative; aspect-ratio: 16 / 9; overflow: hidden; container-type: inline-size; }
+
+.clist-slides.shared-slide-reader .presenter-slide .slide-object a { pointer-events: auto; }

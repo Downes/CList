@@ -22,6 +22,7 @@ function popupFixture() {
         schedule: callback => timers.push(callback), discussion: () => discussion,
         state: state => states.push(structuredClone(state)), error: error => errors.push(error.message), closed() {},
         async send(text, valid) { if (behavior.send) await behavior.send(); if (valid()) sent.push(text); },
+        async openInvitation(cardId,valid) { if(behavior.invitation) return await behavior.invitation(cardId,valid); if(valid())docs.push(cardId);return valid(); },
         async collaborate(valid) { if (behavior.collab) await behavior.collab(); if (valid()) docs.push('requested'); }
     });
     const flush = async () => { for (let i = 0; i < 20; i++) { while (queue.length) await queue.shift()(); await Promise.resolve(); } };
@@ -118,3 +119,19 @@ const p2pPopupCases = [
         check(f.send.disabled && chatBc === null && window.CList.state.chatPopup.phase === 'closed', 'owner close clears facade, client and safe state');
     }]
 ];
+
+
+p2pPopupCases.push(['shared document popup cards retain literal titles and acknowledge guarded opening',async check=>{
+ const f=popupFixture();f.main.open();f.createClient();await f.flush();
+ f.main.publish({type:'chat-invitation',cardId:'document-701',sender:'<b>Peer</b>',title:'<img src=x>',mode:'edit',format:'slides'});await f.flush();
+ const button=[...f.messages.querySelectorAll('button')].find(node=>node.textContent==='Open in CList');
+ check(!!button&&f.messages.textContent.includes('<img src=x>')&&!f.messages.querySelector('img'),'literal invitation card has CList action');
+ check(f.messages.textContent.includes('Slides document'),'format stays visible');
+ await f.click(button);check(f.docs[0]==='document-701'&&!button.disabled,'opaque card action reaches main and success releases button');
+ const command=f.channels[1].packets.find(packet=>packet.type==='open-shared-document');
+ check(command.cardId==='document-701'&&!('link'in command)&&!('secret'in command),'popup sends only opaque original card ID');
+ f.behavior.invitation=()=>false;await f.click(button);
+ check(f.messages.textContent.includes('not opened')&&!button.disabled,'expired or cancelled opening reports failure without automatic repeat');
+ const before=f.channels[1].packets.length;f.client().dispose();await f.click(button);
+ check(button.disabled&&f.channels[1].packets.length===before,'closed popup expires invitation controls');f.dispose();
+}]);

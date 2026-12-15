@@ -1,3 +1,4 @@
+import { createSlidePresentation } from './presentation.js'
 import { mountSlideFormat } from './slide-format.js'
 import { mountObjectFormat } from './object-format.js'
 import { mountSlideLinkPicker, validSlideLink as validLink } from './link-picker.js'
@@ -34,8 +35,6 @@ export function createSlideEditor(container, options = {}) {
 if (!(container instanceof HTMLElement)) throw new TypeError('A container element is required')
 const { Y, Editor, StarterKit, Collaboration, HocuspocusProvider, Link } = options.dependencies
 const { shapes: shapeCatalog, layouts: layoutCatalog, themes: themeCatalog } = prepareSlideCatalogs(options.catalogs)
-const fallbackShape = prepareSlideCatalogs().shapes.values().next().value
-const embeddedShapes = new WeakMap()
 const savedLayouts = new Map()
 const root = document.createElement('div')
 root.className = 'clist-slides app'
@@ -80,6 +79,9 @@ let notes = doc.getMap('slide-notes')
 let references = doc.getMap('clist_refs')
 let design = doc.getMap('slide-design')
 let slideViews = null, slideMenu = null, insertPickers = null, inPlaceCrop = null
+const presentation = createSlidePresentation({ getDocument: () => doc, Y, catalogs: options.catalogs, status })
+const { currentTheme, boxStyle, textStyle, objectLayer, imageCrop, cropImageSize, styleImage, shapeDefinition, drawShape, slideBackground, slideIds, safeImageSource, imageAspectRatio, presenterSlide } = presentation
+const orderedObjectIds = (id = activeSlide) => presentation.orderedObjectIds(id)
 let activeSlide = 'first'
 let selectedSlides = new Set(['first']), slideSelectionActive = 'first', slideAnchor = 'first'
 const views = new Map()
@@ -88,6 +90,7 @@ const thumbnailViews = new Map(), thumbnailObjectSlides = new Map(), thumbnailOb
 let thumbnailBoxIds = new WeakMap(), thumbnailTextIds = new WeakMap(), allThumbnailsDirty = true, thumbnailOrder = ''
 let provider = null
 let sharingResource = null
+const invitationDocuments = new WeakSet()
 let connected = false
 const selectedIds = new Set()
 let selected = null
@@ -241,11 +244,7 @@ function createView(id, box) {
   if (selected === id) node.classList.add('selected')
 }
 
-function currentTheme() {
-  const saved = design.get('theme')
-  if (saved) { try { return validateThemeDefinition(saved) } catch (error) { /* Invalid incoming themes use safe defaults. */ } }
-  return themeCatalog.values().next().value
-}
+
 function availableThemes() {
   const themes = new Map(themeCatalog)
   for (const [key, value] of design.entries()) {
@@ -281,54 +280,12 @@ function renderTheme() {
   }
 }
 
-function boxStyle(box) {
-  const theme = currentTheme()
-  const colour = (key, fallback) => /^#[0-9a-f]{6}$/i.test(box.get(key) || '') ? box.get(key) : fallback
-  const width = Number(box.get('borderWidth'))
-  return {
-    fill: box.get('fillEnabled') === true,
-    fillColour: colour('fillColour', box.get('kind') === 'shape' ? theme.fillColour : theme.background),
-    border: box.get('borderEnabled') === true,
-    borderColour: colour('borderColour', theme.borderColour),
-    width: Number.isFinite(width) && width >= 1 && width <= 20 ? width : 2,
-  }
-}
-function textStyle(box) {
-  const theme = currentTheme()
-  const size = Number(box.get('fontSize'))
-  const colour = box.get('textColour')
-  const align = box.get('textAlign')
-  return {
-    size: Number.isFinite(size) && size >= 8 && size <= 200 ? size : theme.fontSize,
-    colour: typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour) ? colour : theme.textColour,
-    align: ['left', 'center', 'right', 'justify'].includes(align) ? align : 'left',
-    family: Object.prototype.hasOwnProperty.call(fontFamilies, box.get('fontFamily')) ? box.get('fontFamily') : theme.fontFamily,
-  }
-}
-function objectLayer(box) {
-  const value = box.get('layer')
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0
-}
-function orderedObjectIds(slideId = activeSlide) {
-  return [...objects.keys()].filter(id => {
-    const box = objects.get(id)
-    return box instanceof Y.Map && (box.get('slide') || 'first') === slideId
-  }).sort((a, b) => objectLayer(objects.get(a)) - objectLayer(objects.get(b)) || a.localeCompare(b))
-}
-function imageCrop(box) {
-  const percent = key => {
-    const value = box.get(key)
-    return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50
-  }
-  return { fit: box.get('imageFit') === 'cover' ? 'cover' : 'contain', x: percent('cropX'), y: percent('cropY') }
-}
-function cropImageSize(box, image) {
-  const savedWidth = Number(box.get('cropImageWidth')), savedHeight = Number(box.get('cropImageHeight'))
-  if (savedWidth > 0 && savedHeight > 0) return { width: savedWidth, height: savedHeight }
-  const ratio = image?.naturalWidth > 0 ? image.naturalWidth / image.naturalHeight : Number(box.get('imageRatio')) || imageAspectRatio(box)
-  const width = Math.max(box.get('width'), box.get('height') * ratio)
-  return { width, height: width / ratio }
-}
+
+
+
+
+
+
 function freezeCropSize(box) {
   if (box.get('kind') !== 'image' || box.get('imageFit') !== 'cover') return
   const image = views.get([...objects.keys()].find(id => objects.get(id) === box))?.content.querySelector('img')
@@ -336,66 +293,13 @@ function freezeCropSize(box) {
   box.set('cropImageWidth', size.width)
   box.set('cropImageHeight', size.height)
 }
-function styleImage(image, box, canvasImage = false) {
-  const crop = imageCrop(box)
-  image.style.objectFit = 'contain'
-  image.style.objectPosition = crop.x + '% ' + crop.y + '%'
-  if (crop.fit === 'cover') {
-    image.style.objectFit = 'fill'
-    const size = cropImageSize(box, image)
-    image.style.position = 'absolute'
-    image.style.width = canvasImage ? (size.width / 12.8) + 'cqw' : (100 * size.width / box.get('width')) + '%'
-    image.style.height = canvasImage ? (size.height / 12.8) + 'cqw' : (100 * size.height / box.get('height')) + '%'
-    image.style.left = canvasImage ? ((box.get('width') - size.width) * crop.x / 1280) + 'cqw' : ((box.get('width') - size.width) * crop.x / box.get('width')) + '%'
-    image.style.top = canvasImage ? ((box.get('height') - size.height) * crop.y / 1280) + 'cqw' : ((box.get('height') - size.height) * crop.y / box.get('height')) + '%'
-  } else {
-    image.style.position = 'static'
-    image.style.width = image.style.height = '100%'
-    image.style.left = image.style.top = ''
-  }
-}
-function shapeDefinition(box) {
-  const embedded = box.get('shapeDefinition')
-  if (embedded && typeof embedded === 'object') {
-    if (!embeddedShapes.has(embedded)) {
-      try { embeddedShapes.set(embedded, validateShapeDefinition(embedded)) }
-      catch (error) {
-        console.error('Invalid saved shape definition:', error)
-        status('A saved shape definition is invalid; showing a fallback shape.', 'error')
-        embeddedShapes.set(embedded, fallbackShape)
-      }
-    }
-    return embeddedShapes.get(embedded)
-  }
-  return shapeCatalog.get(box.get('shapeType')) || fallbackShape
-}
+
+
 function shapeProperties(definition) {
   const { fillColour, borderColour, ...defaults } = definition.defaults
   return { kind: 'shape', shapeType: definition.id, shapeDefinition: structuredClone(definition), ...defaults }
 }
-function drawShape(svg, box) {
-  const ns = 'http://www.w3.org/2000/svg'
-  const width = Math.max(1, Number(box.get('width')) || 1), height = Math.max(1, Number(box.get('height')) || 1)
-  const appearance = boxStyle(box), definition = shapeDefinition(box)
-  const stroke = appearance.border ? Math.min(appearance.width, width, height) : 0
-  const [vx, vy, vw, vh] = definition.viewBox
-  svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height)
-  svg.setAttribute('preserveAspectRatio', 'none')
-  const group = document.createElementNS(ns, 'g')
-  group.setAttribute('transform', 'translate(' + stroke / 2 + ' ' + stroke / 2 + ') scale(' + Math.max(0.001, width - stroke) / vw + ' ' + Math.max(0.001, height - stroke) / vh + ') translate(' + -vx + ' ' + -vy + ')')
-  for (const element of definition.elements) {
-    const shape = document.createElementNS(ns, element.tag)
-    for (const [key, value] of Object.entries(element.attributes)) shape.setAttribute(key, String(value))
-    shape.setAttribute('fill', appearance.fill ? appearance.fillColour : 'none')
-    shape.setAttribute('stroke', appearance.border ? appearance.borderColour : 'none')
-    shape.setAttribute('vector-effect', 'non-scaling-stroke')
-    shape.style.strokeWidth = (100 * stroke / width) + 'cqw'
-    shape.setAttribute('stroke-linecap', 'round')
-    shape.setAttribute('stroke-linejoin', 'round')
-    group.append(shape)
-  }
-  svg.replaceChildren(group)
-}
+
 function applyGeometry(id) {
   const view = views.get(id)
   if (!view) return
@@ -436,19 +340,14 @@ function renderNotes() {
 $('speaker-notes').addEventListener('input', event => {
   if (!presenting) notes.set(activeSlide, event.target.value)
 })
-function slideBackground(id) {
-  const colour = backgrounds.get(id)
-  return typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour) ? colour : currentTheme().background
-}
+
 $('slide-background').addEventListener('change', event => {
   if (presenting) return
   const colour = event.target.value
   if (!/^#[0-9a-f]{6}$/i.test(colour)) return
   backgrounds.set(activeSlide, colour)
 })
-function slideIds() {
-  return pages.size ? [...pages.keys()].sort((a, b) => (pages.get(a) - pages.get(b)) || a.localeCompare(b)) : ['first']
-}
+
 function indexThumbnailObject(id) {
   const previous = thumbnailObjectSlides.get(id), box = objects.get(id)
   if (previous !== undefined) {
@@ -1250,9 +1149,7 @@ function deleteSlides(targets) {
 $('save-layout').disabled = typeof options.onSaveLayout !== 'function'
 $('save-layout').addEventListener('click', () => options.onSaveLayout?.())
 
-function safeImageSource(value) {
-  return typeof value === 'string' && /^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(value) ? value : ''
-}
+
 async function readImageFile(file) {
   if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) throw new Error('Choose a PNG, JPEG, GIF, or WebP image.')
   const source = await new Promise((resolve, reject) => {
@@ -1652,10 +1549,7 @@ function startImageCrop() {
   }})
 }
 $('crop-image').addEventListener('click',startImageCrop)
-function imageAspectRatio(box) {
-  const ratio = Number(box.get('aspectRatio'))
-  return Number.isFinite(ratio) && ratio > 0 ? ratio : Number(box.get('width')) / Number(box.get('height')) || 1
-}
+
 function fitImageSize(width, ratio, maxWidth, maxHeight) {
   const maximum = Math.min(maxWidth, maxHeight * ratio)
   const actual = Math.max(Math.min(maximum, Math.max(1, ratio)), Math.min(maximum, width))
@@ -2061,21 +1955,23 @@ function disconnect() {
   status('Local only')
   $('connect').textContent = 'Connect'
 }
-async function connect() {
+async function connect(sharedTarget = null, current = () => true, localDraft = null) {
+  if (sharedTarget && !sharedTarget.owner) invitationDocuments.add(doc)
   disconnect()
   const attempt = connectionAttempt,shareSession=options.captureSession?.()
   try {
-    const url = $('server-url').value.trim()
-    let name = $('doc-name').value.trim()
+    const url = sharedTarget ? sharedTarget.wsUrl : $('server-url').value.trim()
+    let name = sharedTarget ? sharedTarget.docId : $('doc-name').value.trim()
     if (!/^wss?:\/\//i.test(url) || !name) throw new Error('Enter a WebSocket URL and document name')
-    if (options.resolveDocumentName) name = await options.resolveDocumentName(name)
-    if (attempt !== connectionAttempt) return
+    if (!sharedTarget && options.resolveDocumentName) name = await options.resolveDocumentName(name, {localDraft,server:url})
+    const metadata = !sharedTarget && options.prepareDocument ? await options.prepareDocument({docId:name,wsUrl:url,localDraft,title:options.presentationTitle?.() || 'Untitled presentation',current:()=>attempt === connectionAttempt && current()}) : null
+    if (attempt !== connectionAttempt || !current()) return false
     $('doc-name').value = name
-    const parameters = typeof options.parameters === 'function' ? options.parameters() : options.parameters
+    const parameters = sharedTarget && !sharedTarget.owner ? {} : typeof options.parameters === 'function' ? options.parameters() : options.parameters
     // Local edits are retained and merged on sync.
     provider = new HocuspocusProvider({
       url, name, document: doc,
-      token: options.token || $('token').value || undefined,
+      token: sharedTarget && !sharedTarget.owner ? sharedTarget.authorization.token : options.token || $('token').value || undefined,
       parameters: parameters || {},
       onStatus: ({ status: state }) => {
         if (attempt === connectionAttempt) status(state === 'connected' ? 'Synchronizing...' : state)
@@ -2083,7 +1979,7 @@ async function connect() {
       onSynced: ({ state }) => {
         if (attempt !== connectionAttempt || state === false) return
         connected = true
-        if (options.seed !== false) seedIfEmpty()
+        if (!sharedTarget && options.seed !== false) seedIfEmpty()
         status('Synced', 'connected')
       },
       onAuthenticationFailed: ({ reason } = {}) => {
@@ -2098,15 +1994,26 @@ async function connect() {
         if (attempt === connectionAttempt) { connected = false; status('Disconnected', 'error') }
       },
     })
-    sharingResource={docId:name,server:url,owner:provider,document:doc,session:shareSession}
+    sharingResource=sharedTarget && !sharedTarget.owner ? null : {docId:name,server:url,owner:provider,document:doc,metadata:sharedTarget?.document||metadata,session:shareSession}
     $('connect').textContent = 'Disconnect'
     status('Connecting...')
+    return true
   } catch (err) {
     if (attempt !== connectionAttempt) return
     console.error('Slides connection failed:', err)
     disconnect()
     status(err.message, 'error')
+    if (sharedTarget || localDraft) throw err
+    return false
   }
+}
+async function prepareSharing(current = () => true) {
+  if (!current()) return false
+  if (sharingResource && provider === sharingResource.owner && doc === sharingResource.document) return true
+  if (invitationDocuments.has(doc)) throw new Error('Invitation forwarding is not available yet. Use the original editing link.')
+  if (!options.prepareDocument) throw new Error('Sharing could not be prepared. The local slides were kept.')
+  const original = doc
+  return connect(null, () => doc === original && current(), original)
 }
 function reportConnectionError(err) {
   console.error('Slides connection failed:', err)
@@ -2227,50 +2134,7 @@ root.addEventListener('change', historyBoundary, true)
 root.addEventListener('change', historyBoundary)
 root.addEventListener('keydown', onHistoryKey, true)
 
-function presenterSlide(id, targetDocument) {
-  const preview = targetDocument.createElement('div')
-  preview.className = 'slide presenter-slide'
-  preview.style.backgroundColor = slideBackground(id)
-  preview.setAttribute('aria-label', 'Slide preview')
-  for (const key of orderedObjectIds(id)) {
-    const box = objects.get(key), node = targetDocument.createElement('div'), content = targetDocument.createElement('div')
-    node.className = box.get('kind') === 'shape' ? 'slide-object shape-object' : box.get('kind') === 'image' ? 'slide-object image-object' : 'slide-object'
-    node.style.left = (100 * box.get('x') / SW) + '%'
-    node.style.top = (100 * box.get('y') / SH) + '%'
-    node.style.width = (100 * box.get('width') / SW) + '%'
-    node.style.height = (100 * box.get('height') / SH) + '%'
-    node.style.transform = 'rotate(' + (Number(box.get('rotation')) || 0) + 'deg)'
-    node.style.zIndex = String(orderedObjectIds(id).indexOf(key))
-    if (box.get('kind') === 'image') {
-      content.className = 'image-content'
-      const image = targetDocument.createElement('img')
-      image.src = safeImageSource(box.get('source'))
-      image.alt = typeof box.get('alt') === 'string' ? box.get('alt') : ''
-      styleImage(image, box, true)
-      content.append(image)
-    } else if (box.get('kind') === 'shape') {
-      content.className = 'shape-content'
-      const svg = targetDocument.createElementNS('http://www.w3.org/2000/svg', 'svg')
-      drawShape(svg, box)
-      content.append(svg)
-    } else {
-      content.className = 'text-content'
-      const format = textStyle(box), appearance = boxStyle(box), text = targetDocument.createElement('div')
-      node.style.setProperty('--slide-font-size', (format.size / 12.8) + 'cqw')
-      node.style.fontFamily = fontFamilies[format.family]
-      node.style.color = format.colour
-      node.style.textAlign = format.align
-      content.style.backgroundColor = appearance.fill ? appearance.fillColour : 'transparent'
-      content.style.border = appearance.border ? (appearance.width / 12.8) + 'cqw solid ' + appearance.borderColour : 'none'
-      text.className = 'tiptap'
-      text.append(renderPresenterText(doc.getXmlFragment('slide-text-' + key), targetDocument))
-      content.append(text)
-    }
-    node.append(content)
-    preview.append(node)
-  }
-  return preview
-}
+
 function powerPointModel() {
   // Capture the entire deck before any asynchronous library/image loading.
   return {
@@ -2429,6 +2293,18 @@ insertPickers = mountInsertPickers({ root, shapes: [...shapeCatalog.values()], r
   },
   log: error => console.error('Slides insertion failed:',error),
 })
+if (typeof options.onShare === 'function') {
+  const button = document.createElement('button'); button.className = 'btn btn-small'
+  button.textContent = 'Share'; button.title = 'Share this presentation'; button.dataset.control = 'share'
+  button.addEventListener('click', async () => {
+    if (button.disabled) return
+    button.disabled = true
+    try { await options.onShare() }
+    catch (error) { console.error('Could not share slides:', error); status('Could not share slides: ' + error.message, 'error') }
+    finally { if (root.isConnected) button.disabled = false }
+  })
+  root.querySelector('.tools').append(button)
+}
 slideMenu = mountSlideMenu(root, () => !presenting, () => { try { insertPickers.shape() } catch (error) { status('Could not open shape picker: '+error.message,'error') } })
 imageHandleMode = mountImageHandleMode(root, () => !presenting, () => stopDrag())
 objectFormatting = mountObjectFormat(root)
@@ -2530,11 +2406,24 @@ return {
   importPowerPoint,
   exportPowerPoint: () => exportPowerPoint(powerPointModel()),
   exportPdf: () => openSlidePrintView({ slideIds: slideIds(), renderSlide: presenterSlide, title: options.presentationTitle?.() || $('doc-name').value || 'CList presentation' }),
-  snapshot, loadSnapshot, importContent, getReferences, addReferences, connect, disconnect, createSavedLayout, registerSavedLayout, removeSavedLayout,
+  async openSharedDocument(target, current = () => true) {
+    if (!current()) return false
+    if (target.mode !== 'edit' || (!target.owner && (target.authorization?.kind !== 'invitation' || target.authorization.role !== 'edit' || !target.authorization.token?.startsWith('clist-invite-v1:')))) throw new Error('This invitation does not allow slide editing.')
+    target = {...target,...(target.authorization?{authorization:{...target.authorization}}:{})}
+    disconnect()
+    const blank = new Y.Doc()
+    try { const bytes = Y.encodeStateAsUpdate(blank); let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte); loadSnapshot({format:'clist-slides-yjs-v1',document:target.docId,update:btoa(binary)}) } finally { blank.destroy() }
+    return connect(target, current)
+  },
+  prepareSharing, snapshot, loadSnapshot, importContent, getReferences, addReferences, connect, disconnect, createSavedLayout, registerSavedLayout, removeSavedLayout,
   setView: mode => slideViews.setMode(mode),
   get viewMode() { return slideViews.mode },
   get document() { return doc },
   getSharing() {const source=sharingResource;if(!source||provider!==source.owner||(options.sessionCurrent&&!options.sessionCurrent(source.session)))return null;return {docId:source.docId,server:source.server,title:source.docId,current:()=>provider===source.owner&&doc===source.document&&(!options.sessionCurrent||options.sessionCurrent(source.session))}},
+  captureConnectionCurrent() {
+    const original = provider, sourceDoc = doc, session = options.captureSession?.()
+    return () => !!original && provider === original && doc === sourceDoc && (!options.sessionCurrent || options.sessionCurrent(session))
+  },
   get connected() { return connected },
   destroy() {
     inPlaceCrop?.destroy()

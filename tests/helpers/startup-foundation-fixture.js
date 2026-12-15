@@ -3,9 +3,9 @@
 const foundationAccountTypes=window.CList.serviceCatalog.listAccountTypes();
 function foundationGate(){let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};}
 async function foundationFlush(){for(let i=0;i<60;i++)await Promise.resolve();}
-function foundationFixture({guest=false,local=false,groups=null}={}) {
+function foundationFixture({guest=false,local=false,groups=null,earlyAccounts=false}={}) {
     const C=window.CList,calls=[],errors=[],states=[],behavior={},records=new Map();
-    let now=Date.now(),runtime=false,storage=false,startup,session,retry;
+    let now=Date.now(),runtime=false,storage=false,controls=false,startup,session,retry;
     C.config={flaskSiteUrl:local?'http://local.clist':'https://foundation.invalid'};
     C.state={authEpoch:0,username:'none'};C.accounts=[];C.schemas={};
     C.keys={SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN:'token',USERNAME:'username',TOKEN_EXPIRES:'expires',EDITOR_DRAFT_PREFIX:'draft:',LOGOUT_MESSAGE:'notice'};
@@ -23,16 +23,16 @@ function foundationFixture({guest=false,local=false,groups=null}={}) {
     const view={
         guest(){C.accounts=[];C.state.username='none';calls.push('guest');startup.sessionKnown();},
         authenticated(){C.state.username=cookies.get('username');calls.push('identity');startup.sessionKnown();},
-        accounts(accounts){if(!runtime)throw Error('Account UI before runtime');C.accounts=accounts;calls.push('account-view');},
+        accounts(accounts){if(!(earlyAccounts?controls:runtime))throw Error('Account UI before its controls');C.accounts=accounts;calls.push('account-view');},
         failed(message,action){errors.push(message);retry=action;},notice(message){calls.push('notice:'+message);}
     };
     session=createSessionLifecycle({
         keys:C.keys,server:()=>C.config.flaskSiteUrl,local:()=>local,epoch:()=>C.state.authEpoch,now:()=>now,
         cookie:(_site,key)=>cookies.get(key)||null,deleteCookie:(_site,key)=>cookies.delete(key),
         get:key=>store.get(key)||null,set:(key,value)=>store.set(key,value),remove:key=>store.delete(key),listKeys:()=>[...store.keys()],
-        getKey:async()=>{if(behavior.key)throw Error('Key import failed');return 'imported-key';},
+        getKey:async()=>{if(behavior.key)throw Error('Key import failed');if(behavior.keyPending)await behavior.keyPending;return 'imported-key';},
         captureReconciliation:current=>captureAccountReconciliation(current),reconcile:reconcileAccountRecords,
-        prepareAccounts:()=>startup.whenFoundationReady(),prepareAccountView:()=>startup.whenFeaturesReady(),
+        prepareAccounts:()=>startup.whenFoundationReady(),prepareAccountView:()=>earlyAccounts?startup.whenAccountViewReady():startup.whenFeaturesReady(),
         disabledTypes:()=>serviceTypeDisabledTypes(),
         accountDiscoverySettled(types,disabled){calls.push('discovery-settled');startup.accountDiscoverySettled(types,disabled);},
         load:input=>loadAccountRecords(input),parse:account=>JSON.parse(account.value),
@@ -42,11 +42,13 @@ function foundationFixture({guest=false,local=false,groups=null}={}) {
     startup=createAppStartup({groups:groups||[
         {id:'catalog',foundation:true,requires:[],scripts:['catalog.js']},
         {id:'storage',foundation:true,requires:['catalog'],scripts:['storage.js']},
+        ...(earlyAccounts?[{id:'account-controls',requires:['storage'],scripts:['account-controls.js']}]:[]),
         {id:'runtime',requires:['storage'],scripts:['runtime.js']}
     ],accountTypes:()=>accountRecordTypes(C.accounts),disabledTypes:()=>serviceTypeDisabledTypes(),state:state=>states.push(state),lock:()=>calls.push('lock'),unlock:()=>calls.push('unlock'),mark(){},
         restoreSession:()=>session.restore(),settleSession:()=>session.whenRestored(),restoreLayout(){},
         paint:async()=>calls.push('paint'),yield:async()=>{},
-        loadScript:async url=>{calls.push('script:'+url);if(behavior.script)await behavior.script(url);if(url==='storage.js')storage=true;if(url==='runtime.js')runtime=true;},
+        signedInGroups:()=>earlyAccounts&&!guest?['account-controls']:[],accountsReady:()=>calls.push('account-controls-ready'),
+        loadScript:async url=>{calls.push('script:'+url);if(behavior.script)await behavior.script(url);if(url==='storage.js')storage=true;if(url==='account-controls.js')controls=true;if(url==='runtime.js')runtime=true;},
         complete:()=>calls.push('complete'),callbackError:error=>errors.push(error.message),
         failure(error,action){errors.push(error.message);behavior.scriptRetry=action;}
     });
@@ -55,6 +57,73 @@ function foundationFixture({guest=false,local=false,groups=null}={}) {
         start:()=>startup.start(),retryRead:()=>retry(),expire:()=>{now+=120000;}};
 }
 const foundationCases=[
+    ['saved accounts precede a stalled configured service implementation',async check=>{
+        const service=foundationGate();
+        const f=foundationFixture({earlyAccounts:true,groups:[
+            {id:'storage',foundation:true,requires:[],scripts:['storage.js']},
+            {id:'account-controls',requires:['storage'],scripts:['account-controls.js']},
+            {id:'mastodon',accountType:'Mastodon',requires:['storage'],scripts:['mastodon.js']},
+            {id:'runtime',requires:['storage'],scripts:['runtime.js']}
+        ]});
+        f.behavior.script=url=>url==='mastodon.js'?service.promise:Promise.resolve();
+        const run=f.start();await foundationFlush();
+        check(f.C.accounts[0]?.key==='original','Saved account list installed during stalled service request');
+        check(f.calls.includes('account-controls-ready'),'Account controls ready during service preparation');
+        check(f.calls.indexOf('account-view')<f.calls.indexOf('script:mastodon.js'),'Account display precedes service request');
+        check(!f.calls.includes('unlock'),'Full readiness still waits service implementation');
+        service.resolve();check(await run===true,'Startup completes after service release');
+    }],
+
+    ['service-only readiness keeps configured dependencies without unrelated common code',async check=>{
+        const plan=createFeaturePlan([
+            {id:'base',requires:[],scripts:['base.js']},
+            {id:'background',requires:[],scripts:['background.js']},
+            {id:'mastodon',accountType:'Mastodon',requires:['base'],scripts:['mastodon.js']},
+            {id:'bluesky',accountType:'Bluesky',requires:['base'],scripts:['bluesky.js']}
+        ]);
+        const selected=plan.forAccountTypes(['Mastodon','Bluesky'],['Bluesky'],{servicesOnly:true});
+        check(JSON.stringify(selected.ids)===JSON.stringify(['base','mastodon']),'Dependencies kept, disabled and unrelated roots excluded');
+        check(plan.forAccountTypes(null,[],{servicesOnly:true}).scripts.length===3,'Unknown account selection remains conservative');
+    }],
+    ['already registered controls do not queue behind a pending background download',async check=>{
+        const background=foundationGate(),calls=[];
+        const loader=createFeatureLoader([{id:'ready',requires:[],scripts:['ready.js']},{id:'background',requires:[],scripts:['background.js']}],{
+            loadScript:async url=>{calls.push(url);if(url==='background.js')await background.promise;}
+        });
+        await loader.loadGroups(['ready']);const pending=loader.loadGroups(['background']);await foundationFlush();
+        let ready=false;const cached=loader.loadGroups(['ready']).then(()=>{ready=true;});await foundationFlush();
+        check(ready,'Registered controls immediately available');
+        background.resolve();await pending;await cached;
+        check(calls.filter(url=>url==='ready.js').length===1,'No duplicate registration');
+    }],
+    ['restored account registry and controls precede stalled background runtime',async check=>{
+        for(const local of [false,true]){
+            const f=foundationFixture({local,earlyAccounts:true}),runtime=foundationGate();
+            f.behavior.script=url=>url==='runtime.js'?runtime.promise:Promise.resolve();
+            const run=f.start();await foundationFlush();
+            check(f.C.accounts[0]?.key==='original','Validated accounts installed before background completes');
+            check(f.calls.indexOf('account-view')<f.calls.indexOf('script:runtime.js'),'Account UI precedes unrelated code');
+            check(f.calls.includes('account-controls-ready')&&!f.calls.includes('unlock'),'Account controls ready, other tools locked');
+            check(f.C.state.sessionLifecycle.phase==='ready','Captured session restoration settled');
+            runtime.resolve();check(await run===true,'Full startup still completes');
+        }
+    }],
+    ['session replacement during early control loading rejects captured accounts',async check=>{
+        const f=foundationFixture({earlyAccounts:true}),controls=foundationGate();
+        f.behavior.script=url=>url==='account-controls.js'?controls.promise:Promise.resolve();
+        const run=f.start();await foundationFlush();f.cookies.set('token','replacement');controls.resolve();await run;
+        check(f.C.accounts.length===0&&!f.calls.includes('account-view'),'Old account data not installed');
+    }],
+    ['shell and foundation do not wait for key validation or claim signed-in UI',async check=>{
+        for(const local of [false,true]){
+            const f=foundationFixture({local}),key=foundationGate();f.behavior.keyPending=key.promise;
+            const run=f.start();await foundationFlush();
+            check(f.states.some(state=>state.phase==='shell-ready')&&f.calls.includes('paint'),'Shell ready and paint during stalled key');
+            check(f.calls.includes('script:storage.js'),'Foundation downloaded despite stalled key');
+            check(!f.calls.includes('identity')&&!f.calls.includes('account-view')&&!f.calls.includes('unlock'),'No authentication/account/UI claim from local hint');
+            key.resolve();check(await run===true&&f.calls.includes('unlock'),'Validation and account discovery still complete normally');
+        }
+    }],
     ['captured accounts are read after foundation and before service code',async check=>{
         for(const local of [false,true]){
             const f=foundationFixture({local});check(await f.start()===true,'Startup completes');
@@ -140,3 +209,16 @@ const foundationCases=[
         check(f.calls.includes('script:runtime.js'),'Cancelled discovery does not strand loader');
     }]
 ];
+
+foundationCases.push(['production account prerequisites exclude deferred tools but keep explicit dependencies',async check=>{
+ const plan=createFeaturePlan(foundationProductionGroups);
+ const early=plan.resolve(['account-management']);
+ check(plan.foundation.scripts.length===8,'Eight catalog/storage foundation scripts');
+ check(early.scripts.length===11,'Account-management closure has eleven feature scripts');
+ for(const group of ['external-libraries','account-transfer','references']){
+  const files=plan.resolve([group]).scripts;
+  check(files.every(url=>!early.scripts.includes(url)),'Accounts do not require '+group);
+ }
+ const editor=plan.resolve(['editor-framework']);
+ check(plan.resolve(['references']).scripts.every(url=>editor.scripts.includes(url)),'Explicit editor dependency still prepares references');
+}]);

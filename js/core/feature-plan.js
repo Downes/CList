@@ -59,11 +59,11 @@ function createFeaturePlan(input) {
     if (foundation.scripts.some((url,index) => all.scripts[index] !== url)) {
         throw featurePlanError('Foundation groups must form a dependency-closed prefix of feature loading.');
     }
-    const forAccountTypes = (types, disabledTypes = []) => {
+    const forAccountTypes = (types, disabledTypes = [], { servicesOnly = false } = {}) => {
         if (types !== null && (!Array.isArray(types) || types.some(type => typeof type !== 'string'))) throw featurePlanError('Invalid account type selection.');
         if (disabledTypes !== null && (!Array.isArray(disabledTypes) || disabledTypes.some(type => typeof type !== 'string'))) throw featurePlanError('Invalid disabled service types.');
         const enabled = new Set(types || []), disabled = new Set(disabledTypes || []);
-        return resolve(ids.filter(id => (!groups.get(id).accountType && !groups.get(id).onDemand)
+        return resolve(ids.filter(id => (!servicesOnly && !groups.get(id).accountType && !groups.get(id).onDemand)
             || (groups.get(id).accountType && disabledTypes !== null && !disabled.has(groups.get(id).accountType)
                 && (types === null || enabled.has(groups.get(id).accountType)))));
     };

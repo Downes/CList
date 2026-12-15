@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Scoped Text editor readiness</title>
+<h1>Scoped Text editor readiness</h1>
+<p>Real readiness controller with synthetic session/loader. No editor mounting or service writes. Check actual typing, drafts, references and switching in normal CList.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/editors/editor-switch.js?v=2026-12-14.5"></script>
+<script src="helpers/text-editor-partial-fixture.js?v=2026-12-14.5"></script>
+<script>(async()=>{let count=0;try{await textEditorPartialCases((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.stack;}})();</script>

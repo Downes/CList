@@ -10,7 +10,7 @@ test('actual invite bridge passes row ownership through the opening API',async()
  await vm.runInContext(`(async()=>{
   const f=cardsFixture(true);let guard;
   window.openCollabInvite=async(invite,current)=>{guard=current;};
-  const row=f.invite({docId:'original'},'Peer');await f.button(row,'Open in Collab').onclick();
+  const row=f.invite({docId:'original'},'Peer');await f.button(row,'Open in CList').onclick();
   if(typeof guard!=='function'||!guard())throw Error('Missing live caller guard');
   row.remove();if(guard())throw Error('Removed row still owns opening');f.dispose();
  })()`,ctx);

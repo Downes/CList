@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Sharing settings diagnostic</title>
+<link rel="stylesheet" href="../css/interface.css">
+<h1>Sharing settings diagnostic</h1>
+<p>Real Share controller/view/transport, announcement composer and modal shell. Simulated 404 then recovery. No external service, clipboard, access changes or publishing. This does not reproduce your live document/session.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/services/collab/collab_share_requests.js?v=2026-12-11.3"></script>
+<script src="../js/services/collab/collab_share_view.js?v=2026-12-11.3"></script>
+<script src="../js/services/collab/collab_share.js?v=2026-12-11.3"></script>
+<script src="../js/services/collab/collab_composer_view.js?v=2026-12-11.3"></script>
+<script src="../js/services/collab/collab_composer.js?v=2026-12-11.3"></script>
+<script src="helpers/sharing-settings-diagnostic-fixture.js?v=2026-12-11.3"></script>
+<script>
+window.escapeHtml=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+(async()=>{let count=0;try{
+    const response=await fetch('../js/core/interface.js?v=2026-12-14.1');if(!response.ok)throw Error('Modal shell unavailable');
+    const source=await response.text();
+    window.showModal=new Function(source.slice(source.indexOf('function showModal('),source.indexOf('function showStackedModal('))+';return showModal;')();
+    await runSharingSettingsDiagnostic((ok,label)=>{if(!ok)throw Error(label);count++;});
+    document.getElementById('result').textContent='PASS: '+count+' checks';
+}catch(error){document.getElementById('result').textContent='FAIL: '+error.stack;}})();
+</script>

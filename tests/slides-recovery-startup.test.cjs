@@ -6,7 +6,7 @@ const vm = require('node:vm')
 function setup(loading = false) {
     const source = readFileSync('js/editors/slides/slides.js', 'utf8')
     const start = source.indexOf('initialize: async () => {') + 'initialize: '.length
-    let initialize = source.slice(start, source.indexOf('\n        getSharing:', start)).trim().replace(/,$/, '')
+    let initialize = source.slice(start, source.indexOf('\n        openSharedDocument:', start)).trim().replace(/,$/, '')
     initialize = initialize.replace(/await import\('\.\.\/\.\.\/\.\.\/slides\/clist-slides-poc\/clist\.js(?:\?v=[^']+)?'\)/, 'await editorModule()')
         .replace(/await import\('\.\/slides-recovery\.js\?v=\d+'\)/, 'await recoveryModule()')
     const timers = [], errors = [], container = { style: {} }, titleRow = { style: {} }
@@ -18,7 +18,7 @@ function setup(loading = false) {
         editorModule: async () => ({ mountCListSlides: async () => ({}) }),
         recoveryModule: async () => ({ createSlideRecovery: () => ({ start: async () => { context.modal = 'recovery-dialog' } }) }),
         refreshSavedLayouts: async () => {}, loadPredefinedContent: async () => { context.pendingContent = null },
-        showStatusMessage() {}, showErrorModal: error => errors.push(error),
+        shareSlides() {}, showStatusMessage() {}, showErrorModal: error => errors.push(error),
         setTimeout: callback => timers.push(callback), console,
     })
     vm.runInContext('this.initialize = ' + initialize, context)

@@ -2,6 +2,16 @@ function createCollabConnectionView(target, doc = document) {
     const status = target.statusElement, who = doc.getElementById('collab-who');
     const currentNode = (node, id) => !!node?.isConnected && doc.getElementById(id) === node;
     return {
+        stageEditor() {
+            const element=doc.createElement('div');
+            return {element,
+                commit(){
+                    if(!currentNode(target.element,'tiptap-editor'))throw Error('The original editor surface changed.');
+                    target.element.replaceChildren(...Array.from(element.childNodes));
+                },
+                discard(){element.replaceChildren();}
+            };
+        },
         status(value) { if (currentNode(status, 'collab-status')) status.textContent = value; },
         awareness(states) {
             if (!currentNode(who, 'collab-who')) return;

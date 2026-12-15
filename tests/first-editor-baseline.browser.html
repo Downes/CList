@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CList first-editor observation</title>
+<style>body{font:16px/1.5 system-ui;margin:16px}iframe{width:100%;height:70vh;border:1px solid #999}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<h1>CList first-editor observation</h1>
+<p>Use a fresh private guest window. Set Firefox Regular 3G and Disable Cache. Start observation, wait for Guest ready, then click Editor and select HTML (TinyMCE) inside the frame. Once it opens, type a few words to confirm it works, then Stop and Copy results. For Text, repeat in a fresh frame without opening HTML first.</p>
+<p>This page observes normal CList; it never clicks controls, reads content or clears storage. Frame/timing overhead and desktop hardware limit comparisons with real mobile use. Code/dependency/ready marks do not prove painting or successful typing. Library assets may continue loading after its dependency mark. Labels do not configure throttling or cache.</p>
+<label>Run label <select id="label"><option>Throttled guest</option><option>Cold guest</option><option>Warm guest</option><option>Mobile guest over 5G</option></select></label>
+<button id="run">Start observation</button><button id="stop" disabled>Stop observing</button><button id="copy" disabled>Copy results</button>
+<p id="status" role="status">Ready.</p><pre id="result"></pre><iframe id="app" title="Normal CList"></iframe>
+<script>
+const frame=document.getElementById('app'),result=document.getElementById('result'),status=document.getElementById('status');
+const run=document.getElementById('run'),stop=document.getElementById('stop'),copy=document.getElementById('copy');
+let report=null,timer=null,started=0,previousDocument=null,observedDocument=null,detach=null;
+const round=value=>Math.round(value*10)/10;
+function resources(entries,cutoff=Infinity){const selected=entries.filter(e=>e.responseEnd<=cutoff);return{observed:selected.length,scripts:new Set(selected.filter(e=>e.initiatorType==='script'||/\.js$/i.test(e.name.split(/[?#]/,1)[0])).map(e=>e.name)).size,knownTransferBytes:selected.reduce((n,e)=>n+(e.transferSize||0),0),knownDecodedBodyBytes:selected.reduce((n,e)=>n+(e.decodedBodySize||0),0)};}
+function finish(message){detach?.();detach=null;observedDocument=null;if(timer!==null)clearInterval(timer);timer=null;run.disabled=false;stop.disabled=true;copy.disabled=!report;status.textContent=message;}
+function observe(win,doc){if(observedDocument===doc)return;detach?.();observedDocument=doc;
+ const click=event=>{const button=event.target.closest?.('button');if(!event.isTrusted||report.menuRequestedAtMs!==null||win.CList?.state?.appStartup?.phase!=='guest-ready'||button?.id!=='editor-indicator'||doc.getElementById(button.id)!==button||button.disabled)return;
+ report.menuRequestedAtMs=round(win.performance.now());report.resourcesBeforeMenu=resources(win.performance.getEntriesByType('resource'));};
+ doc.addEventListener('click',click,true);detach=()=>doc.removeEventListener('click',click,true);
+}
+// Fixed surface geometry only. Never inspect textarea/iframe bodies or titles.
+function editorSurface(win,doc){
+ const box=node=>{if(!node)return null;const rect=node.getBoundingClientRect?.();const style=win.getComputedStyle?.(node);return{connected:!!node.isConnected,display:style?.display||null,visibility:style?.visibility||null,x:rect?round(rect.x):null,y:rect?round(rect.y):null,width:rect?round(rect.width):null,height:rect?round(rect.height):null,scrollTop:typeof node.scrollTop==='number'?round(node.scrollTop):null,scrollHeight:typeof node.scrollHeight==='number'?round(node.scrollHeight):null,overflowY:style?.overflowY||null};};
+ const editor=win.tinymce?.get?.('write-column');
+ return{viewport:{width:win.innerWidth||null,height:win.innerHeight||null},initialized:editor?.initialized===true,hidden:typeof editor?.isHidden==='function'?editor.isHidden():null,
+  writePane:box(doc.getElementById('write-pane')),editorArea:box(doc.getElementById('write-editor-area')),
+  content:box(doc.getElementById('write-pane-content')),htmlRoot:box(doc.getElementById('tinymceEditorDiv')),
+  tinyContainer:box(editor?.getContainer?.()),iframe:box(editor?.iframeElement)};
+}
+function sample(){try{
+ if(Date.now()-started>120000){finish('Observation ended after 120 seconds; this is not PASS/FAIL.');return;}
+ const win=frame.contentWindow,doc=frame.contentDocument;if(!doc||doc===previousDocument||win.location.pathname!==new URL('../',location.href).pathname)return;
+ observe(win,doc);const perf=win.performance;perf.setResourceTimingBufferSize?.(2000);const entries=perf.getEntriesByType('resource');
+ const marks=name=>perf.getEntriesByName('clist:'+name,'mark');const mark=name=>marks(name).at(-1)?.startTime;
+ report.startupPhase=win.CList?.state?.appStartup?.phase||'not observed';report.resources=resources(entries);report.elapsedMs=round(perf.now());
+ for(const [field,name]of [['guestAuthReadyMs','guestAuthReady'],['guestIdleReadyMs','guestIdleReady'],['featuresReadyMs','featuresReady']]){const value=mark(name);if(value!==undefined)report[field]=round(value);}
+ const field=doc.getElementById('app-feature-scripts');if(field){const groups=JSON.parse(field.textContent);const url=groups.flatMap(g=>g.scripts).find(url=>url.startsWith('js/editors/editor-switch.js?'));const version=url?new URL(url,win.location.href).searchParams.get('v'):null;if(/^\d{4}-\d{2}-\d{2}\.\d+$/.test(version||''))report.editorScriptVersion=version;const htmlUrl=groups.flatMap(g=>g.scripts).find(url=>url.startsWith('js/editors/html/tinymce.js?'));const htmlVersion=htmlUrl?new URL(htmlUrl,win.location.href).searchParams.get('v'):null;if(/^\d{4}-\d{2}-\d{2}\.\d+$/.test(htmlVersion||''))report.htmlScriptVersion=htmlVersion;const externalUrl=groups.flatMap(g=>g.scripts).find(url=>url.startsWith('js/core/external-libraries.js?'));const externalVersion=externalUrl?new URL(externalUrl,win.location.href).searchParams.get('v'):null;if(/^\d{4}-\d{2}-\d{2}\.\d+$/.test(externalVersion||''))report.externalScriptVersion=externalVersion;}
+ if(report.menuRequestedAtMs!==null&&!report.firstEditor){
+ const requests=['Text','HTML'].flatMap(name=>marks('localEditor'+name+'Requested').filter(e=>e.startTime>=report.menuRequestedAtMs).map(e=>({name,time:e.startTime}))).sort((a,b)=>a.time-b.time);
+ if(requests.length){const entry=requests[0];report.firstEditor={name:entry.name,requestedAtMs:round(entry.time)};report.resourcesBeforeEditor=resources(entries,entry.time);}
+ }
+ if(report.firstEditor){report.editorAttemptCount=marks('localEditor'+report.firstEditor.name+'Requested').filter(e=>e.startTime>=report.menuRequestedAtMs).length;report.currentEditorSurface=editorSurface(win,doc);
+ const start=report.firstEditor.requestedAtMs,prefix='localEditor'+report.firstEditor.name;
+ for(const [field,phase]of [['editorCodeWaitMs','CodeReady'],['editorDependenciesWaitMs','DependenciesReady'],['editorReadyWaitMs','Ready']]){const entry=marks(prefix+phase).find(e=>e.startTime>=start);if(entry){report[field]=round(entry.startTime-start);report['resourcesAt'+phase]=resources(entries,entry.startTime);if(phase==='Ready'&&!report.firstReadySurface)report.firstReadySurface=editorSurface(win,doc);}}
+ }
+ status.textContent=report.editorReadyWaitMs!==null?'Editor reports ready. Confirm typing works, then Stop and Copy.':report.firstEditor?'Measuring editor opening…':report.menuRequestedAtMs!==null?'Select HTML (TinyMCE) or Text in the Editor list.':report.startupPhase==='guest-ready'?'Guest ready. Click Editor inside CList.':'Waiting for guest startup…';
+ result.textContent=JSON.stringify(report,null,2);
+ }catch(error){console.error('Editor observation failed:',error);finish('Could not observe: '+error.message);}}
+run.onclick=()=>{finish('Starting…');report={kind:'user-run iframe first-editor observation',label:document.getElementById('label').value,origin:location.origin,editorScriptVersion:null,htmlScriptVersion:null,externalScriptVersion:null,editorAttemptCount:0,firstReadySurface:null,currentEditorSurface:null,menuRequestedAtMs:null,firstEditor:null,editorCodeWaitMs:null,editorDependenciesWaitMs:null,editorReadyWaitMs:null,guestAuthReadyMs:null,guestIdleReadyMs:null,featuresReadyMs:null,resourcesBeforeMenu:null,resourcesBeforeEditor:null,resourcesAtCodeReady:null,resourcesAtDependenciesReady:null,resourcesAtReady:null,startupPhase:'not observed',notes:['Readiness marks are not paint or typing measurements.','Completed resource entries only; unavailable sizes may be zero.','TinyMCE assets can load during mounting after dependency readiness.','No credentials, account data, document bodies, titles or resource URLs collected.','Frame/desktop throttling is not an actual phone benchmark.']};result.textContent=JSON.stringify(report,null,2);started=Date.now();previousDocument=frame.contentDocument;run.disabled=true;stop.disabled=false;copy.disabled=true;frame.src='../';timer=setInterval(sample,100);};
+stop.onclick=()=>{sample();finish('Stopped. Normal CList remains open.');};
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));status.textContent='Results copied.';}catch(error){console.error('Copy failed:',error);status.textContent='Copy failed; copy displayed results manually.';}};
+window.addEventListener('pagehide',()=>finish('Observation closed.'));
+</script>

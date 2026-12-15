@@ -1,5 +1,5 @@
 function createP2pCollaborationController(deps, view) {
-    let disposed = false, pending = null;
+    let disposed = false, pending = null, sharedOperation = null;
     const owned = () => !disposed && deps.current() && view.alive();
     const state = busy => {
         /** @type {CListChatCollaborationState} */
@@ -10,7 +10,24 @@ function createP2pCollaborationController(deps, view) {
         start() {
             if (!owned()) return Promise.resolve(false);
             if (pending) return pending;
-            // Capture the API, discussion and transcript before deferring dispatch.
+            const shared = deps.shared?.();
+            if (typeof shared === 'function') {
+                state(true);
+                const job = Promise.resolve().then(async () => {
+                    if (!owned()) return false;
+                    if (!sharedOperation) {
+                        const selection = await view.choose(deps.discussion(),owned);
+                        if (!selection || !owned()) return false;
+                        sharedOperation = {selection};
+                    }
+                    const result = await shared(sharedOperation,owned);
+                    if (result === true || (result === false && !sharedOperation.documentReceipt)) sharedOperation = null;
+                    return result === true;
+                }).catch(error => {if(sharedOperation && (!sharedOperation.documentReceipt || sharedOperation.documentReceipt.receipt==='rejected'))sharedOperation=null;if(owned())view.error(error);return false;})
+                    .finally(()=>{if(pending===job){pending=null;state(false);}});
+                pending=job;return job;
+            }
+            // Legacy compatibility callers retain their captured transcript API.
             let open, model;
             try {
                 open = deps.open();
@@ -38,6 +55,7 @@ function startP2pCollaboration() {
         const controller = createP2pCollaborationController({
             current: () => guard() && activeDiscussionName === discussion,
             discussion: () => discussion, open: () => window.openCollabFromChat,
+            shared: () => window.createSharedDocumentFromChat,
             state: value => { if (_p2pCollaboration === controller) window.CList.state.chatCollaboration = value; }
         }, createP2pCollaborationView());
         _p2pCollaboration = controller;

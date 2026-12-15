@@ -25,6 +25,9 @@ Build (run from the project root):
 """
 
 import http.server
+import gzip
+import io
+import functools
 import threading
 import webbrowser
 import json
@@ -376,6 +379,57 @@ class CListHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=BASE_DIR, **kwargs)
 
+    @staticmethod
+    @functools.lru_cache(maxsize=64)
+    def _gzip_static(path, modified_ns, size):
+        # Stat fields invalidate cached representations after local edits.
+        with open(path, 'rb') as source:
+            return gzip.compress(source.read(), compresslevel=6, mtime=0)
+
+    def send_head(self):
+        self._static_encoding_vary = False
+        path = self.translate_path(self.path)
+        extension = os.path.splitext(path)[1].lower()
+        if (extension not in ('.js', '.css', '.html', '.svg', '.json', '.txt', '.md')
+                or not os.path.isfile(path)):
+            return super().send_head()
+        self._static_encoding_vary = True
+        # Explicit gzip;q=0 overrides wildcard. Bad weights are treated as refusal.
+        accepted = {}
+        for item in self.headers.get('Accept-Encoding', '').lower().split(','):
+            parts = [part.strip() for part in item.split(';')]
+            if not parts[0]:
+                continue
+            quality = 1.0
+            for parameter in parts[1:]:
+                if parameter.startswith('q='):
+                    try:
+                        quality = float(parameter[2:])
+                        if not 0 <= quality <= 1:
+                            quality = 0
+                    except ValueError:
+                        quality = 0
+            accepted[parts[0]] = quality
+        quality = accepted.get('gzip', accepted.get('*', 0))
+        # Conditional/range requests retain the standard handler's semantics.
+        if (quality <= 0 or self.headers.get('Range')
+                or self.headers.get('If-Modified-Since')):
+            return super().send_head()
+        try:
+            stat = os.stat(path)
+            if stat.st_size < 1024 or stat.st_size > 8 * 1024 * 1024:
+                return super().send_head()
+            body = self._gzip_static(path, stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            return super().send_head()
+        self.send_response(200)
+        self.send_header('Content-Type', self.guess_type(path))
+        self.send_header('Content-Encoding', 'gzip')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Last-Modified', self.date_time_string(stat.st_mtime))
+        self.end_headers()
+        return io.BytesIO(body)
+
     def end_headers(self):
         # Every response from this server is either dynamic or served fresh from
         # the running build's own bundled files -- never let the browser cache any
@@ -385,7 +439,13 @@ class CListHandler(http.server.SimpleHTTPRequestHandler):
         # copy on the same fixed port and silently run stale JS (e.g. a cached
         # kvstore.js from before js/services/localrss/localrss.js existed).
         self.send_header('Cache-Control', 'no-store')
+        if getattr(self, '_static_encoding_vary', False):
+            self.send_header('Vary', 'Accept-Encoding')
         super().end_headers()
+
+    def handle_one_request(self):
+        self._static_encoding_vary = False
+        return super().handle_one_request()
 
     def do_GET(self):
         path = self.path.split('?')[0]

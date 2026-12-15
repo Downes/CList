@@ -4,6 +4,7 @@
     const layoutType = 'application/vnd.clist.slide-layout+json'
     const powerPointType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
     let instance = null
+    let invitationForwarding = null
     let mounting = null
     let recovery = null
     let ioController = null
@@ -45,6 +46,29 @@
         load: async () => { await slideIO().pickImport(); return null },
     })
 
+    async function shareSlides() {
+        const owner = instance, original = owner?.document, session = JSON.stringify(readerSession());
+        const account = currentEditorAccount, switchId = window.CList.state.editorSwitching?.id;
+        const current = () => currentEditor === 'slides' && instance === owner && owner?.document === original
+            && currentEditorAccount === account && window.CList.state.editorSwitching?.id === switchId
+            && JSON.stringify(readerSession()) === session;
+        if (!owner || !current()) return false;
+        try {
+            if (!await window.CList.startup.ensureGroups(['collab-core'], current) || !current()) return false;
+            const forwarded = editorHandlers.slides.getSharing();
+            if (forwarded?.invitationHolder) return await openEditorSharing(forwarded);
+            if (!await owner.prepareSharing(current) || !current()) return false;
+            const source = owner.getSharing();
+            if (!source || !source.current()) return false;
+            return await openEditorSharing({...source,format:'slides',current:()=>current() && source.current()});
+        } catch (error) {
+            if (current()) {
+                console.error('Could not share slides:', error);
+                showErrorModal(error.message || String(error), {title:'Could not share slides'});
+            }
+            return false;
+        }
+    }
     function syncSlideReferences() {
         if (instance && currentEditor === 'slides') setReferences(instance.getReferences())
     }
@@ -131,9 +155,9 @@
                 try {
                     if (!mounting) {
                         mounting = (async () => {
-                            const { mountCListSlides } = await import('../../../slides/clist-slides-poc/clist.js?v=2026-11-25.19')
+                            const { mountCListSlides } = await import('../../../slides/clist-slides-poc/clist.js?v=2026-12-12.12')
                             const { createSlideRecovery } = await import('./slides-recovery.js?v=4')
-                            const editor = await mountCListSlides(container, { autoConnect: false, presentationTitle: () => window.CList.ui.view.writeTitle?.textContent.trim() || '', onStatus: message => { showStatusMessage(message);if(typeof notifyEditorSharingChanged==='function')notifyEditorSharingChanged() }, onChange: () => recovery?.changed(), onReferencesChange: refs => { if (currentEditor === 'slides') setReferences(refs) }, onSaveLayout: () => window.CList.savers.find(saver => saver.label === 'Save slide as layout').save(), onRenameSavedLayout: layout => manageLayoutDialog(layout, false), onDeleteSavedLayout: layout => manageLayoutDialog(layout, true) })
+                            const editor = await mountCListSlides(container, { autoConnect: false, onShare: shareSlides, presentationTitle: () => window.CList.ui.view.writeTitle?.textContent.trim() || '', onStatus: message => { showStatusMessage(message);if(typeof notifyEditorSharingChanged==='function')notifyEditorSharingChanged() }, onChange: () => recovery?.changed(), onReferencesChange: refs => { if (currentEditor === 'slides') setReferences(refs) }, onSaveLayout: () => window.CList.savers.find(saver => saver.label === 'Save slide as layout').save(), onRenameSavedLayout: layout => manageLayoutDialog(layout, false), onDeleteSavedLayout: layout => manageLayoutDialog(layout, true) })
                             recovery = createSlideRecovery({ editor, store: window.CList.pageStore, report: showStatusMessage, showError: showErrorModal,
                                 showDialog: body => buildDialogModal('Recover slides', body, [{ label: 'Close', onClick: close => close() }]).close })
                             offerRecovery = true
@@ -165,7 +189,17 @@
                 }, 0)
             }
         },
-        getSharing: () => {const owner=instance,source=owner?.getSharing?.();return source?{...source,current:()=>instance===owner&&source.current()}:null;},
+        openSharedDocument: async (target, current = () => true, invitationLink = null) => {
+            const owner = instance
+            if (!owner || !current()) return false
+            invitationForwarding = null
+            const accepted = await owner.openSharedDocument(target, () => instance === owner && current())
+            if (!accepted || instance !== owner || !current()) return false
+            const connected = owner.captureConnectionCurrent()
+            invitationForwarding = invitationLink ? createEditorInvitationForwarding(target,invitationLink,()=>instance === owner && connected()) : null
+            return true
+        },
+        getSharing: () => {if(invitationForwarding?.current())return invitationForwarding;const owner=instance,source=owner?.getSharing?.();return source?{...source,format:'slides',current:()=>instance===owner&&source.current()}:null;},
         getDocId: () => instance ? 'slides' : null,
         resyncReferences: syncSlideReferences,
         getPublishContent: async () => ({type:'text/html',value:instance ? await instance.getHtml() : ''}),

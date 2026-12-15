@@ -66,7 +66,9 @@ function initializeSessionControls() {
     }
 
 
-    return sessionLifecycle().restore().catch(error=>{console.error('Could not restore session controls:',error);showStatusMessage('Could not restore session controls. Please reopen Login.');});
+    const restoring = sessionLifecycle().restore();
+    window.CList.ui.authShell?.runtimeReady();
+    return restoring.catch(error=>{console.error('Could not restore session controls:',error);showStatusMessage('Could not restore session controls. Please reopen Login.');});
 }
 
 // ── Auth-state helpers ────────────────────────────────────────────────────────
@@ -447,28 +449,6 @@ window.addEventListener('popstate', (e) => {
             document.getElementById('instanceType').value = getCookie('accountInstanceType');  
             // Display the selected account instance URL before the Account button
             if (getCookie('accountAccessToken')) { return 1; } else { return 0; }
-        }
-
-        // Show the auth modal in login or register mode.
-        function redirectToKVLogin()    { openAuthModal('login'); }
-        function redirectToKVRegister() { openAuthModal('register'); }
-
-        async function submitAuthModal(retryRegistration = false) {
-            const panel = authPanelController(), attempt = panel.begin(retryRegistration);
-            if (!attempt) return;
-            try {
-                await authenticateAuthAttempt(attempt, panel, retryRegistration);
-                if (!panel.owns(attempt)) return;
-                panel.authenticated(attempt);
-                updateIdentityDiv();
-                acceptLogin();
-                await finishAuthSetup(attempt, panel);
-            } catch (e) {
-                console.error('Authentication flow failed:', e);
-                panel.failed(attempt, e);
-            } finally {
-                panel.settled(attempt);
-            }
         }
 
         function displayUsername() {

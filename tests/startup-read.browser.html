@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Default Read before application scripts</title>
+<style>body{font:16px system-ui;margin:16px}iframe{display:block;border:1px solid #888;margin:12px 0}pre{white-space:pre-wrap}</style>
+<h1>Default Read before application scripts</h1>
+<p>Uses the actual initial HTML and shell CSS, with all scripts and deferred styles omitted. The banner image is deliberately unavailable to verify reserved space. No session, storage, account or service operations run.</p>
+<button id="run">Run checks</button><pre id="result">Ready</pre><div id="frames"></div>
+<script>
+document.getElementById('run').onclick=async()=>{
+ const result=document.getElementById('result'),frames=document.getElementById('frames');let count=0;
+ const check=(ok,label)=>{if(!ok)throw Error(label);count++;};
+ try{
+  frames.replaceChildren();result.textContent='Running…';
+  const response=await fetch('../index.html');if(!response.ok)throw Error('App markup unavailable');
+  const source=new DOMParser().parseFromString(await response.text(),'text/html');
+  const shell=source.querySelector('link[rel="stylesheet"]').getAttribute('href');
+  source.querySelectorAll('script,style,link,iframe').forEach(node=>node.remove());
+  for(const image of source.querySelectorAll('img'))image.src='data:image/png;base64,';
+  const base=source.createElement('base');base.href=new URL('../',location.href).href;source.head.prepend(base);
+  const css=source.createElement('link');css.rel='stylesheet';css.href=shell;source.head.append(css);
+  for(const [width,dark] of [[1024,false],[375,false],[375,true]]){
+   const doc=source.cloneNode(true);doc.documentElement.classList.toggle('dark-mode',dark);
+   const frame=document.createElement('iframe');frame.title=width+'px '+(dark?'dark':'light');frame.style.width=width+'px';frame.style.height='320px';
+   const ready=new Promise(resolve=>{frame.onload=resolve;});frame.srcdoc='<!doctype html>'+doc.documentElement.outerHTML;frames.append(frame);await ready;
+   const d=frame.contentDocument,w=frame.contentWindow,article=d.getElementById('startup-read-content'),feed=d.getElementById('feed-container'),label=frame.title;
+   check(!w.CList&&d.scripts.length===0,label+' no application scripts');
+   check(article?.textContent.includes('Welcome to CList'),label+' initial welcome text');
+   check(article.getBoundingClientRect().width>0&&article.getBoundingClientRect().height>0,label+' readable layout');
+   check(d.querySelectorAll('link[rel="stylesheet"]').length===1,label+' only shell styles');
+   check(w.getComputedStyle(feed).overflowY==='scroll'&&feed.scrollHeight>feed.clientHeight,label+' welcome has internal scrolling');
+   feed.scrollTop=feed.scrollHeight;check(feed.scrollTop>0,label+' welcome can scroll before readiness');
+   const image=article.querySelector('img').getBoundingClientRect();check(image.width>0&&Math.abs(image.height/image.width-159/842)<0.01,label+' image space reserved without download');
+   check(article.querySelector('a[href="about.html"]')?.href===new URL('../about.html',location.href).href,label+' About link usable without scripts');
+  }
+  result.textContent='PASS: '+count+' checks';
+ }catch(error){result.textContent='FAIL: '+error.message+'\n'+error.stack;}
+};
+</script>

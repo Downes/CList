@@ -1,7 +1,7 @@
 function createCollabComposerController(target, deps, view) {
     let closed = false, phase = 'editing', busy = false, posting = false, timer = null, rich = null, initializing = null, initVersion = 0, revision = 0, snapshot = null, completion = null, stop = () => {};
     let plain = target.title + ': ' + target.link;
-    const resources = new Map(), removed = new Set();
+    const resources = new Map(), removed = new Set(), attemptedDestinations = new Set();
     const owned = () => !closed && target.current() && deps.owns(handler) && view.alive();
     const state = () => {
         /** @type {CListCollabComposerState} */
@@ -13,6 +13,10 @@ function createCollabComposerController(target, deps, view) {
     };
     const handler = { label:'Share Post',contentTypes:['text/html'],getContent:async()=>content(),getPostContent:async()=>{
         const value = content(); if (!snapshot) snapshot = { revision, value }; return value;
+    },getPublicationDraft:async ({selectedAccountKeys})=>{
+        if(selectedAccountKeys.some(key=>attemptedDestinations.has(key)))throw Error('This announcement already attempted one or more selected destinations. Review their results and select only destinations not yet attempted, or close this composer before preparing another announcement.');
+        const value=content();snapshot={revision,value};
+        return {title:target.title,content:value,references:[],tags:[],localPageId:null,requiredLink:target.link};
     } };
     function releaseEditor(editor, report = false) {
         if (!editor || removed.has(editor)) return; removed.add(editor);
@@ -76,9 +80,17 @@ function createCollabComposerController(target, deps, view) {
         if (!owned() || busy || deps.publishing()) return false;
         posting = true; busy = true; phase = 'posting'; view.busy(true); state(); snapshot = null;
         let consumed = false;
-        const callback = () => {
+        const callback = outcome => {
             if (consumed) return; consumed = true;
             if (!owned() || completion !== callback || !snapshot) return;
+            if(outcome?.destinations) {
+                for(const result of outcome.destinations)if(result.status!=='skipped')attemptedDestinations.add(result.key);
+                const published=outcome.destinations.filter(result=>result.status==='published').length;
+                if(!outcome.destinations.length||published!==outcome.destinations.length) {
+                    view.notice('Announcement results: '+published+' published; '+(outcome.destinations.length-published)+' need review. The draft was kept. Review the destination results; no publication was retried.');
+                    return;
+                }
+            }
             if (snapshot.revision !== revision || snapshot.value !== content()) { view.notice('Publication finished. Newer draft edits were kept.'); return; }
             close();
         };

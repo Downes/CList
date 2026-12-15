@@ -1,5 +1,25 @@
 // Editor switching UI. Rendered controls receive callbacks, never account credentials.
+let _editorOpeningView = null;
 window.CList.ui.editorSwitch = {
+    opening(label) {
+        _editorOpeningView?.();
+        const root = window.CList.ui.view.writePaneContent, parent = root?.parentNode;
+        if (!parent) return () => {};
+        const previousInert = root.inert, previousOpacity = root.style.opacity;
+        const status = document.createElement('div');
+        status.className = 'feed-status-message'; status.setAttribute('role', 'status');
+        status.textContent = 'Opening ' + label + ' editor…';
+        Object.assign(status.style, {position:'absolute', inset:'0', zIndex:'5',
+            padding:'16px', background:'var(--bg-pane)'});
+        // Keep dimensions for asynchronous editors while hiding intermediate surfaces.
+        root.inert = true; root.style.opacity = '0'; parent.appendChild(status);
+        const finish = () => {
+            if (_editorOpeningView !== finish) return;
+            status.remove(); root.inert = previousInert; root.style.opacity = previousOpacity; _editorOpeningView = null;
+        };
+        _editorOpeningView = finish;
+        return finish;
+    },
     shell() {
         if (document.getElementById('editor-switch-options')) return;
         const root = document.getElementById('editor-instructions');

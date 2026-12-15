@@ -101,6 +101,20 @@ async function playRead() {
     }
 }
 
+// Independent Read choices must not invoke tool implementations before registration.
+async function runReaderMenuTool(action, mode = null) {
+    if(mode)invalidateReader(mode);else _readerPanelVersion++;
+    const version=_readerPanelVersion,session=readerSession();
+    const current=()=>version===_readerPanelVersion&&JSON.stringify(session)===JSON.stringify(readerSession());
+    try{
+        const startup=window.CList.startup;
+        if(startup?.runAction)return await startup.runAction(action,current);
+        if(startup?.ensureGroups&&!await startup.ensureGroups(null,current))return false;
+        if(!current())return false;
+        await action();return true;
+    }catch(error){if(current())window.CList.ui.reader.failed(error);return false;}
+}
+
 // Compatibility entry point for account refreshes and existing callers.
 function populateReadAccountList(accounts) {
     const state = window.CList.state?.reader;
@@ -111,18 +125,9 @@ function populateReadAccountList(accounts) {
         annotations: !(window.CList.isLocalMode && window.CList.isLocalMode()), collections: isRegistered(),
         calendar: isRegistered(),
         onAccount: switchReaderAccount,
-        onAnnotations: async () => {
-            invalidateReader('annotations');
-            try { await window.showAnnotations('all'); } catch (error) { window.CList.ui.reader.failed(error); }
-        },
-        onCollections: async () => {
-            invalidateReader('collections');
-            try { await window.showSavedCollections(); } catch (error) { window.CList.ui.reader.failed(error); }
-        },
-        onCalendar: async () => {
-            invalidateReader('calendar');
-            try { await window.showCalendar(); } catch (error) { window.CList.ui.reader.failed(error); }
-        },
+        onAnnotations: () => runReaderMenuTool(()=>window.showAnnotations('all'),'annotations'),
+        onCollections: () => runReaderMenuTool(()=>window.showSavedCollections(),'collections'),
+        onCalendar: () => runReaderMenuTool(()=>window.showCalendar()),
     });
     if (typeof rssBackgroundFetchAll === 'function') Promise.resolve().then(() => rssBackgroundFetchAll(accounts))
         .catch(error => window.CList.ui.reader.accountsFailed(error));
@@ -149,7 +154,11 @@ async function switchReaderAccount(key) {
         if (context.isCurrent()) selection.initialized = true;
     }, true, startup?.ensureGroups ? async context => {
         // Resolve code from the captured type, never account-supplied script URLs.
-        const ready = startup.ensureAccountTypes
+        const readerGroup=window.CList.state.sessionLifecycle?.phase==='ready'
+            ? window.CList.serviceCatalog?.getAccountType(selection.account.type)?.readerGroup : null;
+        const ready = readerGroup
+            ? await startup.ensureGroups([readerGroup],context.isCurrent,{partial:true})
+            : startup.ensureAccountTypes
             ? await startup.ensureAccountTypes([selection.account.type], context.isCurrent)
             : await startup.ensureGroups(null, context.isCurrent);
         if (!ready || !context.isCurrent()) return;
@@ -185,6 +194,10 @@ async function runReaderRequest(selection, feedName, load, initialize = false, p
         render: (items, options) => isCurrent() ? view.render(items, { ...options, isCurrent, rowContext: context }) : Promise.resolve(),
     };
     _readerContext = context;
+    // Fixed names and numeric request identity only; never account/service/content data.
+    let observedOutcome='obsolete';
+    const observe=(name,outcome)=>{if(initialize)window.performance?.mark?.('clist:accountReader'+name,{detail:outcome?{requestId,outcome}:{requestId}});};
+    observe('Requested');
     try {
         if (prepare) {
             // Clear retired controls and show the captured selection while code is pending.
@@ -194,19 +207,22 @@ async function runReaderRequest(selection, feedName, load, initialize = false, p
             feedName = preparedFeed ?? null; context.feedName = feedName;
             window.CList.state.reader = { ...readerState(), feedName };
         }
+        observe('CodeReady');
         view.begin(selection.account, readerState(), Object.keys(selection.handler.feedFunctions || {}),
             name => runReaderFeedAction(selection, name), initialize);
         await load(context);
         if (!isCurrent()) { if (readerState().requestId === requestId) invalidateReader(); return; }
         window.CList.state.reader = finishReaderRequest(readerState(), requestId);
         view.complete(selection.account, readerState());
+        observedOutcome='ready';
         setTimeout(() => { if (isCurrent()) view.clearStatus(); }, 5000);
     } catch (error) {
         if (!isCurrent()) { if (readerState().requestId === requestId) invalidateReader(); return; }
+        observedOutcome='failed';
         const message = error?.message || String(error);
         window.CList.state.reader = finishReaderRequest(readerState(), requestId, message);
         view.failed(new Error(message)); view.busy(initialize);
-    }
+    } finally { observe('Settled',observedOutcome); }
 }
 async function runReaderFeedAction(selection, name) {
     if (!selection.initialized || !readerSelectionCurrent(selection)) return;

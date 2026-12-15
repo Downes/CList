@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Shared LaTeX reader</title>
+<link rel="stylesheet" href="../css/interface.css"><h1>Shared LaTeX reader</h1>
+<p>Real Yjs and source reader and optional PDF export controller/view. Compiler/PDF output, peer transport and URL lifetime simulated; no services, accounts or writes.</p><pre id="result">Running…</pre><div id="host"></div>
+<script src="../js/editors/latex/latex_controls.js?v=2026-12-12.9"></script><script src="../js/editors/latex/latex_controls_view.js?v=2026-12-12.9"></script><script src="helpers/latex-shared-reader-fixture.js?v=2026-12-12.9"></script>
+<script type="module">
+import {Y} from '../js/vendor/collab-editor-bundle.js';
+let count=0;const check=(value,message)=>{if(!value)throw Error(message);count++};
+try{await latexSharedReaderCases({Y,createController:createLatexReaderController,check});
+ const literal='<scr'+'ipt>literal</scr'+'ipt>';
+ const host=document.getElementById('host'),view=createLatexReaderView(host);let renders=0;view.bind({render:()=>renders++});view.source(literal);
+ check(host.querySelector('button').textContent==='Export PDF'&&!host.querySelector('iframe'),'PDF is export only, not shared reading view');
+ check(host.querySelector('pre').hidden!==true,'source remains visible');
+ check(host.querySelector('pre').textContent===literal&&!host.querySelector('script'),'source stays literal');
+ host.querySelector('button').click();check(renders===1,'render is explicit');view.busy(true);check(host.querySelector('button').disabled,'render busy control');
+ view.destroy();check(!host.children.length,'native view cleanup');document.getElementById('result').textContent='PASS: '+count+' checks';
+}catch(error){document.getElementById('result').textContent='FAIL: '+error.stack}
+</script>

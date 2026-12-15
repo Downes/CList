@@ -41,3 +41,41 @@ function createLatexControlsController(deps) {
     };
     return api;
 }
+
+// Read-only source/PDF lifetime. Never mount CodeMirror or modify the shared text.
+function createLatexReaderController(deps, view) {
+    const text = deps.text;
+    let closed = false, pending = null, revision = 0, value = text.toString(), pdf = null;
+    const current = () => !closed && deps.current() && view.current();
+    function freshness() { if (current()) view.freshness(!pdf ? 'No PDF exported yet.' : pdf.revision === revision ? 'PDF export matches the current source.' : 'Source changed. This PDF export is out of date; export again to update it.'); }
+    const changed = () => {
+        const next = text.toString(); if (next === value) return;
+        value = next; revision++;
+        if (current()) { view.source(value); freshness(); }
+    };
+    function release(url) { if (!url) return; try { deps.revoke(url); } catch (error) { deps.log(error); if (current()) view.error(error); } }
+    const api = {
+        render() {
+            if (pending) return pending;
+            if (!current()) return Promise.resolve(false);
+            const captured = {text:value,revision}; view.busy(true);
+            pending = Promise.resolve().then(async () => {
+                if (!current()) return false;
+                const blob = await deps.compile(captured.text, current);
+                if (!current()) return false;
+                if (blob.type !== 'application/pdf') throw new Error('The compiler did not return a PDF.');
+                const url = deps.url(blob);
+                if (!current()) { release(url); return false; }
+                const previous = pdf;
+                try { view.pdf(url); } catch (error) { release(url); throw error; }
+                pdf = {url,revision:captured.revision}; release(previous?.url); freshness(); return true;
+            }).catch(error => { deps.log(error); if (current()) view.error(error); return false; })
+                .finally(() => { pending = null; if (current()) view.busy(false); });
+            return pending;
+        },
+        destroy() { if (closed) return; closed = true; text.unobserve(changed); release(pdf?.url); pdf = null; view.destroy(); }
+    };
+    try { view.bind(api); view.source(value); freshness(); text.observe(changed); }
+    catch (error) { api.destroy(); throw error; }
+    return api;
+}

@@ -88,13 +88,19 @@ window.CList._lastOpenedWindowRef = null;
 // straight out of an entry (no "open in browser" window involved) — the only
 // drop case that previously had no mechanism at all to identify its source entry.
 window.CList._lastDragStartRef = null;
+let _entryDragRow = null;
 document.addEventListener('dragstart', function(e) {
     // A plain text-selection drag hands us the Text node itself as e.target,
     // which has no .closest() — walk up to its parent element first.
     const el = e.target.nodeType === Node.TEXT_NODE ? e.target.parentElement : e.target;
-    const specific = el && el.closest ? el.closest('.statusSpecific') : null;
+    const row = el?.closest?.('.status-box'), feed = document.getElementById('feed-container');
+    const current = row && feed?.contains(row) && (!row.isCListRowCurrent || row.isCListRowCurrent());
+    const specific = current ? (el.closest('.statusSpecific') || row.querySelector('.statusSpecific')) : null;
+    _entryDragRow = current ? row : null;
     window.CList._lastDragStartRef = specific?.reference || null;
 }, true);
+
+document.addEventListener('dragend', () => { _entryDragRow = null; window.CList._lastDragStartRef = null; }, true);
 
 function _makeMinimalRef(url, title) {
     let host = '';
@@ -177,14 +183,20 @@ window._attributeDroppedContent = function(e) {
     const url   = window._extractDropUrl(dt.getData('text/uri-list'), dt.getData('text/html'));
     const title = dt.getData('text/x-clist-title') || null;
 
-    let ref = url ? window.CList._openedWindowRefs[url] : null;
+    const sourceRow = _entryDragRow;
+    if (sourceRow && (!sourceRow.isConnected || (sourceRow.isCListRowCurrent && !sourceRow.isCListRowCurrent()))) {
+        e.preventDefault(); _entryDragRow = null; window.CList._lastDragStartRef = null;
+        showStatusMessage('The source entry changed. Drag it again.'); return;
+    }
+    // An excerpt's source entry takes precedence over links contained in its HTML.
+    let ref = window.CList._lastDragStartRef || (url ? window.CList._openedWindowRefs[url] : null);
     if (!ref && url) ref = _makeMinimalRef(url, title);
     if (!ref) ref = window.CList._lastDragStartRef;     // plain drag straight out of an entry
     if (!ref) ref = window.CList._lastOpenedWindowRef;   // legacy fallback
     window.CList._lastDragStartRef = null;
+    _entryDragRow = null;
     if (!ref) return;
-
-    _dispatchDroppedRef(e, dt, ref);
+    _dispatchDroppedRef(e, dt, ref, sourceRow);
 };
 
 // Dispatches a resolved drop reference to the active editor's insertLink (ref has
@@ -194,7 +206,31 @@ window._attributeDroppedContent = function(e) {
 // entry's own URL). `dropped` is read from this drag gesture's own DataTransfer,
 // so it's always whatever was actually selected in whichever window the drag
 // started in — the opened window, or the feed entry itself.
-function _dispatchDroppedRef(e, dt, ref) {
+function _dispatchDroppedRef(e, dt, ref, sourceRow = null) {
+    if (typeof editorHandlers === 'undefined') {
+        const plain = dt.getData('text/plain'), html = dt.getData('text/html');
+        if (!plain && !html) return;
+        e.preventDefault();
+        const C = window.CList, textarea = C.ui.view.textColumn;
+        const value = textarea?.value, start = textarea?.selectionStart, end = textarea?.selectionEnd;
+        const reference = structuredClone(ref);
+        const source = () => JSON.stringify([C.config?.flaskSiteUrl,C.state?.username,C.state?.authEpoch || 0,
+            typeof readerSession === 'function' ? readerSession() : null]);
+        const original = source();
+        const current = () => window.CList === C && source() === original && textarea?.isConnected
+            && C.ui.view.textColumn === textarea && textarea.value === value
+            && textarea.selectionStart === start && textarea.selectionEnd === end
+            && (!sourceRow || (sourceRow.isConnected && (!sourceRow.isCListRowCurrent || sourceRow.isCListRowCurrent())));
+        Promise.resolve().then(async () => {
+            if (!C.startup?.ensureGroups) throw Error('The Text editor could not be prepared.');
+            if (!await C.startup.ensureGroups(['editor-framework'], current, {partial:true}) || !current()) return;
+            _dispatchDroppedRef({preventDefault(){}}, {getData:type=>type === 'text/html' ? html : plain}, reference, sourceRow);
+        }).catch(error => {
+            console.error('Could not insert dropped content:',error);
+            if (current()) showStatusMessage('Could not insert dropped content: ' + error.message);
+        });
+        return;
+    }
     const handler = editorHandlers[currentEditor];
     if (!handler) return;
 
@@ -712,7 +748,12 @@ window.CList.ui.listing = function makeListing(
         button.title = label; if (id) button.id = id;
         button.innerHTML = `<span class="material-icons md-18 md-light">${icon}</span>`;
         button.onclick = () => Promise.resolve().then(() => {
-            if (statusBox.isConnected && (!rowContext?.isAccountCurrent || rowContext.isAccountCurrent())) return action();
+            const C=window.CList,source=typeof readerSession==='function'?JSON.stringify(readerSession()):null;
+            const owned=()=>window.CList===C&&statusBox.isConnected&&(!rowContext?.isAccountCurrent||rowContext.isAccountCurrent())
+                &&(source===null||JSON.stringify(readerSession())===source);
+            if(!owned())return;
+            if(C.startup?.runAction && C.startup.phase()!=='ready')return C.startup.runAction(action,owned);
+            return action();
         }).catch(error => { console.error(label + ' failed:', error); showStatusMessage(label + ' failed: ' + (error?.message || String(error))); });
         root.appendChild(button);
     };
@@ -1040,8 +1081,8 @@ window.showServiceError = window.CList.ui.serviceError;
 // Optional ownership suppresses late feedback without changing default callers.
 window.CList.ui.copyToClipboard = function(text, { successMsg = 'Copied to clipboard.', failMsg = 'Copy failed — select the text and copy manually.', isCurrent = () => true } = {}) {
     return navigator.clipboard.writeText(text)
-        .then(() => { if (isCurrent()) showStatusMessage(successMsg); })
-        .catch(() => { if (isCurrent()) showErrorModal(failMsg, { title: 'Copy failed' }); });
+        .then(() => { if (isCurrent()) showStatusMessage(successMsg); return true; })
+        .catch(error => { console.error('Could not copy to clipboard:',error); if (isCurrent()) showErrorModal(failMsg, { title: 'Copy failed' }); return false; });
 };
 window.copyToClipboard = window.CList.ui.copyToClipboard;
 

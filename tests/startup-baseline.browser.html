@@ -1,0 +1,69 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CList startup baseline</title>
+<style>body{font:16px/1.5 system-ui;margin:16px}iframe{width:100%;height:70vh;border:1px solid #999}pre{white-space:pre-wrap;overflow-wrap:anywhere}label,button{margin-right:8px}</style>
+<h1>CList startup baseline</h1>
+<p>This opens normal CList in a frame and observes timings. It does not clear storage, change credentials or click application controls. The application performs its normal startup. For the guest baseline use a fresh private session and stay logged out.</p>
+<p>Labels do not change cache settings or throttle the connection. A frame and sampling add overhead; use this for comparisons, not as an exact top-level mobile navigation benchmark. Missing timing values mean unavailable/not observed, not zero. Run functional checks without throttling first. For a throttled comparison, set a slow mobile profile in your browser's network tools and include its name with your results. This approximates network delay, not a phone's processor.</p>
+<p>For a signed-in comparison,log in to normal CList first,then navigate to this page in the same tab so its tab-scoped session remains available. Choose Signed-in comparison and Run baseline. The label does not sign you in. If the report says guest,it did not measure signed-in restoration.</p>
+<label>Run label <select id="label"><option>Unlabelled</option><option>Cold guest</option><option>Warm guest</option><option>Throttled guest</option><option>Signed-in comparison</option><option>Mobile guest over 5G</option></select></label>
+<button class="btn btn-small" id="run">Run baseline</button><button class="btn btn-small" id="stop" disabled>Stop observing</button><button class="btn btn-small" id="copy" disabled>Copy results</button>
+<p id="status" role="status">Ready. No app opened yet.</p><pre id="result"></pre><iframe id="app" title="Normal CList startup"></iframe>
+<script>
+const frame=document.getElementById('app'),result=document.getElementById('result'),status=document.getElementById('status');
+const run=document.getElementById('run'),stop=document.getElementById('stop'),copy=document.getElementById('copy');let timer=null,report=null,started=0,previousDocument=null;
+const round=value=>Math.round(value*10)/10;
+const summarize=entries=>{
+ const scripts=entries.filter(entry=>entry.initiatorType==='script'||/\.js$/i.test(entry.name.split(/[?#]/,1)[0]));
+ return{observed:entries.length,scripts:new Set(scripts.map(entry=>entry.name)).size,scriptResourceEntries:scripts.length,scriptPreloadEntries:scripts.filter(entry=>entry.initiatorType==='link').length,knownTransferBytes:entries.reduce((n,entry)=>n+(entry.transferSize||0),0),knownDecodedBodyBytes:entries.reduce((n,entry)=>n+(entry.decodedBodySize||0),0)};
+};
+// Whitelist existing numeric cumulative stages; never serialize session data/errors.
+function safeSessionProgress(state){
+ const stages=['key','foundation','accounts','features','complete'],timings={};
+ for(const stage of stages){const value=state?.timings?.[stage];if(typeof value==='number'&&Number.isFinite(value)&&value>=0)timings[stage]=round(value);}
+ const elapsed=state?.elapsedMs;
+ return{stage:stages.includes(state?.stage)?state.stage:null,
+  elapsedMs:typeof elapsed==='number'&&Number.isFinite(elapsed)&&elapsed>=0?round(elapsed):null,
+  cumulativeTimingsMs:timings};
+}
+function finish(message){if(timer!==null)clearInterval(timer);timer=null;run.disabled=false;stop.disabled=true;copy.disabled=!report;status.textContent=message;}
+function sample(){
+ try{
+  const win=frame.contentWindow,doc=frame.contentDocument;
+  if(Date.now()-started>60000){finish('60-second observation ended. Startup may still be loading; this is not a PASS/FAIL result.');return;}
+  if(!doc||doc===previousDocument||win.location.pathname!==new URL('../',location.href).pathname)return;
+  const startupScript=doc.querySelector('script[src*="js/core/app-startup.js"]');
+  const coreManifest=doc.getElementById('app-core-scripts');
+  const startupUrl=startupScript?.src||(coreManifest?JSON.parse(coreManifest.textContent).find(url=>url.startsWith('js/core/app-startup.js?')):null);
+  const version=startupUrl?new URL(startupUrl,win.location.href).searchParams.get('v'):null;
+  if(/^\d{4}-\d{2}-\d{2}\.\d+$/.test(version||''))report.startupScriptVersion=version;
+  const perf=win.performance,now=round(perf.now());perf.setResourceTimingBufferSize?.(2000);
+  const seen=(key,condition)=>{if(report[key]===null&&condition)report[key]=now;};
+  seen('paneHandlersObservedMs',['openLeftPane','openRightPane','snapPanes'].every(name=>typeof win[name]==='function'));
+  const buttons=['snapLeftBtn','snapRightBtn'].map(id=>doc.getElementById(id));seen('paneButtonsEnabledObservedMs',buttons.every(button=>button&&!button.disabled));
+  const read=doc.getElementById('feed-container');seen('defaultReadContentObservedMs',!!read?.textContent.trim());
+  const mark=name=>perf.getEntriesByName('clist:'+name,'mark').at(-1)?.startTime;
+  for(const [field,name]of [['corePaintGateStartMs','corePaintGateStart'],['corePaintGateReadyMs','corePaintGateReady'],['guestIdleReadyMarkMs','guestIdleReady'],['coreDownloadStartMarkMs','coreDownloadStart'],['coreDownloadReadyMarkMs','coreDownloadReady'],['shellReadyMarkMs','shellReady'],['basicReadyMarkMs','basicReady'],['guestAuthReadyMarkMs','guestAuthReady'],['accountControlsReadyMarkMs','accountControlsReady'],['featuresReadyMarkMs','featuresReady']]){const value=mark(name);if(value!==undefined)report[field]=round(value);}
+  if(report.corePaintGateStartMs!=null&&report.corePaintGateReadyMs!=null)report.corePaintGateWaitMs=round(report.corePaintGateReadyMs-report.corePaintGateStartMs);
+  const fallback=mark('corePaintGateFallback'),frames=mark('corePaintGateFrames'),gateStart=report.corePaintGateStartMs;
+  report.corePaintGateOutcome=gateStart!=null&&fallback!==undefined&&fallback>=gateStart?'timer fallback':gateStart!=null&&frames!==undefined&&frames>=gateStart?'two animation frames':null;
+  const paint=perf.getEntriesByType('paint').find(entry=>entry.name==='first-contentful-paint');if(paint)report.firstContentfulPaintMs=round(paint.startTime);
+  const entries=perf.getEntriesByType('resource');report.resources=summarize(entries);
+  for(const[field,name]of [['resourcesAtBasicReady','basicReady'],['resourcesAtGuestAuthReady','guestAuthReady'],['resourcesAtAccountControlsReady','accountControlsReady'],['resourcesAtFeaturesReady','featuresReady']]){
+   const cutoff=mark(name);if(cutoff!==undefined)report[field]=summarize(entries.filter(entry=>entry.startTime<=cutoff&&entry.responseEnd<=cutoff));
+  }
+  report.sessionProgress=safeSessionProgress(win.CList?.state?.sessionLifecycle);
+  if(report.basicReadyMarkMs!=null&&report.featuresReadyMarkMs!=null&&report.featuresReadyMarkMs>=report.basicReadyMarkMs)report.backgroundPreparationWaitMs=round(report.featuresReadyMarkMs-report.basicReadyMarkMs);
+  report.sessionPhase=win.CList?.state?.sessionLifecycle?.phase||'not observed';report.startupPhase=win.CList?.state?.appStartup?.phase||'not observed';report.elapsedMs=now;
+  result.textContent=JSON.stringify(report,null,2);
+  if(['ready','guest-ready'].includes(report.startupPhase))finish(report.startupPhase==='guest-ready'?'Observation complete: guest interface ready; unused tools remain on demand.':'Observation complete: normal startup reached ready. Test pane buttons manually in the frame if needed.');
+  else if(Date.now()-started>60000)finish('60-second observation ended. Application may still be loading; this is not a PASS/FAIL result.');
+ }catch(error){console.error('Startup baseline observation failed:',error);finish('Could not observe startup: '+error.message);}
+}
+run.onclick=()=>{
+ finish('Starting normal CList…');report={kind:'user-run iframe startup observation',label:document.getElementById('label').value,origin:location.origin,startupScriptVersion:null,corePaintGateStartMs:null,corePaintGateReadyMs:null,corePaintGateWaitMs:null,corePaintGateOutcome:null,firstContentfulPaintMs:null,paneHandlersObservedMs:null,paneButtonsEnabledObservedMs:null,defaultReadContentObservedMs:null,guestIdleReadyMarkMs:null,coreDownloadStartMarkMs:null,coreDownloadReadyMarkMs:null,shellReadyMarkMs:null,basicReadyMarkMs:null,guestAuthReadyMarkMs:null,accountControlsReadyMarkMs:null,featuresReadyMarkMs:null,resourcesAtBasicReady:null,resourcesAtGuestAuthReady:null,resourcesAtAccountControlsReady:null,resourcesAtFeaturesReady:null,sessionProgress:null,backgroundPreparationWaitMs:null,sessionPhase:'not observed',startupPhase:'not observed',notes:['Handler/button availability is not proof of successful interaction.','Read content availability is not a paint/visibility measurement.','Readiness marks indicate code availability, not successful interaction or server validation.','Stage resource counts include completed entries reported by the browser, excluding in-flight requests.','Script counts include unique JavaScript resource URLs, including preloads; entry counts can include cache records.','Known resource bytes exclude sizes the browser does not expose; zero may indicate caching or unavailable timing.','Session timings are cumulative from restoration start, not separate stage durations.','No credentials, usernames, account records, session errors, document bodies or resource URLs are collected.']};
+ result.textContent=JSON.stringify(report,null,2);started=Date.now();run.disabled=true;stop.disabled=false;copy.disabled=true;previousDocument=frame.contentDocument;frame.src='../';timer=setInterval(sample,100);
+};
+stop.onclick=()=>{sample();finish('Observation stopped. This does not cancel normal CList startup.');};
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));status.textContent='Baseline results copied.';}catch(error){console.error('Baseline copy failed:',error);status.textContent='Copy failed; select the displayed results and copy them manually.';}};
+window.addEventListener('pagehide',()=>{if(timer!==null)clearInterval(timer)});
+</script>

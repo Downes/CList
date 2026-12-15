@@ -1418,3 +1418,24 @@ textarea.collection-editor-input { min-height: 60px; resize: vertical; }
 .annotation-send-controls select { font-size:0.85rem; padding:2px 4px; }
 
 #editor-share-button[hidden], .collab-share-panel [hidden] { display: none !important; }
+
+/* Shared document announcement composer, including Slides and LaTeX. */
+            #collab-share-post-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+                z-index: 20; display: flex; flex-direction: column;
+                padding: 12px; border: 1px solid; border-radius: 4px; }
+            #collab-share-post-overlay .overlay-instructions { font-size: 0.85em;
+                margin: 0 0 8px; }
+            #collab-share-post-overlay .overlay-toolbar { display: flex; gap: 6px; margin-top: 8px;
+                justify-content: flex-end; }
+
+/* Shared document announcement composer, including Slides and LaTeX. */
+#collab-share-post-overlay { position:absolute; inset:0; z-index:20; display:flex;
+  flex-direction:column; padding:12px; border:1px solid; border-radius:4px; }
+#collab-share-post-overlay .overlay-instructions { font-size:0.85em; margin:0 0 8px; }
+#collab-share-post-overlay .overlay-toolbar { display:flex; gap:6px; margin-top:8px; justify-content:flex-end; }
+
+/* Keep growing invitation history within the sharing panel. */
+.collab-invitation-list { max-height: min(45vh, 24rem); overflow-y: auto; overflow-wrap: anywhere; }
+
+/* All toolbar buttons retain their normal appearance while guarded. */
+.command button:disabled { opacity: 1; cursor: pointer; }

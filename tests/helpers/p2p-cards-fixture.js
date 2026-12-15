@@ -55,8 +55,8 @@ const p2pCardsCases = [
         const f = cardsFixture(), invite = { docId: 'original-doc', title: '<img src=x>', mode: 'read', extension: { keep: true } };
         const row = f.invite(invite, '<b>Peer</b>'); invite.docId = 'changed';
         check(row.textContent.includes('<img src=x>') && row.textContent.includes('view'), 'invite title/mode are literal');
-        check(f.packets[0].html.includes('&lt;img') && !f.packets[0].html.includes('<img'), 'popup collaboration text is escaped');
-        await f.button(row, 'Open in Collab').onclick(); check(f.calls[0].invite.docId === 'original-doc' && f.calls[0].invite.extension.keep, 'captured full invitation reaches existing API');
+        check(f.packets[0].type === 'chat-invitation' && f.packets[0].title === '<img src=x>' && !f.packets[0].link, 'popup receives literal display metadata and an opaque action ID');
+        await f.button(row, 'Open in CList').onclick(); check(f.calls[0].invite.docId === 'original-doc' && f.calls[0].invite.extension.keep, 'captured full invitation reaches existing API');
     }],
     ['unsafe link schemes have no navigation/editor controls or popup hrefs', async check => {
         const f = cardsFixture();
@@ -71,7 +71,7 @@ const p2pCardsCases = [
         const f = cardsFixture(), row = f.share({ kind: 'item', url: 'https://source.invalid' }), old = f.button(row, '→ Load to editor').onclick;
         row.remove(); await old(); check(!f.calls.length, 'detached card cannot load');
         const invite = f.invite({ docId: 'doc' }, 'Peer'), gate = cardsGate(); f.behavior.invite = () => gate.promise;
-        const button = f.button(invite, 'Open in Collab'), work = button.onclick(); f.expire(); gate.reject(Error('late failure')); await work;
+        const button = f.button(invite, 'Open in CList'), work = button.onclick(); f.expire(); gate.reject(Error('late failure')); await work;
         check(!invite.textContent.includes('late failure'), 'expired completion does not show feedback in another session');
         await button.onclick(); check(f.calls.length === 1, 'expired card never dispatches again');
     }],
@@ -92,8 +92,19 @@ const p2pCardsCases = [
     ['real compatibility wrappers retain method binding, metadata and missing-API feedback', async check => {
         const f = cardsFixture(true), row = f.share({ kind: 'item', url: 'https://exact.invalid/?x=1&y=2', title: 'Exact' });
         await f.button(row, '→ Load to editor').onclick(); check(f.calls[0].bound && f.references[0].url === 'https://exact.invalid/?x=1&y=2', 'captured handler keeps binding and exact reference');
-        const invite = f.invite({ docId: 'doc' }, 'Peer'); delete window.openCollabInvite; await f.button(invite, 'Open in Collab').onclick();
+        const invite = f.invite({ docId: 'doc' }, 'Peer'); delete window.openCollabInvite; await f.button(invite, 'Open in CList').onclick();
         check(invite.textContent.includes('Collab editor not available'), 'unavailable integration gives visible error');
         const old = row.querySelector('a').onclick; f.expire(); await old({ preventDefault() {} }); check(f.calls.length === 1, 'legacy wrapper keeps source ownership');
     }]
 ];
+
+
+p2pCardsCases.push(['popup invitation IDs retain original private proof and expire with their row',async check=>{
+ const f=cardsFixture(true),secret='private-proof';
+ const row=f.invite({docId:'exact',format:'latex',mode:'read',link:'https://collab.invalid/share/i#key='+secret},'Peer');
+ const packet=f.packets.at(-1);check(packet.type==='chat-invitation'&&packet.cardId&&!JSON.stringify(packet).includes(secret),'popup display packet contains no invitation proof');
+ await _p2pCards.openInvitation(packet.cardId,()=>true);
+ check(f.calls[0].invite.link.endsWith(secret),'main opens original captured proof');
+ row.remove();check(await _p2pCards.openInvitation(packet.cardId,()=>true)===false&&f.calls.length===1,'removed original card cannot be opened by popup');
+ const next=f.invite({docId:'different'},'Peer');check(f.packets.at(-1).cardId!==packet.cardId,'new card never reuses expired action ID');f.dispose();
+}]);

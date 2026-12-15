@@ -4,6 +4,7 @@ function safeP2pCardUrl(value) {
     if (typeof value !== 'string') return '';
     try { const parsed = new URL(value); return ['https:', 'http:'].includes(parsed.protocol) ? value : ''; } catch (_) { return ''; }
 }
+let _p2pInvitationSequence = 0;
 function createP2pCardsController(deps, view) {
     let disposed = false; const records = new Set();
     const alive = () => !disposed && deps.current() && view.alive();
@@ -15,10 +16,10 @@ function createP2pCardsController(deps, view) {
         if (alive()) deps.state(summary);
     };
     const perform = async (record, run) => {
-        if (!current(record) || record.pending) return;
+        if (!current(record) || record.pending) return false;
         record.pending = true; view.busy(record.row, true); publish();
-        try { await run(() => current(record)); }
-        catch (error) { if (current(record)) { console.error('Chat card action failed:', error); view.error(record.row, error); } }
+        try { return await run(() => current(record)); }
+        catch (error) { if (current(record)) { console.error('Chat card action failed:', error); view.error(record.row, error); } return false; }
         finally { record.pending = false; if (current(record)) view.busy(record.row, false); publish(); }
     };
     const add = render => {
@@ -65,10 +66,19 @@ function createP2pCardsController(deps, view) {
             return add(record => {
                 const snapshot = structuredClone(invite), name = String(sender || 'A peer');
                 const title = String(snapshot.title || deps.localTitle(snapshot.docId) || snapshot.docId || 'a document');
-                const row = view.invite({ sender: name, title, mode: snapshot.mode }, { open: () => perform(record, valid => deps.invite(structuredClone(snapshot), valid)) });
-                relay(row, { type: 'chat-msg', html: '<em>' + deps.escape(name + ' shared a collab document: ' + title) + '</em>', isOwn: false, isEvent: false });
+                record.cardId = 'document-' + ++_p2pInvitationSequence;
+                record.open = caller => perform(record, valid => deps.invite(structuredClone(snapshot), () => valid() && caller()));
+                const row = view.invite({ sender:name,title,mode:snapshot.mode,format:snapshot.format }, { open: () => record.open(() => true) });
+                // Only an opaque row ID crosses to the owned popup. Invitation proofs
+                // remain in this original private capture and never in display packets.
+                relay(row, {type:'chat-invitation',cardId:record.cardId,sender:name,title,mode:snapshot.mode,format:snapshot.format});
                 return row;
             });
+        },
+        openInvitation(cardId, callerCurrent = () => true) {
+            const record = [...records].find(value => value.cardId === cardId);
+            if (!record || !current(record) || !callerCurrent()) return Promise.resolve(false);
+            return record.open(callerCurrent);
         },
         dispose() { if (disposed) return; disposed = true; for (const record of records) view.disposeRow(record.row); records.clear(); }
     };

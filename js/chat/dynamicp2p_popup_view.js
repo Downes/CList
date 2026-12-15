@@ -83,11 +83,28 @@ function createP2pPopupView(doc = document) {
       wrapper.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
 
+    function appendInvitation(packet,open) {
+        const row=doc.createElement('div'),heading=doc.createElement('p'),title=doc.createElement('p'),description=doc.createElement('p');
+        const button=doc.createElement('button'),feedback=doc.createElement('p');let disposed=false;
+        heading.textContent=(typeof packet.sender==='string'?packet.sender:'Someone')+' shared a document:';
+        title.textContent=typeof packet.title==='string'?packet.title:'Shared document';
+        const format={richtext:'Collab document',slides:'Slides document',latex:'LaTeX document'}[packet.format]||'Shared document';
+        const role={read:'reading',edit:'editing'}[packet.mode];
+        description.textContent=format+(role?' — '+role+' invitation.':'.');
+        button.className='btn btn-small';button.textContent='Open in CList';
+        const click=()=>{if(!disposed&&row.isConnected&&!button.disabled)return open();};button.addEventListener('click',click);
+        row.append(heading,title,description,button,feedback);messagesEl.appendChild(row);row.scrollIntoView({behavior:'smooth',block:'end'});
+        return{
+            status(state){button.disabled=disposed||state.disabled||state.busy;feedback.className=state.error?'error-message':'feed-status-message';feedback.textContent=state.error||(state.busy?'Opening in CList…':'');},
+            dispose(){disposed=true;button.disabled=true;button.removeEventListener('click',click);}
+        };
+    }
+
     return {
         text: () => input.value,
         clear(text) { if (input.value.trim() === text) input.value = ''; },
         discussion(name) { const title = name ? 'CList Chat — ' + name : 'CList Chat'; doc.title = title; doc.getElementById('chat-title').textContent = title; },
-        message: appendMessage, card: appendCard,
+        message: appendMessage, card: appendCard, invitation: appendInvitation,
         status(state) {
             send.disabled = state.phase !== 'ready' || state.sending;
             collab.disabled = state.phase !== 'ready' || state.collaborating;

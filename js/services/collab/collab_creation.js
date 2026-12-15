@@ -96,3 +96,60 @@ async function reviewCollabCreation(deps, view) {
         return choice === 'start';
     } finally { target.editor.off('update', updated); }
 }
+
+
+function createChatDocumentCreator(resolveServer) {
+    return async (operation,current) => {
+        const source=JSON.stringify([readerSession(),window.CList.state.authEpoch||0,window.CList.accounts||[]]);
+        if(operation.source && operation.source!==source)throw Error('The original account or session changed. Review the created document before starting another operation.');
+        operation.source=source;
+        const initialEditor=currentEditor,initialAccount=currentEditorAccount,initialSwitch=window.CList.state.editorSwitching?.id,initialHandler=editorHandlers[currentEditor];
+        const waiting=()=>current()&&currentEditor===initialEditor&&currentEditorAccount===initialAccount&&window.CList.state.editorSwitching?.id===initialSwitch&&editorHandlers[initialEditor]===initialHandler;
+        let selectedGuard = null, openedResource = null;
+        const assertCurrent = () => {
+            if(!current() || (selectedGuard && !selectedGuard()) || (openedResource && !openedResource.current()))
+                throw Error('The original Chat, editor or session changed. The operation was stopped; accepted changes were retained.');
+        };
+        const transport = {assertCurrent,restBase:wsUrlToRestBase,fetch:(...args)=>fetch(...args)};
+        return runChatSharedDocument(operation,{
+            assertCurrent,
+            owner:async()=>{const session=readerSession();if(!session.token||session.token==='anonymous')throw Error('Log in before creating a shared document.');const server=await resolveServer();assertCurrent();return {server,token:session.token};},
+            capabilities:server=>readCollabSharingCapabilities(server,transport),
+            async select(format){
+                const type={richtext:'collab',slides:'slides',latex:'latex'}[format];
+                if(!await ensureEditorImplementation(type,waiting)||!waiting())return null;
+                if(!await initializeEditor(type)||!current())return null;
+                const handler=editorHandlers[type],account=currentEditorAccount,switchId=window.CList.state.editorSwitching?.id;
+                selectedGuard=()=>currentEditor===type&&editorHandlers[type]===handler&&currentEditorAccount===account&&window.CList.state.editorSwitching?.id===switchId;
+                return {type,handler};
+            },
+            review:async selected=>{
+                const resource=selected.handler.getSharing?.();
+                if(operation.document && resource?.docId===operation.docId && resource.current())return true;
+                return reviewSharedInvitationDraft(selected.handler,()=>current()&&selectedGuard(),selected.type);
+            },
+            documentId:format=>expandDocId('chat-'+window.crypto.randomUUID(),{namespace:format==='richtext'?'':format}),id:()=>window.crypto.randomUUID(),
+            async captureDraft(selected){
+                const body=JSON.stringify(await selected.handler.getContent?.());assertCurrent();
+                return async()=>{const latest=JSON.stringify(await selected.handler.getContent?.());assertCurrent();if(latest!==body)throw Error('The editor content changed while preparing the document. Review it before continuing.');};
+            },
+            readDocument:target=>readCollabV1Document(target,transport),
+            createDocument:(target,payload,receipt)=>createCollabV1Document(target,payload,receipt,transport),
+            async open(selected,target){
+                const existing=selected.handler.getSharing?.();
+                if(existing?.docId!==target.docId||!existing.current()){
+                    if(!await selected.handler.openSharedDocument(target,()=>current()&&selectedGuard()))return false;
+                }
+                openedResource=selected.handler.getSharing?.();assertCurrent();
+                if(!openedResource||openedResource.docId!==target.docId)throw Error('The shared document connection could not be confirmed.');
+                return true;
+            },
+            proof:()=>prepareSharedInvitationProof(window.crypto),list:(target,id)=>listCollabInvitations(target,id,transport),
+            createInvitation:(target,payload,receipt)=>createCollabInvitation(target,payload,receipt,transport),
+            link:(server,id,secret)=>wsUrlToRestBase(server).replace(/\/$/,'')+'/share/'+encodeURIComponent(id)+'#key='+secret,
+            announce:packet=>typeof window.sendCollabInvite==='function'&&window.sendCollabInvite(packet),
+            unsent:packet=>{assertCurrent();if(typeof appendCollabInviteCard==='function')appendCollabInviteCard(packet,'You');showChatDocumentCreatedNotice(packet,()=>current()&&selectedGuard()&&!!openedResource?.current());},
+            success:showStatusMessage
+        });
+    }
+}

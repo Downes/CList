@@ -1,5 +1,36 @@
 # Reader account selection and loading
 
+FS46: Bluesky joins Mastodon as a catalog-audited partial reader group after
+restoration. Its declared prerequisites include navigation and translation entry.
+Bluesky initialization authenticates and loads a timeline; Mastodon initializes by
+verifying credentials. Other readers keep their full readiness fallback.
+
+
+FS45: after session restoration, an audited service-catalog readerGroup opts reader
+initialization into the existing partial explicit-group loader. Only Mastodon opts
+in. Account data cannot choose scripts/groups. Other services/restoring/legacy paths
+retain full readiness; request/session/service policy guards remain unchanged.
+
+
+FS44 prerequisite audit: Mastodon core now explicitly includes navigation and
+translation-entry, with shared manifest entries preceding Mastodon to preserve
+cross-profile execution order. Reader selection still retains full-runtime readiness;
+this prepares the graph for a later audited service-only pilot.
+
+
+FS42: a restored signed-in session can prepare the Read menu through reader-menus
+without waiting for full startup. Actual service/feed selection keeps its existing
+readiness path. Annotations, Collections and Calendar menu actions capture reader
+panel/session ownership and await shared action readiness before calling deferred
+tool implementations. Older signed-in startup notes below are historical.
+
+
+FS18a startup update:guest Read-menu preparation can load the existing explicit
+public-feed-presentation closure without full common runtime. This changes code
+readiness only; playRead, reader state and public list ownership remain unchanged.
+Actual feed selection retains its existing full-runtime fallback pending FS18b.
+Signed-in Read keeps the normal startup path. See docs/ai/fast-startup-plan.md.
+
 CList's Read menu lists readable accounts, followed by Annotations (where
 available), Collections and Calendar (for registered users). Logged-out
 visitors see the public collections. Account icons and normal service feed
@@ -455,3 +486,9 @@ no dispatched request is cancelled. No stored account/reference/publication shap
 new reader registry handler, automatic write retry, live authentication or performance
 guarantee. Current manifest381/foundation15/common314,1024 profile combinations checked.
 See testing documents for541 focused Node tests and pending38-check user fixture.
+
+FS18b update:token-free guest public feeds request navigation/public-feeds explicit
+readiness without full common runtime. Signed-in, database and retained-token
+flows keep the old path. Native row navigation works after scoped preparation;
+shared writing/collection/chat actions can request full runtime with original
+row/session guards. Runtime promotion preserves the active guest reader.

@@ -145,109 +145,6 @@ async function _kvSaveItems(key, id, title, items, token, encKey, publishedUrls 
 // Populate a .collection-picker div with existing collection buttons + new-name row.
 // onSelect(name, encValue) is called when the user picks or creates a collection.
 // anchorEl is excluded from the outside-click handler (pass null if not needed).
-// ── From URL loader ──────────────────────────────────────────────────────────
-(function () {
-    window.CList.loaders = window.CList.loaders || [];
-    window.CList.loaders.push({
-        label: 'From URL',
-        icon:  'link',
-        requiresLogin:   false,
-        requiresAccount: false,
-        load:  () => new Promise(resolve => {
-            const optionsDiv = window.CList.ui.view.loadOptions;
-            optionsDiv.innerHTML = '';
-
-            const form = document.createElement('div');
-            form.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:8px 0';
-
-            const urlInput = document.createElement('input');
-            urlInput.type        = 'text';
-            urlInput.placeholder = 'https://example.com/feed.rss';
-            urlInput.className   = 'collection-editor-input';
-            urlInput.style.width = '100%';
-            form.appendChild(urlInput);
-
-            const status = document.createElement('p');
-            status.className = 'feed-status-message';
-            status.style.display = 'none';
-            form.appendChild(status);
-
-            const btnRow = document.createElement('div');
-            btnRow.style.cssText = 'display:flex;gap:6px';
-
-            const loadBtn = document.createElement('button');
-            loadBtn.className   = 'btn';
-            loadBtn.textContent = 'Load';
-
-            const cancelBtn = document.createElement('button');
-            cancelBtn.className   = 'btn btn-secondary';
-            cancelBtn.textContent = 'Cancel';
-            cancelBtn.onclick     = () => {
-                resolve(null);
-                if (typeof populateLoadOptions === 'function') populateLoadOptions();
-            };
-
-            btnRow.appendChild(loadBtn);
-            btnRow.appendChild(cancelBtn);
-            form.appendChild(btnRow);
-            optionsDiv.appendChild(form);
-            requestAnimationFrame(() => urlInput.focus());
-
-            async function doLoad() {
-                const url = urlInput.value.trim();
-                if (!url) return;
-
-                loadBtn.disabled    = true;
-                loadBtn.textContent = 'Loading…';
-                status.style.display = 'block';
-                status.textContent   = 'Fetching…';
-
-                try {
-
-                    // Routed through proxyp, not a direct fetch(url) — the target site's
-                    // CORS policy blocks a raw cross-origin fetch from the browser (see
-                    // /srv/apps/proxyp/CLAUDE.md). A Bearer token (logged in) or the
-                    // admin-declared access key (logged out, if enabled) authorizes it.
-                    const proxy = window.CList.defaults.PROXYP, source = captureOAuthIssuerSource();
-                    const headers = { ...kvstoreAuthHeader(), ...(await proxypAccessKeyHeader(proxy)) };
-
-                    if (!currentOAuthIssuerSource(source) || window.CList.defaults.PROXYP !== proxy)
-                        throw new Error('The relay or account session changed. Load the URL again.');
-                    const resp = await fetch(`${proxy}?${new URLSearchParams({ url })}`, { headers });
-                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                    const contentType = resp.headers.get('Content-Type') || '';
-                    const text        = await resp.text();
-
-
-                    // Proxyp's convention: a reachable-but-failed upstream request still
-                    // returns HTTP 200, with a JSON {"error": "..."} body instead of the
-                    // real content — resp.ok alone no longer means "got the real page"
-                    // once proxied, so check for that shape explicitly.
-                    if (contentType.includes('application/json')) {
-                        let proxypError = null;
-                        try {
-                            const parsed = JSON.parse(text);
-                            if (parsed && typeof parsed.error === 'string') proxypError = parsed.error;
-                        } catch (_) { /* not JSON, or not proxyp's error shape — fall through */ }
-                        if (proxypError) throw new Error(proxypError);
-                    }
-
-                    await loadSavedPage({ type: contentType, value: text }, null, optionsDiv, () => populateLoadOptions());
-                    resolve(null);
-                } catch (e) {
-                    console.error('[load from URL]', e);
-                    status.textContent   = 'Failed: ' + e.message;
-                    loadBtn.disabled     = false;
-                    loadBtn.textContent  = 'Load';
-                }
-            }
-
-            loadBtn.addEventListener('click', doLoad);
-            urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') doLoad(); });
-        }),
-    });
-})();
-
 // ── Add item from feed to collection editor ───────────────────────────────────
 
 window.addItemToCollectionEditor = function addItemToCollectionEditor(reference) {
@@ -562,7 +459,7 @@ function _generateCatalogAP(pages) {
         text: 'text/plain',
     };
     const attributedTo = window.CList.state?.username || undefined;
-    const items = pages.map(p => ({
+    const items = pages.map(p => p.announcement ? documentAnnouncementActivity(p.announcement) : ({
         type: 'Create',
         published: p.publishedAt || new Date().toISOString(),
         attributedTo,

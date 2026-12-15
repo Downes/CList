@@ -1,9 +1,10 @@
 let _collabComposerId = 0;
 function createCollabComposerView(target, doc = document) {
-    const container = doc.getElementById('collabDiv');
+    const container = target.editorType && target.editorType !== 'collab'
+        ? doc.getElementById('write-pane') : doc.getElementById('collabDiv');
     if (!container?.isConnected) throw Error('The collaboration editor is no longer available.');
     const root = doc.createElement('div'); root.id = 'collab-share-post-overlay';
-    const instructions = doc.createElement('p'); instructions.className = 'overlay-instructions'; instructions.textContent = "Create a message to share this link, then Post it to any of your accounts using 'Post'.";
+    const instructions = doc.createElement('p'); instructions.className = 'overlay-instructions'; instructions.textContent = "Create a message to share this link, then Post it to any of your accounts using 'Post'. " + (target.mode === 'edit' ? 'Anyone holding this editing link can edit the document.' : 'This link grants reading access.');
     const textarea = doc.createElement('textarea'); textarea.id = 'collab-share-post-editor-' + ++_collabComposerId;
     const toolbar = doc.createElement('div'); toolbar.className = 'overlay-toolbar';
     const post = doc.createElement('button'); post.id = 'collab-share-post-btn'; post.className = 'btn btn-small'; post.textContent = 'Post';

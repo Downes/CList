@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Saved collaboration document routing</title><link rel="stylesheet" href="../css/interface.css"><h1>Saved collaboration document routing</h1><p>Actual metadata selection, routing and format-choice view. Server, editor mounts, draft review and persistence simulated. No live writes.</p><pre id="result">Running…</pre>
+<script>
+window.CList={state:{}};
+// Minimal modal host only; actual dialog buttons and chooser use shared application code.
+window.showModal=content=>{document.getElementById('generic-modal')?.remove();const modal=document.createElement('div');modal.id='generic-modal';modal.appendChild(content);document.body.appendChild(modal);};
+</script><script src="../js/core/ui.js?v=2026-12-13.19"></script><script src="../js/services/collab/collab_documents_requests.js?v=2026-12-12.17"></script><script src="../js/services/collab/collab_documents.js?v=2026-12-12.17"></script><script src="../js/services/collab/collab_documents_view.js?v=2026-12-12.17"></script><script src="helpers/collab-document-routing-fixture.js?v=2026-12-12.17"></script>
+<script>(async()=>{let count=0;try{await collabDocumentRoutingCases({inspect:inspectOwnedCollabDocument,open:openOwnedCollabDocument,choose:chooseLegacyCollabDocumentFormat,document,check:(ok,message)=>{if(!ok)throw Error(message);count++}});document.getElementById('result').textContent='PASS: '+count+' checks'}catch(error){document.getElementById('result').textContent='FAIL: '+error.stack}})();</script>

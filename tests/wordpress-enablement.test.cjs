@@ -25,7 +25,7 @@ test('all thirty-two production profiles preserve order and WordPress late regis
     for(let mask=0;mask<32;mask++){
         const enabled=['Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate',...types.filter((_type,i)=>mask&(1<<i))],omitted=new Set(groups.filter(g=>g.onDemand||(g.accountType&&!enabled.includes(g.accountType))).flatMap(g=>g.scripts));
         assert.deepEqual(Array.from(plan.forAccountTypes(enabled).scripts),all.filter(url=>!omitted.has(url)));
-        assert.equal(plan.forAccountTypes(enabled).scripts.length,229+counts.reduce((n,count,i)=>n+(mask&(1<<i)?count:0),0));
+        assert.equal(plan.forAccountTypes(enabled).scripts.length,220+counts.reduce((n,count,i)=>n+(mask&(1<<i)?count:0),0));
     }
     const files=groups.find(g=>g.id==='wordpress').scripts,C={schemas:{},publishers:{}},callbacks=[];
     const late=vm.createContext({window:{CList:C},OAuthClient:{onCallback:(type,handler)=>callbacks.push([type,handler])},fetch:()=>{throw Error('Unexpected service effect');}});

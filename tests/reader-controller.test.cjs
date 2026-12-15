@@ -122,3 +122,61 @@ test('initial account selection chooses a reading feed instead of a registry UI 
  const f=fixture();f.CList.readers.Test.uiActions=['Post','Search'];f.CList.readers.Test.feedFunctions={Post(){},Timeline(){},Search(){}};
  await f.ctx.switchReaderAccount('a');assert.equal(f.CList.state.reader.feedName,'Timeline');
 });
+
+test('Read menu tool waits for registration and rejects session replacement',async()=>{
+ for(const stale of [false,true]){
+  const f=fixture();let release,calls=0;const gate=new Promise(resolve=>{release=resolve;});
+  f.CList.startup={ensureGroups:async(ids,current)=>{assert.equal(ids,null);await gate;return current();}};
+  const pending=f.ctx.runReaderMenuTool(()=>{calls++;},'annotations');
+  assert.equal(calls,0);if(stale)f.CList.state.username='replacement';release();
+  assert.equal(await pending,!stale);assert.equal(calls,stale?0:1);
+ }
+});
+test('Read menu tool uses shared navigation lifetime and reports current loading failures',async()=>{
+ const f=fixture();let guard,action,calls=0;
+ f.CList.startup={runAction:async(fn,current)=>{action=fn;guard=current;return true;}};
+ await f.ctx.runReaderMenuTool(()=>{calls++;});assert.equal(calls,0);assert.equal(guard(),true);
+ await action();assert.equal(calls,1);f.ctx.invalidateReader();assert.equal(guard(),false);
+ f.CList.startup={ensureGroups:async()=>{throw Error('tool offline');}};
+ assert.equal(await f.ctx.runReaderMenuTool(()=>{}),false);assert.ok(f.errors.includes('tool offline'));
+});
+
+test('reader initialization observation emits fixed names and numeric request identity only',async()=>{
+ const f=fixture(),marks=[];f.ctx.window.performance={mark:(name,options)=>marks.push({name,detail:options.detail})};
+ await f.ctx.switchReaderAccount('a');
+ assert.deepEqual(marks.map(row=>row.name),['clist:accountReaderRequested','clist:accountReaderCodeReady','clist:accountReaderSettled']);
+ assert.equal(new Set(marks.map(row=>row.detail.requestId)).size,1);
+ assert.ok(marks.every(row=>Object.keys(row.detail).every(key=>['requestId','outcome'].includes(key))&&Number.isSafeInteger(row.detail.requestId)));
+ assert.ok(!JSON.stringify(marks).includes('private'));
+});
+
+test('reader observation distinguishes preparation failure and obsolete preparation',async()=>{
+ for(const stale of [false,true]){
+  const f=fixture(),marks=[];let reject;
+  f.ctx.window.performance={mark:(name,options)=>marks.push({name,detail:options.detail})};
+  f.CList.startup={ensureGroups:()=>new Promise((_,fail)=>{reject=fail;})};
+  const run=f.ctx.switchReaderAccount('a');if(stale)f.ctx.invalidateReader();reject(Error('private failure text'));await run;
+  assert.equal(marks.at(-1).detail.outcome,stale?'obsolete':'failed');
+  assert.ok(!marks.some(row=>row.name.endsWith('CodeReady')));assert.ok(!JSON.stringify(marks).includes('private'));
+ }
+});
+
+test('audited catalog reader group bypasses full readiness only after session restoration',async()=>{
+ for(const restored of [true,false]){
+  const f=fixture(),calls=[];f.CList.state.sessionLifecycle={phase:restored?'ready':'restoring'};
+  f.CList.serviceCatalog={getAccountType:()=>({readerGroup:'audited-reader'})};
+  f.CList.startup={ensureGroups:async(ids,current,options)=>{calls.push({ids,options});return current();},ensureAccountTypes:async()=>{calls.push('full');return true;}};
+  await f.ctx.switchReaderAccount('a');
+  if(restored){assert.equal(JSON.stringify(calls),JSON.stringify([{ids:['audited-reader'],options:{partial:true}}]));}
+  else assert.deepEqual(calls,['full']);
+  assert.equal(f.contexts.length,1);
+ }
+});
+
+test('account data cannot supply an unaudited partial reader group',async()=>{
+ const f=fixture(),calls=[];f.CList.state.sessionLifecycle={phase:'ready'};
+ const data=JSON.parse(f.CList.accounts[0].value);data.readerGroup='forged-group';f.CList.accounts[0].value=JSON.stringify(data);
+ f.CList.serviceCatalog={getAccountType:()=>({type:'Test'})};
+ f.CList.startup={ensureGroups:async()=>{throw Error('Partial must not be selected');},ensureAccountTypes:async()=>{calls.push('full');return true;}};
+ await f.ctx.switchReaderAccount('a');assert.deepEqual(calls,['full']);assert.equal(f.contexts.length,1);
+});

@@ -1,9 +1,12 @@
 // Popup-side command state, acknowledgements and teardown; renderer supplied separately.
 function createP2pPopupClient(deps, view) {
     let channel = null, disposed = false, phase = 'opening', error = '';
-    const pending = new Map(), clientId = deps.id();
-    const render = () => view.status({ phase, error, sending: [...pending.values()].some(item => item.kind === 'send-msg'),
-        collaborating: [...pending.values()].some(item => item.kind === 'start-collab-from-chat') });
+    const pending = new Map(), invitations = new Map(), clientId = deps.id();
+    const render = () => {
+        view.status({ phase, error, sending: [...pending.values()].some(item => item.kind === 'send-msg'),
+            collaborating: [...pending.values()].some(item => item.kind === 'start-collab-from-chat') });
+        for(const item of invitations.values())item.view.status({disabled:disposed||phase!=='ready',busy:!!item.pending,error:item.error});
+    };
     const report = failure => { console.error('Chat popup communication failed:', failure); error = failure.message || String(failure); render(); };
     const request = kind => {
         if (disposed || phase !== 'ready' || [...pending.values()].some(item => item.kind === kind)) return;
@@ -14,6 +17,13 @@ function createP2pPopupClient(deps, view) {
         catch (failure) { pending.delete(id); report(failure); }
     };
     const actions = { send: () => request('send-msg'), collaborate: () => request('start-collab-from-chat') };
+    function openInvitation(cardId) {
+        const item=invitations.get(cardId);
+        if(disposed||phase!=='ready'||!item||item.pending)return false;
+        const id=deps.id();item.pending=id;item.error='';pending.set(id,{kind:'open-shared-document',cardId});render();
+        try{channel.postMessage({type:'open-shared-document',id,clientId,cardId});return true;}
+        catch(failure){pending.delete(id);item.pending=null;item.error=failure.message||String(failure);console.error('Chat invitation could not be opened:',failure);render();return false;}
+    }
     const unbind = view.bind(actions), unload = deps.onUnload(() => controller.dispose(true));
     const controller = {
         start(name) {
@@ -29,9 +39,19 @@ function createP2pPopupClient(deps, view) {
                         if (packet.type === 'chat-state') { phase = 'ready'; view.discussion(typeof packet.discussionName === 'string' ? packet.discussionName : ''); render(); }
                         else if (packet.type === 'chat-msg' && typeof packet.html === 'string') view.message(packet);
                         else if (packet.type === 'chat-card') view.card(packet);
+                        else if(packet.type==='chat-invitation'&&typeof packet.cardId==='string'&&packet.cardId&&packet.cardId.length<=256&&!invitations.has(packet.cardId)) {
+                            const item={pending:null,error:'',view:null};
+                            item.view=view.invitation({cardId:packet.cardId,sender:packet.sender,title:packet.title,mode:packet.mode,format:packet.format},()=>openInvitation(packet.cardId));
+                            invitations.set(packet.cardId,item);render();
+                        }
                         else if (packet.type === 'action-result' && typeof packet.ok === 'boolean') {
                             const item = pending.get(packet.id); if (!item) return;
                             pending.delete(packet.id);
+                            if(item.kind==='open-shared-document'){
+                                const invitation=invitations.get(item.cardId);
+                                if(invitation&&invitation.pending===packet.id){invitation.pending=null;invitation.error=packet.ok?'':packet.message||'Could not open this shared document.';}
+                                render();return;
+                            }
                             if (packet.ok && item.kind === 'send-msg') view.clear(item.text);
                             if (!packet.ok) error = packet.message || 'Chat action failed. Your draft was retained.';
                             render();
@@ -48,7 +68,7 @@ function createP2pPopupClient(deps, view) {
                 if (notify) { try { channel.postMessage({ type: 'popup-closed', clientId }); } catch (failure) { report(failure); } }
                 channel.onmessage = null; try { channel.close(); } catch (failure) { report(failure); }
             }
-            phase = 'closed'; pending.clear(); unbind(); unload(); render();
+            phase = 'closed'; pending.clear();for(const item of invitations.values()){item.pending=null;item.view.dispose();}unbind(); unload(); render();
         }
     };
     return controller;

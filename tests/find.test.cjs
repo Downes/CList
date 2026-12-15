@@ -263,3 +263,12 @@ test('OpenAlex and Commons registry bindings keep captured row actions across pa
  form.listeners.submit({preventDefault(){}});await Promise.resolve();assert.equal(calls.length,0,action);assert.equal(f.CList.state.find.query,'',action);
  }
  });
+
+test('query dialog records search acceptance only after submission',async()=>{
+ const f=fixture(),marks=[];f.ctx.window.performance={mark:name=>marks.push(name)};
+ f.CList.searchProviders={get:()=>({partialSearch:true})};f.CList.readers.test={label:'Test',supportsFindContext:true,search:async()=>{}};
+ f.ctx.playFind();await f.button('Test').onclick();assert.equal(marks.length,0);
+ const modal=f.root.querySelector('#generic-modal');modal.querySelector('input').value='private query';
+ modal.querySelectorAll('button').find(button=>button.textContent==='Search').onclick();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(marks.filter(name=>name==='clist:findSearchRequested').length,1);assert.ok(!marks.join().includes('private query'));
+});

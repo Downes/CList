@@ -3320,3 +3320,12 @@ tests and these separate user reports. Endpoint-scoped cache/capture fixes and n
 account/service controls remain. Additional proxy servers besides Proxyp are planned
 in docs/roadmap.md; no new provider implementation or routing change is inferred.
 Next selective-loading item: S09f7 Calendar local/account boundary.
+
+## FS10 authentication refinement (2026-12-13)
+
+See fast-startup-plan.md for the active follow-up. Existing files were regrouped:
+auth-form3 files with no feature dependency; demand-only auth-credentials3 and
+auth-post-login3; empty demand-only auth-onboarding compatibility wrapper.
+Current inventory389 scripts/84 groups, common guest168 files, demand23 groups/
+134 files. Foundation15 and account-type groups unchanged. Historical checkpoints
+above retain their original counts. Full current Node2,287 pass; user gate pending.

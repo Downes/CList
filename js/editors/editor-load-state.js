@@ -14,6 +14,14 @@ function editorLoadIsEmpty(contentTypes, value, plainText) {
 }
 function editorLoadRepresentations(content, page, capabilities) {
     const choices = {};
+    if (content.type === 'text/markdown') {
+        if (capabilities.some(item => item.key === 'texteditor')) choices.texteditor = {...content, type:'text/plain'};
+        // Keep Markdown unconverted until the user explicitly selects HTML.
+        for (const key of ['tinymce', 'collab']) {
+            if (capabilities.some(item => item.key === key && item.contentTypes.includes('text/html'))) choices[key] = content;
+        }
+        return choices;
+    }
     for (const capability of capabilities) {
         if (capability.contentTypes.includes(content.type)) choices[capability.key] = content;
     }

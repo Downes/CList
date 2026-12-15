@@ -127,6 +127,38 @@ function mobShowWrite(){return paneController().show('write');}
 function mobShowLeft(){return openLeftPane();}
 function mobShowRight(){return openRightPane();}
 
+// Navigation buttons can be selected during background preparation. Their existing
+// actions execute only after full runtime readiness, with the original session and
+// latest menu intent still current. Pane toggles and ready Accounts stay immediate.
+(function bindStartupMenuActions(){
+    const startup=window.CList.startup,root=document.getElementById('main-container');
+    if(!startup?.runAction||!root?.addEventListener)return;
+    const actions={openLeftButton:()=>{window.performance?.mark?.('clist:readMenuReady');return playRead();},openFindButton:()=>{window.performance?.mark?.('clist:findMenuReady');return playFind();},accountButton:()=>playAccounts(),meButton:()=>playMe(),
+        openChatButton:()=>openChatFromMenu(),chatButton:()=>toggleChatFromMenu(),
+        'load-button':()=>playLoad(),'save-button':()=>playSave(),'post-button':()=>playPost(),'editor-indicator':()=>playEditorSwitch()};
+    const native=new Set(['loginButton','registerButton','logoutButton','snapLeftBtn','snapRightBtn']);
+    const buttons=new Map([...Object.keys(actions),...native].map(id=>[id,document.getElementById(id)]));
+    const menu=root.querySelector?.('button[title="Menu"]');
+    root.addEventListener('click',event=>{
+        const button=event.target.closest?.('button');
+        if(button&&button===menu){startup.cancelPendingAction();return;}
+        if(!button||buttons.get(button.id)!==button)return;
+        if(native.has(button.id)||startup.phase()==='ready'||(button.id==='accountButton'&&window.CList.state.sessionLifecycle?.phase==='ready'&&typeof kvstoreAccountsPanel==='function')){
+            startup.cancelPendingAction();return;
+        }
+        event.preventDefault();event.stopImmediatePropagation();
+        const C=window.CList,scope=()=>JSON.stringify([C.config.flaskSiteUrl,C.state.authEpoch||0,C.state.username,getSiteSpecificCookie(C.config.flaskSiteUrl,C.keys.ACCESS_TOKEN),!!C.isLocalMode?.()]);
+        let source;
+        try{source=scope();}
+        catch(error){console.error('Could not capture tool session:',error);showErrorModal(error.message,{title:'Could not open tool'});return;}
+        const current=()=>{try{return window.CList===C&&button.isConnected&&scope()===source;}catch{return false;}};
+        showStatusMessage('Preparing '+button.textContent.trim()+'…');
+        const guestGroups=!isRegistered()?{openLeftButton:['public-feed-presentation'],openFindButton:['find-framework'],'editor-indicator':['editor-framework'],'load-button':['local-pages-files'],'save-button':['local-pages-files','publishing-save']}[button.id]:null;
+        const groups=guestGroups||(button.id==='openLeftButton'&&C.state.sessionLifecycle?.phase==='ready'?['reader-menus']:null);
+        void startup.runAction(actions[button.id],current,groups?{groups}:undefined);
+    },true);
+})();
+
 // ============================================================================
 // 8. Modal dialogs
 // ============================================================================

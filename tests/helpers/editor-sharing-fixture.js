@@ -5,7 +5,7 @@ window.CList=window.CList||{};window.CList.state={authEpoch:1,editorSwitching:{i
 function readerSession(){return {server:'https://store.invalid',token:'synthetic-private-token'}}
 function getRealtimeDocShareLink(server,id,mode){return server.replace('wss://','https://')+'/doc/'+id.split('/').map(encodeURIComponent).join('/')+'/'+mode}
 function wsUrlToRestBase(server){return server.replace('wss://','https://')}
-async function fetch(url,options){sharingRequests.push({url,options});if(options?.method)throw Error('Unexpected write');return {ok:true,json:async()=>({allow_anonymous:false})}}
+async function fetch(url,options){sharingRequests.push({url,options});if(url.endsWith('/api/capabilities'))return{ok:false,status:404};if(options?.method)throw Error('Unexpected write');return {ok:true,json:async()=>({allow_anonymous:false})}}
 async function copyToClipboard(link){sharingCopies.push(link)}
 function showStatusMessage(){}
 function showErrorModal(message){throw Error(message)}

@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const ctx=vm.createContext({console:{warn(){},error(){}},window:{CList:{},addEventListener(){}}});
-for(const path of ['js/core/utilities.js','js/core/service-catalog.js','js/services/discussions/discussions-account.js','tests/helpers/discussions-account-fixture.js'])vm.runInContext(fs.readFileSync(path,'utf8'),ctx,{filename:path});
+for(const path of ['js/core/session-source.js','js/core/utilities.js','js/core/service-catalog.js','js/services/discussions/discussions-account.js','tests/helpers/discussions-account-fixture.js'])vm.runInContext(fs.readFileSync(path,'utf8'),ctx,{filename:path});
 // The browser shares window/global scope; bridge the mocked KV function in Node.
 ctx.getAccounts=(...args)=>ctx.window.getAccounts(...args);
 ctx.getSiteSpecificCookie=(...args)=>ctx.window.getSiteSpecificCookie(...args);

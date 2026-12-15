@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>FS12 early Login/Register form</title>
+<link rel="stylesheet" href="../css/shell.css?v=2026-12-13.2">
+<style>html,body{display:block;height:auto;min-height:100%;overflow:auto}body{margin:16px;font:16px system-ui}pre{white-space:pre-wrap}</style>
+<h1>Early Login/Register form</h1>
+<p>Real form, validation, server picker and submission controller. Credential calls and session reads are mocked. No account, service or storage writes. This checks behavior, not startup speed.</p>
+<pre id="result">Checking…</pre><div id="fixture"></div>
+<script>
+window.CList={ui:{}};let AUTH_PANEL_HTML='';
+function fixtureAttach(root){document.getElementById('fixture').appendChild(root);}
+function fixtureDetach(root){root.remove();}
+</script>
+<script src="../js/core/session-source.js?v=2026-12-13.12"></script>
+<script src="../js/accounts/session-lifecycle-workflow.js?v=2026-11-27.11"></script>
+<script src="../js/accounts/auth-panel-state.js?v=2026-12-13.12"></script>
+<script src="../js/accounts/auth-panel-view.js?v=2026-12-13.12"></script>
+<script src="../js/accounts/auth-panel.js?v=2026-12-13.12"></script>
+<script src="helpers/auth-panel-fixture.js?v=2026-12-13.12"></script>
+<script src="helpers/early-auth-fixture.js?v=2026-12-13.12"></script>
+<script>
+(async()=>{
+ let count=0;const result=document.getElementById('result');
+ try{
+  const response=await fetch('../index.html');if(!response.ok)throw Error('Could not load auth markup');
+  const html=await response.text();AUTH_PANEL_HTML=html.slice(html.indexOf('<div id="authModal"'),html.lastIndexOf('</body>'));
+  for(const[name,run]of earlyAuthCases)await run((ok,label)=>{if(!ok)throw Error(name+': '+label);count++;});
+  result.textContent='PASS: '+count+' checks';
+ }catch(error){result.textContent='FAIL: '+error.message+'\n'+error.stack;}
+})();
+</script>

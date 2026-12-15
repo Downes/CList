@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CList combined startup checks</title>
+<style>body{font:16px/1.5 system-ui;margin:16px}iframe{width:100%;height:520px;border:1px solid #888}pre{white-space:pre-wrap}li{margin:5px 0}</style>
+<h1>Combined startup checks</h1>
+<p>Runs six existing fixtures sequentially. Static layout checks use the actual HTML and CSS; logic checks use real controllers with mocked delivery/session/storage. No real account, service or publishing operations. This is a functional check, not a speed measurement.</p>
+<button id="run">Run combined checks</button><pre id="result">Ready</pre><ol id="cases"></ol><iframe id="fixture" title="Current startup fixture"></iframe>
+<script>
+const cases=[
+ ['Shell styles','startup-shell-styles.browser.html',28],
+ ['Early pane controls','early-panes.browser.html',27],
+ ['Default Read without scripts','startup-read.browser.html',24],
+ ['Guest authentication priority','guest-startup.browser.html',8],
+ ['Foreground account restoration','startup-foundation.browser.html',59],
+ ['Background loading priority','background-loading.browser.html',23]
+];
+const frame=document.getElementById('fixture'),button=document.getElementById('run'),result=document.getElementById('result'),list=document.getElementById('cases');
+const rows=cases.map(([name,path])=>{
+ const row=document.createElement('li'),link=document.createElement('a'),status=document.createElement('span');
+ link.textContent=name;link.href=path+'?v=2026-12-13.9';link.target='_blank';status.textContent=' — pending';row.append(link,status);list.append(row);return status;
+});
+async function runFixture(path,expected){
+ await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{frame.onload=frame.onerror=null;reject(Error('Fixture navigation timed out'));},45000);
+  frame.onload=()=>{clearTimeout(timer);frame.onload=frame.onerror=null;resolve();};
+  frame.onerror=()=>{clearTimeout(timer);frame.onload=frame.onerror=null;reject(Error('Fixture could not load'));};
+  frame.src=path+'?v=2026-12-13.9';
+ });
+ const run=frame.contentDocument.getElementById('run');if(run)run.click();
+ return await new Promise((resolve,reject)=>{
+  const began=Date.now(),timer=setInterval(()=>{
+   try{
+    const text=frame.contentDocument.getElementById('result')?.textContent||'';
+    if(text.startsWith('FAIL:')){clearInterval(timer);reject(Error(text));return;}
+    const pass=text.match(/^PASS:\s*(\d+)\s+checks\b/);
+    if(pass){clearInterval(timer);const count=Number(pass[1]);if(count!==expected)reject(Error('Expected '+expected+' checks; fixture reported '+count));else resolve(count);return;}
+    if(Date.now()-began>45000){clearInterval(timer);reject(Error('Fixture result timed out: '+text));}
+   }catch(error){clearInterval(timer);reject(error);}
+  },100);
+ });
+}
+button.onclick=async()=>{
+ button.disabled=true;let total=0,completed=0,index=0;
+ for(const row of rows)row.textContent=' — pending';
+ try{
+  for(index=0;index<cases.length;index++){
+   const[name,path,expected]=cases[index];result.textContent='Checking '+name+'…';rows[index].textContent=' — running';
+   const count=await runFixture(path,expected);total+=count;completed++;rows[index].textContent=' — PASS: '+count+' checks';
+  }
+  frame.src='about:blank';result.textContent='PASS: '+completed+' fixtures, '+total+' checks';
+ }catch(error){if(rows[index])rows[index].textContent=' — FAIL';result.textContent='FAIL after '+completed+' fixtures: '+error.message;}
+ finally{button.disabled=false;}
+};
+</script>

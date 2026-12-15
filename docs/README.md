@@ -9,12 +9,19 @@ derived from the [full article](first-principles-for-learning.md).
 Account-aware JavaScript loading is planned in the
 [AI implementation plan and progress map](ai/selective-loading-plan.md).
 Current startup behaviour remains documented in [Startup sequence](startup.md).
+Priority guest-first startup now follows the separate [fast-startup progress map](ai/fast-startup-plan.md).
 The additional [identity, migration and administration loading plan](ai/management-loading-plan.md) records the next implemented groups and validation status.
 The [S01 findings and baseline protocol](selective-loading.md) and
 [complete script snapshot](ai/selective-loading-inventory.md) record the initial audit.
 
 Future service requests and confirmed letter categories are tracked in the
 [Planned services support list](planned-services.md).
+See [Sharing collaborative documents](document-sharing.md) for the current user workflow.
+Collaborative document sharing follows the [AI plan and progress map](ai/document-sharing-plan.md),
+with the [adopted contract](ai/document-sharing-contract.md) and
+[SH03 server implementation request](ai/document-sharing-sh03-server-request.md).
+The [SH01 investigation](ai/document-sharing-sh01-audit.md) keeps source,
+live read-only and user-browser evidence separate.
 Broader planned work, including additional proxy servers, is in the [roadmap](roadmap.md).
 
 | Area | Audience | Starting point |

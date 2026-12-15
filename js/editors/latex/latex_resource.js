@@ -51,7 +51,8 @@ function createLatexResourceLifecycle(deps) {
                 };
                 op.map.observe(op.mapObserver);
                 op.provider = new HocuspocusProvider({ url: target.wsUrl, name: target.docId, document: op.ydoc, token: target.token,
-                    parameters: { kvstoreUrl: target.storeUrl, ...(target.mode === 'read' ? { mode: 'read' } : {}) },
+                    parameters: { ...(target.authentication === 'invitation' ? {} : {kvstoreUrl: target.storeUrl}),
+                        ...(target.mode === 'read' ? { mode: 'read' } : {}) },
                     onStatus: ({ status }) => {
                         if (!owned(op) || typeof status !== 'string') return;
                         op.status = status; if (deps.visible()) op.view.status(status);
@@ -88,7 +89,7 @@ function createLatexResourceLifecycle(deps) {
 function currentLatexResourceTarget(target) {
     const state = window.CList.state;
     return target.storeUrl === window.CList.config.flaskSiteUrl && target.username === (state.username && state.username !== 'none' ? state.username : 'Anonymous')
-        && target.epoch === state.authEpoch && target.token === (getSiteSpecificCookie(target.storeUrl, window.CList.keys.ACCESS_TOKEN) || 'anonymous')
+        && target.epoch === state.authEpoch && (target.authentication === 'invitation' ? target.accountToken : target.token) === (getSiteSpecificCookie(target.storeUrl, window.CList.keys.ACCESS_TOKEN) || 'anonymous')
         && target.root?.isConnected && target.element?.isConnected && target.root.contains(target.element)
         && target.root === document.getElementById('latexDiv') && target.element === document.getElementById('cm-editor');
 }

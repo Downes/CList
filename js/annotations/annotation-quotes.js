@@ -28,6 +28,11 @@ function _buildQuoteContent(reference, handler, capturedSelection) {
 
 // Keyboard routing reuses the editor switch queue and quote formatter.
 async function annotateNavigationReference(reference, selectedText, isCurrent) {
+    if (!isCurrent()) return false;
+    if (typeof switchToEditor !== 'function') {
+        if (!window.CList.startup?.ensureGroups) throw Error('The annotation editor could not be prepared.');
+        if (!await window.CList.startup.ensureGroups(['editor-framework'], isCurrent, {partial:true}) || !isCurrent()) return false;
+    }
     const returnTo = currentEditor === 'annotate-edit' ? null : currentEditor;
     const switching = switchToEditor('annotate-edit');
     const switchId = window.CList.state.editorSwitching?.id;

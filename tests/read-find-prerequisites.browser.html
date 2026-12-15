@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><title>Read and Find prerequisites</title>
+<h1>Read and Find prerequisites</h1><p>Checks production manifest dependency closures with the real planner. No feature execution,account access or service writes. Check native reading,searching,Write about this,Alt+A and drag-to-Text separately in CList.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/core/feature-plan.js"></script>
+<script src="helpers/read-find-prerequisites-fixture.js?v=2026-12-14.23"></script>
+<script>(async()=>{let count=0;try{const response=await fetch('../index.html',{cache:'no-store'});if(!response.ok)throw Error('Manifest request failed');const html=await response.text(),groups=JSON.parse(html.match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);readFindPrerequisiteChecks(groups,(ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.stack;}})();</script>

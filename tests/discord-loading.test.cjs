@@ -11,12 +11,12 @@ test.after(()=>console.log('Discord loading shared assertions:',count));
 test('production three-service matrix preserves exact order and registers Discord without effects',()=>{
     const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups);
     const types=['Mastodon','Bluesky','Discord'],all=Array.from(plan.scripts);
-    assert.equal(all.length,389);
+    assert.equal(all.length,386);
     for(let mask=0;mask<8;mask++){
         const enabled=['Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate',...types.filter((_type,index)=>mask&(1<<index))];
         const omitted=new Set(groups.filter(group=>group.onDemand||(group.accountType&&!enabled.includes(group.accountType))).flatMap(group=>group.scripts));
         assert.deepEqual(Array.from(plan.forAccountTypes(enabled).scripts),all.filter(url=>!omitted.has(url)));
-        assert.equal(plan.forAccountTypes(enabled).scripts.length,238+(enabled.includes('Mastodon')?9:0)+(enabled.includes('Bluesky')?5:0)+(enabled.includes('Discord')?9:0));
+        assert.equal(plan.forAccountTypes(enabled).scripts.length,229+(enabled.includes('Mastodon')?9:0)+(enabled.includes('Bluesky')?5:0)+(enabled.includes('Discord')?9:0));
     }
     assert.deepEqual(Array.from(plan.forAccountTypes(null).scripts),all.filter(url=>!groups.some(group=>group.onDemand&&group.scripts.includes(url))));
     const files=groups.find(group=>group.id==='discord').scripts;assert.equal(files.length,9);

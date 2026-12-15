@@ -163,10 +163,13 @@ test('late audio-majority metadata cannot update the account after switching dat
 
 test('LocalRSS new scripts remain below 500 lines and load after their registered service and reader dependencies', () => {
     const html = fs.readFileSync('index.html', 'utf8');
+    const groups=JSON.parse(html.match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
+    const planContext=vm.createContext({});vm.runInContext(fs.readFileSync('js/core/feature-plan.js','utf8'),planContext);
+    const ordered=Array.from(planContext.createFeaturePlan(groups).forAccountTypes(['LOCALRSS']).scripts).map(url=>url.split('?')[0]);
     for (const name of ['localrss_requests', 'localrss_view', 'localrss_row_view', 'localrss_reader', 'localrss_actions', 'localrss_options_view', 'localrss_options', 'localrss_opml_requests', 'localrss_opml_view', 'localrss_opml']) {
         new vm.Script(source(name)); assert.ok(source(name).split('\n').length < 500);
-        assert.ok(html.indexOf(scriptPath(name + '.js')) > html.indexOf('js/services/localrss/localrss.js'));
-        assert.ok(html.indexOf(scriptPath(name + '.js')) < html.indexOf('js/core/interface.js'));
+        assert.ok(ordered.indexOf(scriptPath(name + '.js')) > ordered.indexOf('js/services/localrss/localrss.js'));
+        assert.ok(ordered.indexOf(scriptPath(name + '.js')) > ordered.indexOf('js/reader/reader.js'));
     }
 });
 

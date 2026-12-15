@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>Scoped public search</title>
+<style>body{font:16px system-ui;margin:24px}pre{white-space:pre-wrap}</style>
+<h1>Scoped public search</h1>
+<p>Real Find/catalog/reader lifetime; mocked views, code delivery and search requests. No live service, account or storage writes.</p>
+<pre id="result">Checking…</pre>
+<script>window.CList={};window.escapeHtml=String;</script>
+<script src="../js/reader/reader-state.js?v=2026-12-14.19"></script>
+<script src="../js/reader/reader.js?v=2026-12-14.19"></script>
+<script src="../js/search/search-provider-catalog.js?v=2026-12-14.19"></script>
+<script src="../js/search/find-state.js?v=2026-12-14.19"></script>
+<script src="../js/search/find.js?v=2026-12-14.3"></script>
+<script src="helpers/search-partial-fixture.js?v=2026-12-14.19"></script>
+<script>
+(async()=>{
+ let count=0,timer;const result=document.getElementById('result');
+ try{
+  for(const[name,run]of partialSearchCases){
+   try{await Promise.race([run((ok,label)=>{if(!ok)throw Error(name+': '+label);count++;}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),4000);})]);}
+   finally{clearTimeout(timer);}
+  }
+  result.textContent='PASS: '+count+' checks';
+ }catch(error){result.textContent='FAIL: '+error.message+'\n'+error.stack;}
+})();
+</script>

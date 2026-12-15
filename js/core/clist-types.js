@@ -323,7 +323,7 @@
 /**
  * Trusted recognition metadata, independent of runtime schemas/permissions.
  * Contains no credentials, service URLs or executable handlers.
- * @typedef {{type:string,label:string,icon:string}} CListAccountTypeDescriptor
+ * @typedef {{type:string,label:string,icon:string,readerGroup?:string}} CListAccountTypeDescriptor
  */
 
 /** Trusted local editor discovery; contains no executable handler, account or content.
@@ -335,7 +335,7 @@
  */
 
 /** Search discovery only, independent of reader request/row handler implementations.
- * @typedef {{key:string,group:string,label:string,icon?:string,logoSrc?:string,requiresLogin:boolean,requiresAccount:boolean}} CListSearchProviderDescriptor */
+ * @typedef {{key:string,group:string,label:string,icon?:string,logoSrc?:string,requiresLogin:boolean,requiresAccount:boolean,partialSearch?:boolean}} CListSearchProviderDescriptor */
 /** @typedef {Object} CListSearchProviderCatalog
  * @property {function(CListSearchProviderDescriptor):CListSearchProviderDescriptor} register
  * @property {function(string):(CListSearchProviderDescriptor|null)} get
@@ -504,6 +504,7 @@
 /**
  * Captured after awaiting the active editor's content API.
  * @typedef {Object} CListPublicationRequest
+ * @property {string} [requiredLink] Announcement link that must remain complete; never replace with another publication URL.
  * @property {string} title
  * @property {string} content Packaged HTML, including references.
  * @property {CListReference[]} references
@@ -706,6 +707,8 @@
  */
 /**
  * Optional editor local-file export, separate from publication/native getContent.
+ * Incoming Markdown uses this string representation shape with text/markdown;
+ * shared loading explicitly converts it before delivering HTML to HTML/Collab.
  * @typedef {{type: string, value: string}} CListEditorFileContent
  */
 
@@ -881,9 +884,11 @@
 
 /** @typedef {{id:string,requires:string[],scripts:string[],foundation?:boolean,accountType?:string,onDemand?:boolean}} CListFeatureGroup Trusted local script metadata; onDemand marks independent explicit-selection roots, incompatible with foundation/accountType. Required dependencies still load. No service sessions or activation. */
 /** @typedef {{ids:ReadonlyArray<string>,scripts:ReadonlyArray<string>}} CListFeatureSelection */
-/** @typedef {{ids:ReadonlyArray<string>,scripts:ReadonlyArray<string>,foundation:CListFeatureSelection,resolve:function(string[]):CListFeatureSelection,forAccountTypes:function((string[]|null),(string[]|null)=):CListFeatureSelection}} CListFeaturePlan */
-/** @typedef {{loadGroups:function(string[]):Promise<boolean>,loadAccountTypes:function((string[]|null),(string[]|null)=):Promise<boolean>,loadAll:function():Promise<boolean>,loadFoundation:function():Promise<boolean>,foundationCount:number,total:number,loadedCount:function():number}} CListFeatureLoader Private pending/accepted script ownership; no UI or service dispatch. */
-/** @typedef {{phase:('shell-ready'|'loading-foundation'|'discovering-accounts'|'loading-features'|'loading-accounts'|'ready'|'failed'),loaded:number,total:number,error:(string|null)}} CListAppStartupState Safe startup progress only; no accounts or credentials. */
+/** @typedef {{background?:boolean}} CListFeatureLoadOptions Background requests yield at script boundaries; foreground requests promote pending selections. */
+/** @typedef {{servicesOnly?:boolean,background?:boolean}} CListFeatureAccountSelectionOptions Dependency closure of selected service roots only; defaults to including common runtime roots. */
+/** @typedef {{ids:ReadonlyArray<string>,scripts:ReadonlyArray<string>,foundation:CListFeatureSelection,resolve:function(string[]):CListFeatureSelection,forAccountTypes:function((string[]|null),(string[]|null)=, CListFeatureAccountSelectionOptions=):CListFeatureSelection}} CListFeaturePlan */
+/** @typedef {{loadGroups:function(string[],CListFeatureLoadOptions=):Promise<boolean>,loadAccountTypes:function((string[]|null),(string[]|null)=, CListFeatureAccountSelectionOptions=):Promise<boolean>,loadAll:function():Promise<boolean>,loadFoundation:function(CListFeatureLoadOptions=):Promise<boolean>,foundationCount:number,total:number,loadedCount:function():number}} CListFeatureLoader Private pending/accepted script ownership; no UI or service dispatch. */
+/** @typedef {{phase:('shell-ready'|'loading-foundation'|'discovering-accounts'|'loading-features'|'loading-background'|'loading-accounts'|'guest-ready'|'ready'|'failed'),loaded:number,total:number,error:(string|null)}} CListAppStartupState Safe startup progress only; no accounts or credentials. */
 /** @typedef {{serverUrl:string,local:boolean,epoch:number,username:(string|null),token:(string|null),expires:(string|null),key:(string|null)}} CListSessionSnapshot Private cookie/tab-key capture; never presentation state. */
 /** @typedef {{generation:number,phase:('restoring'|'guest'|'ready'|'logging-out'|'logged-out'|'failed'),error:(string|null),stage:(string|null),elapsedMs:number,timings:Object<string,number>}} CListSessionLifecycleState Safe lifetime/feedback only. */
 
@@ -1028,21 +1033,39 @@
 
 /**
  * Private capability returned by an editor handler's optional getSharing().
- * No credentials belong here or in presentation state; current guards the resource.
+ * No account credentials belong here or in presentation state; current guards the resource.
  * @typedef {Object} CListEditorShareResource
  * @property {string} docId
  * @property {string} server
  * @property {string} title
  * @property {function():boolean} current
- * @property {{edit:string,read?:string}} [links] Public URLs; defaults to realtime document links.
+ * @property {string} [format] Descriptive format only; never an access grant.
+ * @property {CListCollabV1Document|null} [document] Captured metadata, refreshed before owner sharing; never invitation proof.
+ * @property {string} [editorName] Captured sharing-surface label; no authority.
+ * @property {{edit?:string,read?:string}} [links] Public URLs; defaults to realtime document links.
+ * @property {boolean} [invitationHolder] Forward only existing invitation authority; no owner settings or new grants.
+ * @property {boolean} [forwardOnly] Copy the original invitation only; no owner settings, grant creation or announcements.
  * @property {boolean} [accessSettings] False for services without the Collab access API.
  * @property {string|null} [discussion]
  * @property {*} [chatOwner] Private captured chat owner, never presentation state.
  */
 
-/** @typedef {function((string[]|null)=, function():boolean=):Promise<boolean>} CListEnsureFeatureGroups Guarded code readiness only; false for an obsolete caller. null follows current configured account types. Errors propagate to the caller view. */
+/** @typedef {{id:string,server:string,format:(string|null),title:string}} CListSharedDocumentDescriptor Detached descriptive identity only; no links, permissions, credentials or callbacks. Unknown formats remain explicit; null means unidentified legacy format. */
+/** @typedef {{document:CListSharedDocumentDescriptor,current:function():boolean}} CListSharedDocumentCapture Private editor capability capture; not a portable wire response or public state. */
+/** @typedef {{origin:string,invitationId:string,secret:string}} CListSharedInvitationLocator Private syntactic link parse only; server still resolves and authorizes it. Never log or place in presentation state. */
+/** @typedef {{operationId:string,secret:string,secretHash:string}} CListSharedInvitationProof Private client-generated proof; retain exact capture across uncertain creation, encrypted storage only if persisted. */
+/** @typedef {{id:string,format:string,title:string,accessPolicy:'invitation-v1',hostedEditingEnabled:boolean,expiresAt:(number|null),createdAt:number,updatedAt:number}} CListCollabV1Document Validated v1 metadata, preserving nonnegative integer server timestamps without unit conversion. Format remains open for capability discovery; no content or credentials. */
+/** @typedef {{id:string,documentId:string,role:('read'|'edit'),subject:{type:'link'},createdAt:number,expiresAt:(number|null),revokedAt:(number|null),operationId:string}} CListCollabV1Invitation Validated nonsecret grant metadata. Groups are reserved by CListSharedGrantSubject but are not accepted by the current server transport. */
+/** @typedef {{contractVersion:1,document:CListCollabV1Document,role:('read'|'edit'),wsUrl:string,hostedEditingEnabled:boolean}} CListCollabV1Resolution Private validated invitation result; contains neither invitation proof nor owner credentials. */
+/** @typedef {{server:string,docId:string,token:string}} CListCollabV1OwnerTarget Private captured owner endpoint, opaque document ID and Bearer token; never presentation state or invitation authorization. */
+/** @typedef {{assertCurrent:function():void,restBase:function(string):string,fetch:typeof fetch,signal?:AbortSignal}} CListCollabV1TransportDependencies Explicit captured transport dependencies; ownership checks do not cancel writes already dispatched. */
+/** @typedef {{type:'link'}|{type:'group',groupId:string}} CListSharedGrantSubject Intended grant subject; group variant reserved and unsupported until explicitly implemented. DID strings alone never establish membership. */
+/** @typedef {{contractVersion:(0|1),formats:string[],invitation:{supported:boolean,roles:('read'|'edit')[]},groupGrants:boolean,hostedEditingPolicy:boolean,revocationExpiry:boolean,hostedReaders:string[],hostedEditors:string[]}} CListCollabSharingCapabilities Validated descriptive server capabilities only; version0 is an explicit404 legacy endpoint, never document access authority. */
 
-/** @typedef {function((string[]|null), function():boolean=, CListAccountTypeReadinessOptions=):Promise<boolean>} CListEnsureAccountTypes Code readiness for captured/candidate types; null conservatively includes all groups. No authorization or account installation. */
+/** @typedef {{partial?:boolean}} CListFeatureReadinessOptions Partial means an audited explicit group closure without the common-runtime barrier. No session authorization. */
+/** @typedef {function((string[]|null)=, function():boolean=, CListFeatureReadinessOptions=):Promise<boolean>} CListEnsureFeatureGroups Guarded code readiness only; false for an obsolete caller. null follows current configured account types. Errors propagate to the caller view. */
+
+/** @typedef {function((string[]|null), function():boolean=, CListAccountTypeReadinessOptions=):Promise<boolean>} CListEnsureAccountTypes Code readiness for captured/candidate types; null conservatively includes all service types. Configured reconciliation may use the early account-view checkpoint; ordinary actions await runtime. No authorization or account installation. */
 
 /** @typedef {Object.<string, *> & {clistServiceTypePreferences:1,disabledTypes:string[]}} CListServiceTypePreferences Portable encrypted system-record body; unknown fields/type IDs remain opaque. Not an account or permission string. */
 /** @typedef {{preferences:CListServiceTypePreferences,ciphertext:(string|null)}} CListServicePreferenceSnapshot Private decoded metadata plus exact original ciphertext. null means missing record, not failed read. */
@@ -1065,3 +1088,44 @@
 /** @typedef {{configured?:boolean}} CListAccountTypeReadinessOptions configured applies restored preference policy; explicit management leaves it false. Loading is not authorization. */
 
 /** @typedef {{phase:string,busy:boolean,message:string,types:{type:string,enabled:(boolean|null)}[],action:('read'|'check'|'refresh'|null),locked:boolean}} CListServicePreferencesPanelState Presentation only; no credentials, ciphertext, receipts or callbacks. */
+
+
+/**
+ * Optional editor-owned publication capture. Ordinary editors keep packagePost;
+ * announcement editors use independent metadata and no originating local-page ID.
+ * @typedef {Object} CListPublicationDraft
+ * @property {string} [requiredLink] Original complete invitation link.
+ * @property {string} title
+ * @property {string} content
+ * @property {CListReference[]} references
+ * @property {string[]} tags
+ * @property {string|null} localPageId
+ */
+
+
+/**
+ * Explicitly published public projection; includes only the selected invitation.
+ * Display role/format do not authorize a connection; server resolve remains authority.
+ * @typedef {Object} CListDocumentAnnouncement
+ * @property {1} version
+ * @property {string} id
+ * @property {CListSharedDocumentDescriptor} document
+ * @property {{link:string,role:('read'|'edit')}} invitation
+ * @property {string} message
+ * @property {string} publishedAt ISO timestamp.
+ * @property {{did:string,name:string}} [author]
+ */
+
+
+/** @typedef {{version:1,accountInstance:string,announcement:CListDocumentAnnouncement}} CListDocumentAnnouncementRecord Encrypted durable explicit-publication intent, never an ordinary private draft. */
+/** @typedef {{url?:string,serviceId?:string}} CListCatalogResourceReceipt Accepted or unconfirmed returned resource data; validate before treating it as usable. */
+/** @typedef {{opml:(CListCatalogResourceReceipt|null),activityPub:(CListCatalogResourceReceipt|null),metadataSaved:boolean,catalogMetadata?:Object,originalMetadataValue?:(string|null)}} CListPagesCatalogReceipt Private catalog stages; originalMetadataValue is encrypted storage text, not announcement content. */
+
+/** @typedef {{sent:number,failed:number,local:boolean}} CListChatInvitationReceipt Local card acceptance and attempted peer transport, not remote reading or durable delivery. */
+
+/** @typedef {{id:string,title:string,format:(string|null),document:(CListCollabV1Document|null)}} CListOwnedCollabDocumentSelection Private selected owner metadata; null format requires explicit legacy editor choice, never name inference. */
+/** @typedef {{openingExistingDocument?:boolean}} CListEditorMountOptions Captured mount intent only; prevents optional fresh-document creation, not permission or cancellation. */
+
+/** @typedef {{id:string,title:string,format?:(string|null)}} CListCollabDocumentListEntry Descriptive list metadata only; missing/unknown format stays neutral and selected owner metadata is rechecked before opening. */
+
+/** @typedef {function(('credentials'|'setup'), function():boolean=):Promise<boolean>} CListEnsureAuthReady Code preparation only; credentials can precede foundation completion, setup waits runtime. Caller owns authentication and captured session authorization. */

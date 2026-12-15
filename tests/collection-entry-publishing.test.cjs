@@ -133,7 +133,7 @@ test('entry controller loads after its dependencies are declared, remains small,
     const html = fs.readFileSync('index.html', 'utf8'); const script = source('collection-entry-publishing');
     new vm.Script(script); assert.ok(script.split('\n').length < 500);
     assert.ok(html.indexOf('js/publishing/collections/collection-entry-publishing.js') > html.indexOf('js/publishing/collections/collection-publishing.js'));
-    assert.ok(html.indexOf('js/publishing/collections/collection-entry-publishing.js') < html.indexOf('js/core/interface.js'));
+    assert.equal(JSON.parse(html.match(/id="app-core-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]).at(-1).split('?')[0], 'js/core/interface.js');
 });
 
 test('original CListBin lifetime expires while reading a local entry',async()=>{

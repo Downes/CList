@@ -324,5 +324,5 @@ test('annotation scripts exist, parse, and load before their consumers; interfac
     }
     assert.ok(html.indexOf('js/annotations/annotation-workflow.js') < html.indexOf('js/editors/annotation/annotate-editor.js'));
     assert.ok(html.indexOf('js/services/hypothesis/hypothesis.js') < html.indexOf('js/services/hypothesis/hypothesis_publish.js'));
-    assert.ok(html.lastIndexOf('js/core/interface.js') > html.indexOf('js/services/hypothesis/hypothesis_publish.js'));
+    assert.equal(JSON.parse(html.match(/id="app-core-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]).at(-1).split('?')[0], 'js/core/interface.js');
 });

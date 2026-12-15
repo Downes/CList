@@ -4,7 +4,7 @@ const fs = require('node:fs'), vm = require('node:vm');
 const gate = () => {let resolve, reject; const promise = new Promise((a,b) => {resolve=a; reject=b;}); return {promise,resolve,reject};};
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function loadStartup(ctx) {
-    for (const name of ['feature-plan','feature-loader','app-startup']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx);
+    for (const name of ['feature-plan','feature-loader','script-loading','app-startup']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx);
 }
 function fixture(overrides = {}) {
     const calls = [], states = [], errors = []; let retry;
@@ -21,18 +21,39 @@ function fixture(overrides = {}) {
     controller = ctx.createAppStartup(deps);
     return {controller, deps, calls, states, errors, retry: () => retry?.()};
 }
-test('identity and shell paint precede ordered feature loads; accounts and callbacks wait for registries', async () => {
+test('shell paint precedes session work and feature loads; accounts and callbacks wait for registries', async () => {
     const f = fixture(); f.controller.afterFeatures(() => f.calls.push('callback'));
     assert.equal(await f.controller.start(), true);
-    assert.deepEqual(f.calls, ['lock','identity','layout','shellReady','paint','a.js','b.js','c.js','accounts','unlock','featuresReady','callback','complete']);
+    assert.deepEqual(f.calls, ['lock','layout','shellReady','paint','identity','a.js','b.js','c.js','accounts','unlock','featuresReady','callback','complete']);
     assert.equal(await f.controller.start(), false);
 });
-test('slow identity or paint cannot start background requests prematurely', async () => {
+test('paint gates session work; slow identity does not block feature downloads or claim final readiness', async () => {
     const identity = gate(), paint = gate(); let f;
     f = fixture({restoreSession: () => identity.promise.then(() => f.controller.sessionKnown()), paint: () => paint.promise});
     const run = f.controller.start(); await tick(); assert.ok(!f.calls.includes('a.js'));
-    identity.resolve(); await tick(); assert.ok(!f.calls.includes('a.js'));
-    paint.resolve(); await run; assert.ok(f.calls.includes('a.js'));
+    assert.ok(f.calls.includes('shellReady'));assert.equal(f.controller.phase(),'shell-ready');
+    paint.resolve(); await tick(); assert.ok(f.calls.includes('a.js'));
+    assert.ok(!f.calls.includes('unlock'));assert.equal(f.controller.phase(),'loading-accounts');
+    identity.resolve(); assert.equal(await run,true);
+});
+
+test('styles start after shell paint and block feature scripts until accepted', async () => {
+    const styles=gate(); let f;
+    f=fixture({stylesReady:()=>{f.calls.push('styles');return styles.promise;}});
+    const run=f.controller.start(); await tick();
+    assert.ok(f.calls.indexOf('paint')<f.calls.indexOf('styles'));
+    assert.ok(!f.calls.includes('a.js'));
+    styles.resolve(); assert.equal(await run,true);
+    assert.ok(f.calls.indexOf('styles')<f.calls.indexOf('a.js'));
+});
+
+test('stylesheet failure offers visible retry before any feature executes', async () => {
+    let fail=true;
+    const f=fixture({stylesReady:async()=>{if(fail)throw Error('styles unavailable');}});
+    assert.equal(await f.controller.start(),false);
+    assert.equal(f.errors[0].message,'styles unavailable');
+    assert.ok(!f.calls.includes('a.js')); fail=false;
+    assert.equal(await f.retry(),true);
 });
 test('retry skips accepted scripts, stays locked during failure, and settles waiting accounts once', async () => {
     const attempts = []; let fail = true;
@@ -60,6 +81,7 @@ test('manifest separates core and feature modules, preserves registry prerequisi
     const core=[...html.matchAll(/<script[^>]*src="(js\/[^"?]+)[^"]*"/g)].map(match=>match[1]);
     assert.equal(new Set(flattened.map(url=>url.split('?')[0])).size, flattened.length);
     for(const url of flattened) {assert.ok(fs.existsSync(url.split('?')[0]), url); assert.ok(!core.includes(url.split('?')[0]), url);}
+    core.push(...JSON.parse(html.match(/id="app-core-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]).map(url=>url.split('?')[0]));
     assert.ok(core.includes('js/accounts/kvstore.js')); assert.ok(!core.includes('js/editors/editors.js'));
     const index=name=>flattened.findIndex(url=>url.split('?')[0]===scriptPath(name + '.js'));
     for(const [a,b] of [['service-catalog','account-state'],['crypto_utils','account-state'],['storage','kvstore-remote'],['editors','editor-switch'],['oauth-client','blogger'],['reader','mastodon']]) assert.ok(index(a)<index(b), a+' before '+b);
@@ -97,13 +119,13 @@ test('actual installer waits for core DOM startup and two frames, then unlocks o
     const status={style:{}},accounts=gate();let script;
     const window={CList:{state:{}},addEventListener(){},removeEventListener(){}};
     const ctx=vm.createContext({window,URL,location:{href:'https://app.invalid/'},console,performance:{mark(){}},
-        document:{readyState:'interactive',getElementById:id=>id==='app-feature-scripts'?{textContent:'["a.js"]'}:status,
+        document:{readyState:'loading',getElementById:id=>id==='app-feature-scripts'?{textContent:JSON.stringify([{id:'account-management',requires:[],scripts:['a.js']},{id:'reader-menus',requires:[],scripts:[]},{id:'publishing-save',requires:[],scripts:[]}])}:id==='app-feature-styles'?null:status,
             querySelectorAll:()=>controls,addEventListener:(name,fn)=>{events[name]=fn;},createElement:()=>({remove(){}}),head:{appendChild:value=>{script=value;}}},
         initializeSessionControls(){window.CList.startup.sessionKnown();return window.CList.startup.whenFeaturesReady().then(()=>accounts.promise);},
         sessionLifecycle:()=>({whenRestored:()=>accounts.promise}),
         serviceTypeDisabledTypes:()=>[],
         paneController:()=>({restore(){}}),requestAnimationFrame:callback=>frames.push(callback),
-        setTimeout,clearTimeout,isRegistered:()=>true,queueMicrotask
+        setTimeout,clearTimeout,isRegistered:()=>true,hasValidSession:()=>true,queueMicrotask
     });
     loadStartup(ctx);
     assert.equal(script,undefined);events.DOMContentLoaded();await tick();
@@ -112,7 +134,7 @@ test('actual installer waits for core DOM startup and two frames, then unlocks o
     assert.equal(script.src,'a.js');script.onload();await tick();
     assert.equal(window.CList.state.appStartup.phase,'loading-accounts');assert.equal(controls[0].disabled,true);
     assert.equal(status.style.display,'');
-    accounts.resolve();await tick();assert.equal(controls[0].disabled,false);assert.equal(controls[1].disabled,true);
+    accounts.resolve();await tick();frames.shift()();frames.shift()();await tick();assert.equal(controls[0].disabled,false);assert.equal(controls[1].disabled,true);
     assert.equal(window.CList.state.appStartup.phase,'ready');assert.equal(status.textContent,'');
     assert.equal(status.style.display,'none');
 });
@@ -123,7 +145,7 @@ test('actual installer reports malformed JSON and cyclic groups after shell pain
         const window={CList:{state:{}},addEventListener(){},removeEventListener(){}};
         const ctx=vm.createContext({window,console:{error(){}},queueMicrotask,setTimeout,clearTimeout,
             performance:{mark:name=>calls.push(name)},
-            document:{readyState:'complete',getElementById:id=>id==='app-feature-scripts'?{textContent}:status,
+            document:{readyState:'complete',getElementById:id=>id==='app-feature-scripts'?{textContent}:id==='app-feature-styles'?null:status,
                 querySelectorAll:()=>[],createElement(){throw Error('Unexpected script delivery');}},
             initializeSessionControls(){window.CList.startup.sessionKnown();return window.CList.startup.whenFeaturesReady();},
             paneController:()=>({restore(){}}),requestAnimationFrame:callback=>queueMicrotask(callback),

@@ -12,9 +12,9 @@ test.after(()=>console.log('Collab loading shared assertions:',count));
 test('production profiles omit Collab core and setup independently while retaining common discovery',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups);
  const all=Array.from(plan.scripts),types=[...new Set(groups.map(g=>g.accountType).filter(type=>type&&type!=='Annotate'))];
- assert.equal(types.length,17);assert.equal(all.length,389);assert.equal(plan.foundation.scripts.length,15);
+ assert.equal(types.length,17);assert.equal(all.length,386);assert.equal(plan.foundation.scripts.length,8);
  const setup=groups.find(g=>g.id==='collab-setup');assert.equal(setup.accountType,'Collab');assert.equal(setup.scripts.length,4);
- const common=Array.from(plan.forAccountTypes(['Annotate']).scripts);assert.equal(common.length,180);
+ const common=Array.from(plan.forAccountTypes(['Annotate']).scripts);assert.equal(common.length,171);
  for(const url of groups.find(g=>g.id==='collab-core').scripts)assert.ok(!common.includes(url));
  for(const name of ['calendar-publish','collab-entry'])assert.ok(common.some(url=>url.startsWith(scriptPath(name + '.js'))));
  for(let mask=0;mask<(1<<types.length);mask++){

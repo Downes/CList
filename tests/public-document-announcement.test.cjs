@@ -1,0 +1,53 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');const{menuShellDocument}=require('./helpers/menu-shell-dom.cjs');
+function setup(){const document=menuShellDocument(),ctx=vm.createContext({document,URL,URLSearchParams,Date,structuredClone,console:{error(){},log(){}},showModal(root){document.getElementById('generic-modal')?.remove();const modal=document.createElement('div');modal.id='generic-modal';modal.appendChild(root);document.body.appendChild(modal);}});for(const path of ['js/services/collab/collab_opening_workflow.js','js/services/collab/collab_share_view.js','tests/helpers/public-document-announcement-fixture.js'])vm.runInContext(fs.readFileSync(path,'utf8'),ctx);return ctx;}
+const ctx=setup();for(const[name,run]of vm.runInContext('publicAnnouncementCases',ctx))test(name,()=>run((ok,label)=>assert.ok(ok,label)));
+function catalogFixture(){const ctx=setup(),writes=[],prefix='clist:document-announcement:',keys={PAGES_CATALOG:'clist:pages-catalog',DOCUMENT_ANNOUNCEMENT_PREFIX:prefix};
+ const records=[{key:prefix+'one',value:JSON.stringify({version:1,accountInstance:'https://bin.invalid',announcement:ctx.publicAnnouncementOperation().announcement})},{key:'page:one',value:JSON.stringify({id:'page',url:'https://public.invalid/page',title:'Existing page',mimeType:'text/html',publishedAt:'2026-12-10'})}];
+ const C={keys,config:{flaskSiteUrl:'https://owner.invalid'},state:{username:'alice'},loaders:[],savers:[],storage:{kv:{list:async()=>records,put:async(key,value)=>writes.push({kind:'metadata',key,value})}}};
+ Object.assign(ctx,{window:{CList:C},decryptKVJson:async(key,value)=>JSON.parse(value),encryptWithKey:async(key,value)=>value,escapeHtml:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),getSiteSpecificCookie:()=> 'account-token'});
+ for(const path of ['js/collections/collections.js','js/services/clistbin/clistbin.js'])vm.runInContext(fs.readFileSync(path,'utf8'),ctx);
+ C.binPublishers.CListBin={publish:async(content,mime)=>{writes.push({kind:'public',content,mime});return{url:'https://bin.invalid/'+(mime==='application/json'?'outbox':'opml'),serviceId:mime==='application/json'?'ap':'opml'};},update:async()=>{throw Error('unexpected update');}};
+ return{ctx,C,writes,records,run:()=>ctx._updatePagesCatalog('token','key',{type:'CListBin',instance:'https://bin.invalid'},{throwOnError:true})};}
+test('existing catalog retains pages and publishes explicit announcement projection in OPML and outbox',async()=>{const f=catalogFixture(),receipt=await f.run();assert.equal(receipt.metadataSaved,true);const ap=JSON.parse(f.writes.find(w=>w.mime==='application/json').content);assert.equal(ap.orderedItems.length,2);const a=ap.orderedItems.find(x=>x.object.clistAnnouncement);assert.equal(a.object.url,'https://collab.invalid/share/invite#key=chosen-proof');assert.equal(a.attributedTo,'did:web:owner.invalid:users:alice');assert.ok(!JSON.stringify(ap).includes('account-token'));assert.equal(JSON.parse(f.writes.find(w=>w.kind==='metadata').value).accountInstance,'https://bin.invalid');});
+test('catalog rejects wrong destination and malformed saved announcement before any public write',async()=>{for(const kind of ['destination','bad-record']){const f=catalogFixture();if(kind==='destination')f.records.push({key:f.C.keys.PAGES_CATALOG,value:JSON.stringify({accountInstance:'https://different.invalid'})});else f.records[0].value='invalid encrypted JSON';await assert.rejects(f.run());assert.equal(f.writes.length,0);}});
+test('catalog partial public acceptance retains receipt and does not repeat requests',async()=>{const f=catalogFixture();let calls=0;f.C.binPublishers.CListBin.publish=async()=>{calls++;if(calls===2)throw Error('unconfirmed AP');return{url:'https://bin.invalid/opml',serviceId:'opml'};};let error;try{await f.run();}catch(e){error=e;}assert.equal(calls,2);assert.equal(error.catalogReceipt.opml.serviceId,'opml');assert.equal(error.catalogReceipt.metadataSaved,false);});
+
+
+test('actual publication entry opens read-only, then writes only after explicit public confirmation',async()=>{
+ const ctx=setup(),writes=[],catalogs=[],sample=ctx.publicAnnouncementOperation().announcement;
+ const C={config:{flaskSiteUrl:'https://owner.invalid'},state:{authEpoch:1},keys:{PAGES_CATALOG:'clist:pages-catalog',DOCUMENT_ANNOUNCEMENT_PREFIX:'clist:document-announcement:'},accounts:[{key:'bin',value:JSON.stringify({type:'CListBin',permissions:'b',instance:'https://bin.invalid',title:'Public bin'})}],startup:{ensureGroups:async()=>true},storage:{mode:'remote',kv:{put:async(key,value)=>writes.push({key,value})}}};
+ Object.assign(ctx,{window:{CList:C,crypto:{randomUUID:()=> 'announcement-id'}},readerSession:()=>({storeUrl:'https://owner.invalid',token:'private-account-token',username:'alice'}),parseAccountValue:record=>JSON.parse(record.value),getEncKey:async()=> 'encryption-key',encryptWithKey:async(key,value)=>'encrypted:'+value,_currentAuthorDid:()=>sample.author.did,wsUrlToRestBase:value=>value.replace('wss:','https:'),readCollabV1Document:async()=>({format:'richtext',expiresAt:null}),listCollabInvitations:async()=>[{id:'invite',role:'read',revokedAt:null,expiresAt:null}],_updatePagesCatalog:async(...args)=>{catalogs.push(args);return{activityPub:{url:'https://bin.invalid/outbox'},metadataSaved:true};},fetch(){throw Error('No real HTTP in fixture');}});
+ vm.runInContext(fs.readFileSync('js/editors/editor-sharing-panel.js','utf8'),ctx);
+ const target={docId:sample.document.id,server:sample.document.server,title:sample.document.title,format:'richtext',mode:'read',link:sample.invitation.link,current:()=>true};
+ assert.equal(await ctx.openDocumentAnnouncementPublication(target),true);assert.equal(writes.length,0);assert.equal(catalogs.length,0);
+ const modal=ctx.document.getElementById('generic-modal'),button=[...modal.querySelectorAll('button')].find(b=>b.textContent==='Publish publicly');modal.querySelector('textarea').value='Only this selected link';await button.onclick();
+ assert.equal(writes.length,1);assert.equal(catalogs.length,1);assert.ok(!writes[0].value.includes('private-account-token'));assert.ok(writes[0].value.includes('chosen-proof'));assert.ok(button.disabled);assert.match(modal.textContent,/Public stream updated/);
+ await button.onclick();assert.equal(writes.length,1);assert.equal(catalogs.length,1);
+});
+
+
+test('accepted public stream can recover settings without another catalog upload',async()=>{
+ const ctx=setup(),sample=ctx.publicAnnouncementOperation().announcement;let metadata=null,catalogCalls=0,sourceWrites=0,metadataWrites=0;
+ const desired={accountInstance:'https://bin.invalid',apServiceId:'ap',apUrl:'https://bin.invalid/outbox',opmlServiceId:'opml',opmlUrl:'https://bin.invalid/opml'};
+ const C={config:{flaskSiteUrl:'https://owner.invalid'},state:{},keys:{PAGES_CATALOG:'clist:pages-catalog',DOCUMENT_ANNOUNCEMENT_PREFIX:'clist:document-announcement:'},accounts:[{key:'bin',value:JSON.stringify({type:'CListBin',permissions:'b',instance:'https://bin.invalid'})}],startup:{ensureGroups:async()=>true},storage:{mode:'remote',kv:{get:async()=>metadata?{value:metadata}:null,put:async(key,value)=>{if(key==='clist:pages-catalog'){metadata=value;metadataWrites++;}else sourceWrites++;}}}};
+ Object.assign(ctx,{window:{CList:C,crypto:{randomUUID:()=> 'repair-id'}},readerSession:()=>({storeUrl:'https://owner.invalid',token:'token',username:'alice'}),parseAccountValue:record=>JSON.parse(record.value),getEncKey:async()=> 'key',encryptWithKey:async(key,value)=>value,decryptKVJson:async(key,value)=>JSON.parse(value),_currentAuthorDid:()=>sample.author.did,wsUrlToRestBase:x=>x,readCollabV1Document:async()=>({format:'richtext',expiresAt:null}),listCollabInvitations:async()=>[{id:'invite',role:'read',revokedAt:null,expiresAt:null}],_updatePagesCatalog:async()=>{catalogCalls++;throw Object.assign(Error('metadata failed'),{catalogReceipt:{activityPub:{url:desired.apUrl,serviceId:'ap'},metadataSaved:false,catalogMetadata:desired,originalMetadataValue:null}});},fetch(){throw Error('No public read required by settings-only save');}});
+ vm.runInContext(fs.readFileSync('js/editors/editor-sharing-panel.js','utf8'),ctx);
+ await ctx.openDocumentAnnouncementPublication({docId:sample.document.id,server:sample.document.server,title:'Document',format:'richtext',mode:'read',link:sample.invitation.link,current:()=>true});
+ const modal=ctx.document.getElementById('generic-modal'),button=label=>[...modal.querySelectorAll('button')].find(b=>b.textContent===label);
+ await button('Publish publicly').onclick();assert.equal(sourceWrites,1);assert.equal(catalogCalls,1);assert.equal(button('Save stream settings').hidden,false);
+ await button('Save stream settings').onclick();assert.equal(metadataWrites,1);assert.equal(catalogCalls,1);assert.deepEqual(JSON.parse(metadata),desired);assert.equal(button('Save stream settings').hidden,true);
+});
+
+
+test('existing-only catalog recovery cannot create resources when IDs are unconfirmed',async()=>{const f=catalogFixture();await assert.rejects(f.ctx._updatePagesCatalog('token','key',{instance:'https://bin.invalid'},{throwOnError:true,existingOnly:true}),/existing stream/i);assert.equal(f.writes.length,0);});
+
+
+test('published catalog announcement is consumable by the actual Following discovery workflow',async()=>{
+ const f=catalogFixture();await f.run();const outbox=JSON.parse(f.writes.find(w=>w.mime==='application/json').content),did='did:web:owner.invalid:users:alice';
+ vm.runInContext(fs.readFileSync('js/identity/following-workflow.js','utf8'),f.ctx);let reads=0;
+ const result=await f.ctx.readFollowingDocumentAnnouncements(did,{assertCurrent(){},normalize:f.ctx.normalizeDocumentAnnouncement,fetch:async()=>({ok:true,json:async()=>++reads===1?{id:did,service:[{id:did+'#pages-outbox',type:'OrderedCollection',serviceEndpoint:'https://bin.invalid/outbox'}]}:outbox})});
+ assert.equal(result.items.length,1);assert.equal(result.items[0].invitation.link,'https://collab.invalid/share/invite#key=chosen-proof');assert.equal(result.warnings.length,0);
+});
+
+
+test('malformed accepted catalog response retains receipt without claiming saved discovery metadata',async()=>{const f=catalogFixture();let calls=0;f.C.binPublishers.CListBin.publish=async()=>{calls++;return{serviceId:'known-id',url:'javascript:bad'};};let error;try{await f.run();}catch(e){error=e;}assert.equal(calls,1);assert.equal(error.catalogReceipt.opml.serviceId,'known-id');assert.equal(error.catalogReceipt.metadataSaved,false);assert.ok(!f.writes.some(w=>w.kind==='metadata'));});

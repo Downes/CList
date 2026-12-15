@@ -223,3 +223,131 @@ function packageStatus(charlimit, input, publishedURL) {
 // storage, which isn't implemented here.
 const _localFileHandles = {};
 
+
+// ── From URL loader ──────────────────────────────────────────────────────────
+(function () {
+    window.CList.loaders = window.CList.loaders || [];
+    window.CList.loaders.push({
+        label: 'From URL',
+        icon:  'link',
+        requiresLogin:   false,
+        requiresAccount: false,
+        load: async () => {
+            const C = window.CList, controls = C.state?.editorControls?.id;
+            const loadId = C.state?.editorLoading?.id;
+            const root = C.ui.view.loadOptions;
+            const owned = typeof captureEditorReadiness === 'function' ? captureEditorReadiness() : () => true;
+            const current = () => window.CList === C && owned() && root === C.ui.view.loadOptions
+                && root.isConnected !== false && C.state?.editorControls?.id === controls
+                && C.state?.editorLoading?.id === loadId
+                && !['cancelled','complete'].includes(C.state?.editorControls?.phase);
+            if (typeof captureOAuthIssuerSource !== 'function') {
+                if (!C.startup?.ensureGroups) throw new Error('URL loading helpers are unavailable.');
+                const partial = C.startup.phase?.() === 'guest-ready';
+                if (!await C.startup.ensureGroups(['oauth-shared'], current, partial ? {partial:true} : undefined) || !current()) return null;
+            }
+            if (!current()) return null;
+            return new Promise(resolve => {
+            const optionsDiv = window.CList.ui.view.loadOptions;
+            optionsDiv.innerHTML = '';
+
+            const form = document.createElement('div');
+            form.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:8px 0';
+
+            const urlInput = document.createElement('input');
+            urlInput.type        = 'text';
+            urlInput.placeholder = 'https://example.com/feed.rss';
+            urlInput.className   = 'collection-editor-input';
+            urlInput.style.width = '100%';
+            form.appendChild(urlInput);
+
+            const status = document.createElement('p');
+            status.className = 'feed-status-message';
+            status.style.display = 'none';
+            form.appendChild(status);
+
+            const btnRow = document.createElement('div');
+            btnRow.style.cssText = 'display:flex;gap:6px';
+
+            const loadBtn = document.createElement('button');
+            loadBtn.className   = 'btn';
+            loadBtn.textContent = 'Load';
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.className   = 'btn btn-secondary';
+            cancelBtn.textContent = 'Cancel';
+            cancelBtn.onclick     = () => {
+                resolve(null);
+                if (typeof populateLoadOptions === 'function') populateLoadOptions();
+            };
+
+            btnRow.appendChild(loadBtn);
+            btnRow.appendChild(cancelBtn);
+            form.appendChild(btnRow);
+            optionsDiv.appendChild(form);
+            requestAnimationFrame(() => urlInput.focus());
+
+            async function doLoad() {
+                const url = urlInput.value.trim();
+                if (!url) return;
+
+                loadBtn.disabled    = true;
+                loadBtn.textContent = 'Loading…';
+                status.style.display = 'block';
+                status.textContent   = 'Fetching…';
+
+                try {
+
+                    // Routed through proxyp, not a direct fetch(url) — the target site's
+                    // CORS policy blocks a raw cross-origin fetch from the browser (see
+                    // /srv/apps/proxyp/CLAUDE.md). A Bearer token (logged in) or the
+                    // admin-declared access key (logged out, if enabled) authorizes it.
+                    const proxy = window.CList.defaults.PROXYP, source = captureOAuthIssuerSource();
+                    const headers = { ...kvstoreAuthHeader(), ...(await proxypAccessKeyHeader(proxy)) };
+
+                    if (!currentOAuthIssuerSource(source) || window.CList.defaults.PROXYP !== proxy)
+                        throw new Error('The relay or account session changed. Load the URL again.');
+                    const resp = await fetch(`${proxy}?${new URLSearchParams({ url })}`, { headers });
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    const contentType = resp.headers.get('Content-Type') || '';
+                    const text        = await resp.text();
+
+
+                    // Proxyp's convention: a reachable-but-failed upstream request still
+                    // returns HTTP 200, with a JSON {"error": "..."} body instead of the
+                    // real content — resp.ok alone no longer means "got the real page"
+                    // once proxied, so check for that shape explicitly.
+                    if (contentType.includes('application/json')) {
+                        let proxypError = null;
+                        try {
+                            const parsed = JSON.parse(text);
+                            if (parsed && typeof parsed.error === 'string') proxypError = parsed.error;
+                        } catch (_) { /* not JSON, or not proxyp's error shape — fall through */ }
+                        if (proxypError) throw new Error(proxypError);
+                    }
+
+                    // URL discovery no longer loads Collections; content routing retains
+                    // the established full-runtime contract before recognizing/opening it.
+                    const current = () => currentOAuthIssuerSource(source) && window.CList.defaults.PROXYP === proxy;
+                    const content = {...recognizeSavedContent(text, contentType, url), recognized:true};
+                    if (typeof prepareSharedFileRouting === 'function') {
+                        if (!await prepareSharedFileRouting(content, current)) return;
+                    } else if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return;
+                    if (!current()) throw new Error('The relay or account session changed. Load the URL again.');
+                    await loadSavedPage(content, null, optionsDiv, () => populateLoadOptions());
+                    resolve(null);
+                } catch (e) {
+                    console.error('[load from URL]', e);
+                    status.textContent   = 'Failed: ' + e.message;
+                    loadBtn.disabled     = false;
+                    loadBtn.textContent  = 'Load';
+                }
+            }
+
+            loadBtn.addEventListener('click', doLoad);
+            urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') doLoad(); });
+        });
+        },
+    });
+})();
+

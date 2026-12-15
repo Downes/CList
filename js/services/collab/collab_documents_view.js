@@ -12,8 +12,10 @@ function createCollabDocumentsView(doc = document, ui = window.CList.ui.view) {
             const list = doc.createElement('div'); list.className = 'account-list'; root.appendChild(list);
             documents.forEach(record => {
                 const button = doc.createElement('button'); button.className = 'btn-small account-button';
-                const icon = doc.createElement('span'); icon.className = 'material-icons'; icon.textContent = 'article';
-                const name = doc.createElement('span'); name.textContent = record.title || 'Untitled document · ' + title(record.id); button.title = record.id; button.append(icon, name);
+                const types={richtext:{icon:'groups',label:'Collab'},slides:{icon:'co_present',label:'Slides'},latex:{icon:'functions',label:'LaTeX'}};
+                const type=Object.prototype.hasOwnProperty.call(types,record.format)?types[record.format]:{icon:null,label:'Unknown document type'};
+                const icon = doc.createElement('span'); icon.className = type.icon ? 'material-icons' : ''; icon.textContent = type.icon || '?'; icon.setAttribute('aria-hidden','true');
+                const name = doc.createElement('span'); name.textContent = record.title || 'Untitled document · ' + title(record.id); button.title = type.label+' · '+record.id;button.setAttribute('aria-label',type.label+': '+name.textContent); button.append(icon, name);
                 const current = () => alive() && button.isConnected && button.parentNode === list && list.parentNode === root;
                 button.onclick = () => { if (current()) return select(record, current); };
                 list.appendChild(button);
@@ -32,4 +34,18 @@ function createCollabDocumentsView(doc = document, ui = window.CList.ui.view) {
             else showStatusMessage('Collab connection failed. Please reopen the document list to try again.');
         }
     };
+}
+
+function chooseLegacyCollabDocumentFormat(record,current,doc=document) {
+    return new Promise(resolve=>{
+        let finished=false,dialog,modal,observer;
+        const body=doc.createElement('p');body.textContent='This older document has no recorded format. Choose the editor for '+(record.title || record.id)+'. This does not convert or change its access.';
+        const finish=format=>{if(finished)return;finished=true;observer?.disconnect();modal?.removeEventListener('keydown',key);if(doc.getElementById('generic-modal')===modal)dialog.close();resolve(current()?format:null);};
+        const key=event=>{if(event.key==='Escape'){event.preventDefault();finish(null);}};
+        dialog=buildDialogModal('Open older collaboration document',body,[
+            ...[['Collab','richtext'],['Slides','slides'],['LaTeX','latex']].map(([label,format])=>({label,onClick:()=>finish(format)})),
+            {label:'Cancel',secondary:true,onClick:()=>finish(null)}]);
+        modal=doc.getElementById('generic-modal');modal?.addEventListener('keydown',key);
+        if(typeof MutationObserver==='function'){observer=new MutationObserver(()=>{if(doc.getElementById('generic-modal')!==modal)finish(null);});observer.observe(doc.body,{childList:true,subtree:true});}
+    });
 }

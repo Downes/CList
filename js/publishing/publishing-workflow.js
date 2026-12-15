@@ -44,7 +44,17 @@ async function runPublishingWorkflow(request, { accounts, publishers, parseAccou
             candidate = typeof handler.construct === 'function'
                 ? handler.construct(snapshot.title, snapshot.content) : snapshot.content;
             if (typeof candidate !== 'string') throw new Error('The publisher did not construct text content.');
-            if (candidate.length <= charLimit) {
+            if (snapshot.requiredLink) {
+                const text=toText(candidate),link=snapshot.requiredLink;
+                if(typeof link!=='string'||!text.includes(link))throw Error('The announcement must contain its selected invitation link.');
+                if(link.length>charLimit)throw Error('The invitation link exceeds this destination’s content limit. It was not truncated or published.');
+                if(text.length<=charLimit)content=candidate;
+                else {
+                    const prefix=toText(snapshot.title).substring(0,Math.max(0,charLimit-link.length-1));
+                    content=(prefix?prefix+' ':'')+link;
+                    result.warnings.push('Announcement shortened to preserve its complete invitation link.');
+                }
+            } else if (candidate.length <= charLimit) {
                 content = candidate;
             } else if (primaryUrl) {
                 const link = `see ${primaryUrl}`;

@@ -16,7 +16,7 @@
 //  whatever ciphertext/opaque blob the caller already produced.
 
 window.CList = window.CList || {};
-window.CList.LOCAL_KVSTORE_URL = 'http://local.clist';
+// session-source.js installs the shared Local sentinel and mode predicate.
 
 (function () {
     const SENTINEL = window.CList.LOCAL_KVSTORE_URL;
@@ -299,9 +299,7 @@ window.CList.LOCAL_KVSTORE_URL = 'http://local.clist';
     // DID identity) all require an external server to verify the kvstore-issued token — something
     // only a real, network-reachable kvstore instance can do. A local-only account has no public
     // URL, so other code checks this flag to hide those entry points rather than let them fail.
-    window.CList.isLocalMode = function () {
-        return !!(window.CList.config && window.CList.config.flaskSiteUrl === SENTINEL);
-    };
+
 
     // Exposed so js/accounts/kvstore-local.js (the storage.js facade's local adapter) can talk to the
     // same IndexedDB store directly instead of round-tripping through the fetch interception

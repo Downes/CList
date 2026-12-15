@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><title>FS38 ordered background script lookahead</title>
+<h1>Ordered script lookahead</h1>
+<p>Shared loader checks use synthetic delivery. The final check uses three local test files: two preload while the first is held, then all three execute in order. No account, service or storage operations. Browser resource diagnostics do not guarantee cache reuse.</p>
+<pre id="result">Checking…</pre>
+<script>window.CList={state:{lookaheadEffects:[]}};function showStatusMessage(text){document.getElementById('result').textContent=text;}</script>
+<script src="../js/core/feature-plan.js?v=2026-12-13.11"></script>
+<script src="../js/core/feature-loader.js?v=2026-12-14.31"></script>
+<script src="../js/core/script-loading.js?v=2026-12-13.13"></script>
+<script src="../js/core/app-startup.js?v=2026-12-14.31"></script>
+<script src="helpers/script-lookahead-fixture.js?v=2026-12-14.31"></script>
+<script>
+(async()=>{
+ const result=document.getElementById('result');let count=0,timer;
+ const check=(ok,label)=>{if(!ok)throw Error(label);count++;};
+ try{
+  for(const[name,run]of scriptLookaheadCases){
+   try{await Promise.race([run((ok,label)=>check(ok,name+': '+label)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),3000);})]);}
+   finally{clearTimeout(timer);}
+  }
+  const gate=lookaheadGate(),downloads=new Map();let supported=true;
+  const urls=['first','second','third'].map(name=>'helpers/lookahead-'+name+'.js?v=2026-12-13.11');
+  const loader=createFeatureLoader([{id:'native',requires:[],scripts:urls}],{
+   preloadScript:(url,options)=>{
+    const release=preloadStartupScript(url,options);if(!release){supported=false;return null;}
+    const link=[...document.head.querySelectorAll('link[data-startup-script-preload]')].find(node=>node.href===new URL(url,location.href).href);
+    downloads.set(url,new Promise((resolve,reject)=>{link.addEventListener('load',resolve,{once:true});link.addEventListener('error',()=>reject(Error('Native preload download failed')),{once:true});}));
+    return release;
+   },loadScript:async url=>{if(url===urls[0])await gate.promise;await loadStartupScript(url);}
+  });
+  const running=loader.loadGroups(['native'],{background:true});
+  // Attach rejection handlers immediately while the first execution is held.
+  const completion=running.then(()=>null,error=>error);
+  await lookaheadFlush();
+  check(window.CList.state.lookaheadEffects.length===0,'No execution before first script insertion');
+  check(downloads.size===(supported?2:0),'Native hint scope bounded to next two files or supported fallback');
+  check(!supported||[...document.head.querySelectorAll('link[data-startup-script-preload]')].every(link=>link.fetchPriority==='low'),'Native background hints use low priority');
+  try{await Promise.race([Promise.all([...downloads.values()]),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Native preload timed out')),20000);})]);}
+  finally{clearTimeout(timer);}
+  check(window.CList.state.lookaheadEffects.length===0,'Downloaded scripts have not executed');
+  gate.resolve();const error=await completion;if(error)throw error;
+  check(window.CList.state.lookaheadEffects.join(',')==='first,second,third','Native execution order');
+  check(new Set(window.CList.state.lookaheadEffects).size===3,'Each native script executes once');
+  check(loader.loadedCount()===3,'Accepted execution progress');
+  check(document.head.querySelectorAll('link[data-startup-script-preload]').length===0,'Native hint cleanup');
+  const entries=performance.getEntriesByType('resource').filter(entry=>/lookahead-(first|second|third)\.js/.test(entry.name));
+  result.textContent='PASS: '+count+' checks\nNative preload support: '+(supported?'yes':'no; normal fallback checked')+'\nNative script resource entries: '+entries.length+'; known transfer bytes: '+entries.reduce((sum,entry)=>sum+(entry.transferSize||0),0);
+ }catch(error){result.textContent='FAIL: '+error.message+'\n'+error.stack;}
+})();
+</script>

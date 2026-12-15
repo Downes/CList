@@ -512,3 +512,52 @@ for (const mode of ['new', 'replace', 'insert']) {
   }
  });
 }
+
+
+test('Markdown MIME and filenames retain source, while explicit native collections keep precedence',()=>{
+ const ctx=recognitionFixture(),value='# Heading\n\n**Strong**';
+ for(const [type,name]of [['text/markdown; charset=utf-8','notes'],['text/x-markdown','notes'],['text/plain','NOTES.MD'],['','notes.markdown']]){
+  const result=ctx.recognizeSavedContent(value,type,name);assert.equal(result.type,'text/markdown');assert.equal(result.value,value);
+ }
+ assert.equal(ctx.recognizeSavedContent(JSON.stringify(annotation()),'text/markdown','a.md').type,'application/vnd.clist.annotation+json');
+});
+test('Markdown source and explicit HTML conversion are the only choices; parser waits for HTML acceptance',async()=>{
+ const f=routingFixture(),value='# Heading\n\n**Strong**';let parses=0,sanitized=0;
+ f.handlers.latex={initialize(){},contentTypes:['text/plain']};
+ f.ctx.window.ensureMarkdownParser=async()=>{parses++;};
+ f.ctx.window.marked=require('../assets/vendor/marked/15.0.12/marked.min.js');
+ f.ctx.window.sanitizeHtml=html=>{sanitized++;assert.match(html,/<h1>Heading<\/h1>/);return html;};
+ await f.ctx.loadSavedPage({type:'text/markdown',value},{kind:'file',title:'notes.md'});
+ assert.deepEqual(plain(f.events.find(event=>event.choice).choice),['texteditor','tinymce']);assert.equal(parses,0);
+ await f.choose('Text (Markdown source)');assert.equal(parses,0);
+ assert.equal(f.events.find(event=>event.switched).content.value,value);
+ const g=routingFixture();g.ctx.window.ensureMarkdownParser=f.ctx.window.ensureMarkdownParser;g.ctx.window.marked=f.ctx.window.marked;g.ctx.window.sanitizeHtml=f.ctx.window.sanitizeHtml;
+ await g.ctx.loadSavedPage({type:'text/markdown',value},{kind:'file',title:'notes.md'});await g.choose('Convert Markdown to HTML');
+ assert.equal(parses,1);assert.equal(sanitized,1);assert.match(g.events.find(event=>event.loaded).content.value,/<strong>Strong<\/strong>/);
+ assert.equal(g.events.find(event=>event.page).page.title,'notes.html');
+});
+test('a superseded Markdown converter wait cannot load content into another operation',async()=>{
+ const f=routingFixture();let finish;f.ctx.window.ensureMarkdownParser=()=>new Promise(resolve=>finish=resolve);
+ f.ctx.window.marked={parse:()=>{throw Error('Stale content must not parse');}};
+ await f.ctx.loadSavedPage({type:'text/markdown',value:'# Old'});const pending=f.choose('Convert Markdown to HTML');
+ await f.ctx.loadSavedPage({type:'text/plain',value:'New'});finish();await pending;
+ assert.equal(f.events.filter(event=>event.loaded||event.switched).length,0);
+});
+
+
+test('Markdown HTML conversion can target available Collab through the shared representation path',async()=>{
+ const f=routingFixture();f.handlers.collab={initialize(){},requiresAccount:false,contentTypes:['text/html'],getContent:()=>''};
+ f.ctx.window.ensureMarkdownParser=async()=>{};f.ctx.window.marked=require('../assets/vendor/marked/15.0.12/marked.min.js');f.ctx.window.sanitizeHtml=value=>value;
+ await f.ctx.loadSavedPage({type:'text/markdown',value:'# Shared heading'});
+ assert.deepEqual(plain(f.events.find(event=>event.choice).choice),['texteditor','tinymce','collab']);
+ await f.choose('Convert Markdown to HTML → Collab');
+ const switched=f.events.find(event=>event.switched);assert.equal(switched.switched,'collab');assert.equal(switched.content.type,'text/html');assert.match(switched.content.value,/<h1>Shared heading<\/h1>/);
+});
+
+
+test('Markdown Cancel loads no parser and conversion failure cannot replace an editor',async()=>{
+ const f=routingFixture();let requested=0;f.ctx.window.ensureMarkdownParser=async()=>{requested++;throw Error('Parser unavailable');};
+ await f.ctx.loadSavedPage({type:'text/markdown',value:'# Keep'});await f.choose('Cancel');assert.equal(requested,0);
+ await f.ctx.loadSavedPage({type:'text/markdown',value:'# Keep'});await assert.rejects(f.choose('Convert Markdown to HTML'),/Parser unavailable/);
+ assert.equal(f.events.some(event=>event.loaded||event.switched),false);
+});

@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>FS18a Read menu loading</title>
+<style>body{font:16px system-ui;margin:24px}pre{white-space:pre-wrap}</style>
+<h1>Read menu loading</h1>
+<p>Real startup/shared loader with synthetic script delivery and mocked session/UI. No service or storage writes. Normal CList checks separately verify actual reader choices.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/core/feature-plan.js?v=2026-12-13.18"></script>
+<script src="../js/core/feature-loader.js?v=2026-12-13.18"></script>
+<script src="../js/core/script-loading.js?v=2026-12-13.18"></script>
+<script src="../js/core/app-startup.js?v=2026-12-14.3"></script>
+<script src="helpers/read-menu-loading-fixture.js?v=2026-12-13.18"></script>
+<script>
+(async()=>{
+ let count=0,timer;const result=document.getElementById('result');
+ try{
+  for(const[name,run]of readMenuLoadingCases){
+   try{await Promise.race([run((ok,label)=>{if(!ok)throw Error(name+': '+label);count++;}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),4000);})]);}
+   finally{clearTimeout(timer);}
+  }
+  result.textContent='PASS: '+count+' checks';
+ }catch(error){result.textContent='FAIL: '+error.message+'\n'+error.stack;}
+})();
+</script>

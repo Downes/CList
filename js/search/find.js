@@ -31,7 +31,7 @@ function findPanel(){
         panel.session=findSession();window.CList.state.find={...findState(),query:value};
     }});
 }
-async function selectFindProvider(panel,key){
+async function selectFindProvider(panel,key,prepared=false){
     if(_findPanel!==panel||!sameFindSession(panel.session))return;
     let handler=window.CList.readers[key];
     const metadata=window.CList.searchProviders?.get(key);
@@ -56,8 +56,10 @@ async function selectFindProvider(panel,key){
     _findQueryPrompt?.close();_findQueryPrompt=null;
     if(_findRequest&&findRequestCurrent(_findRequest)&&findState().status==='loading'
         &&_findRequest.selection.key===key&&_findRequest.selection.query===query)return;
+    const markRequested=()=>{if(!prepared&&metadata?.partialSearch===true)window.performance?.mark?.('clist:findSearchRequested');};
     if(!handler){
         if(_findPreparation?.key===key&&_findPreparation.query===query&&_findPreparation.current())return _findPreparation.promise;
+        markRequested();
         const session=findSession(),readerId=readerState().requestId,target=window.CList.ui.find.target(),accounts=JSON.stringify(window.CList.accounts||[]);
         const preparation={key,query,promise:null,current:null};
         const current=preparation.current=()=>_findPreparation===preparation&&_findPanel===panel&&sameFindSession(session)
@@ -69,12 +71,14 @@ async function selectFindProvider(panel,key){
             window.CList.ui.find.busy(true,key);
             try{
                 if(!window.CList.startup?.ensureGroups)throw new Error('The search provider loader is unavailable. Reload and try again.');
-                if(!await window.CList.startup.ensureGroups([metadata.group],current)||!current())return;
+                const partial=metadata.partialSearch===true && !session.token && typeof isRegistered==='function' && !isRegistered()
+                    && window.CList.startup.phase?.()==='guest-ready';
+                if(!await window.CList.startup.ensureGroups(partial?['navigation',metadata.group]:[metadata.group],current,partial?{partial:true}:undefined)||!current())return;
                 const ready=window.CList.readers[key];
                 if(typeof ready?.search!=='function')throw new Error('The search provider could not be prepared. Retry from Find.');
                 if(!window.CList.ui.isHandlerVisible(ready))return;
                 // Dispatch only after the captured panel/query/account/source still owns selection.
-                _findPreparation=null;return selectFindProvider(panel,key);
+                _findPreparation=null;return selectFindProvider(panel,key,true);
             }catch(error){if(current())window.CList.ui.find.error(error);}
             finally{
                 if(_findPreparation===preparation){_findPreparation=null;
@@ -83,7 +87,8 @@ async function selectFindProvider(panel,key){
             }
         });return preparation.promise;
     }
-    _findPreparation=null;
+    _findPreparation=null;markRequested();
+    if(metadata?.partialSearch===true && window.CList.startup?.phase?.()==='guest-ready' && typeof navigationController==='function')navigationController();
     // Reuse the reader lifetime: Find supersedes account reads, and subsequent
     // account/feed requests supersede Find. Do not introduce a second dispatcher.
     invalidateReader('find');
@@ -126,12 +131,13 @@ async function runFindRequest(selection,load){
     };
     view.busy(true,selection.key);
     try{
+        window.performance?.mark?.('clist:findSearchCodeReady');
         await load(context);
         if(isCurrent()&&findState().status!=='failed')window.CList.state.find=finishFindRequest(findState(),request.id);
     }catch(error){if(isCurrent()){
         window.CList.state.find=finishFindRequest(findState(),request.id,error?.message||String(error));view.error(error);
     }}finally{
-        if(isCurrent())view.busy(false,selection.key);
+        if(isCurrent()){view.busy(false,selection.key);window.performance?.mark?.('clist:findSearchSettled');}
         else if(_findRequest===request)invalidateFindRequest();
     }
 }

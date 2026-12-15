@@ -43,7 +43,7 @@ function fixture() {
         authorID:'fixture-author', referenceDisplayName: ref => ref.author_name || 'Author',
         showErrorModal: message => { throw Error(message); }, tinymce: {get:()=>tinymceEditor},
     });
-    for (const name of ['latex_controls_workflow','latex_content','collab_content_workflow','collab_content_view','collab_content','references-state', 'references-view', 'references', 'editors', 'tinymce', 'etherpad_requests', 'etherpad_document_requests', 'etherpad_document_workflow', 'etherpad_document', 'etherpad_document_view', 'etherpad_connection', 'etherpad_connection_view', 'etherpad']) vm.runInContext(source(name), ctx);
+    for (const name of ['collab_creation','latex_controls_workflow','latex_content','collab_content_workflow','collab_content_view','collab_content','references-state', 'references-view', 'references', 'editors', 'tinymce', 'etherpad_requests', 'etherpad_document_requests', 'etherpad_document_workflow', 'etherpad_document', 'etherpad_document_view', 'etherpad_connection', 'etherpad_connection_view', 'etherpad']) vm.runInContext(source(name), ctx);
     const maps = {}; ctx.readerSession=()=>({}); ctx.showStatusMessage=()=>{}; const contentElement=element();contentElement.id='tiptap-editor';root.querySelector('#collabDiv').appendChild(contentElement);
     // Inject editor API/shared-map fakes into the real collaborative handlers' closures.
     for (const [name, variable, api] of [['collab', 'tiptapEditor', { commands: {insertContent() {}} }],

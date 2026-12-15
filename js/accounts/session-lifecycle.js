@@ -27,7 +27,7 @@ function createSessionLifecycle(deps,view) {
             if(deps.prepareAccountView){summary('restoring',null,'features');await deps.prepareAccountView();}
             assertCurrent();
             if(deps.reconcile){
-                const installed=await deps.reconcile(async()=>accounts,values=>view.accounts(values),accountGuard||current);
+                const installed=await deps.reconcile(async()=>accounts,values=>view.accounts(values),accountGuard||current,{prepareServices:window.CList.startup?.phase?.()==='ready'});
                 assertCurrent();summary('ready',null,'complete');if(!installed)return;
             }else{view.accounts(accounts);summary('ready',null,'complete');}
             if(navigate&&deps.reader()===reader){await deps.navigate();assertCurrent();}
@@ -70,7 +70,7 @@ function sessionLifecycle(){
         captureReconciliation:current=>captureAccountReconciliation(current),
         reconcile:(...args)=>reconcileAccountRecords(...args),
         prepareAccounts:()=>window.CList.startup?.whenFoundationReady?.()||window.CList.startup?.whenFeaturesReady(),
-        prepareAccountView:()=>window.CList.startup?.whenFeaturesReady(),
+        prepareAccountView:()=>window.CList.startup?.whenAccountViewReady?.()||window.CList.startup?.whenFeaturesReady(),
         disabledTypes:()=>typeof serviceTypeDisabledTypes === 'function' ? serviceTypeDisabledTypes() : null,
         accountDiscoverySettled:(types,disabled)=>window.CList.startup?.accountDiscoverySettled?.(types,disabled),
         getKey:site=>getEncKey(site),load:session=>loadAccountRecords(session),parse:account=>parseAccountValue(account),now:()=>Date.now(),wait:ms=>new Promise(resolve=>setTimeout(resolve,ms)),

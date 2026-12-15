@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>Shared Slides reader</title>
+<link rel="stylesheet" href="../css/interface.css"><link rel="stylesheet" href="../slides/clist-slides-poc/dist-embed/editor.css?v=2026-12-12.5">
+<h1>Shared Slides reader</h1><p>Real bundled renderer, native DOM and Yjs. Simulated peer; no server, account or invitation writes.</p><pre id="result">Running…</pre><div id="host"></div>
+<script src="helpers/slides-shared-reader-fixture.js?v=2026-12-12.5"></script>
+<script type="module">
+import * as dependencies from '../js/vendor/collab-editor-bundle.js';
+const {Y}=dependencies;
+import {createSlideReader,createSlideEditor} from '../slides/clist-slides-poc/dist-embed/editor.js?v=2026-12-12.5';
+let checks=0;const check=(ok,message)=>{if(!ok)throw Error(message);checks++};try{await slidesSharedReaderCases({Y,createSlideReader,document,host:document.getElementById('host'),check:(ok,message)=>{if(!ok)throw Error(message);checks++}});for(const seed of [false,true]){
+ const host=document.createElement('div');document.body.append(host);
+ let shares=0;const editor=createSlideEditor(host,{dependencies,seed,onShare:()=>{shares++},prepareDocument:async()=>{throw Error('Test preparation rejected')}});
+ const share=host.querySelector('[data-control="share"]');
+ check(!!share && !share.hidden && share.title==='Share this presentation','editor Share is visible');
+ share.click();await Promise.resolve();
+ check(shares===1,'Share dispatches the supplied controller');
+ check(!share.disabled,'Share control releases after completion');
+ check(!!editor.document && !!host.querySelector('.clist-slides.app'),'full local editor starts, seed='+seed);
+ check(seed ? editor.document.getMap('slide-objects').size>0 : editor.document.getMap('slide-objects').size===0,'local seed policy respected, seed='+seed);
+ host.querySelector('[data-control="server-url"]').value='wss://test.invalid';
+ host.querySelector('[data-control="doc-name"]').value='presentation';
+ const original=editor.document,count=original.getMap('slide-objects').size;let failed=false;
+ try{await editor.prepareSharing()}catch(error){failed=error.message==='Test preparation rejected'}
+ check(failed,'first Share preparation failure propagates');
+ check(editor.document===original && original.getMap('slide-objects').size===count,'failed Share preserves the original deck');
+ editor.destroy();check(host.children.length===0,'full editor cleanup, seed='+seed);host.remove();
+}
+document.getElementById('result').textContent='PASS: '+checks+' checks'}catch(error){document.getElementById('result').textContent='FAIL: '+error.stack}
+</script>

@@ -122,7 +122,7 @@ function callPublicFeedMembership(method, args, callerCurrent = () => true) {
     else captured[1] = structuredClone(args[1]);
     const source = () => JSON.stringify([C.config?.flaskSiteUrl, C.state?.username, C.state?.authEpoch || 0,
         typeof readerSession === 'function' ? readerSession() : null, C.accounts || [], C.isLocalMode?.(),
-        typeof currentEditor === 'undefined' ? null : currentEditor, typeof currentEditorAccount === 'undefined' ? null : currentEditorAccount,
+        typeof currentEditor === 'undefined' ? 'texteditor' : currentEditor, typeof currentEditorAccount === 'undefined' ? null : currentEditorAccount,
         C.state?.editorSwitching?.id, C.state?.editorLoading?.id, window._launcherConfig?.proxyBase]);
     const original = source(), type = (method === 'save' ? captured[0] : captured[1])?.type;
     const access = type ? C.serviceAccess?.capture(type) : null;
@@ -211,11 +211,16 @@ async function loadPublicFeed(slug, title, serviceUrl = PUBLIC_FEEDS_BASE_URL, d
     try {
         if (!C.publicFeedReading) {
             if (!C.startup?.ensureGroups) throw Error('Public-feed reading could not be prepared. Try again.');
-            if (!await C.startup.ensureGroups(['public-feeds'], current) || !current()) return;
+            const partial=!database && C.startup.phase?.()==='guest-ready' && typeof isRegistered==='function' && !isRegistered() && !readerSession().token;
+            if (!await C.startup.ensureGroups(partial?['navigation','public-feeds']:['public-feeds'], current, partial?{partial:true}:undefined) || !current()) return;
         }
         if (!current()) return;
         if (typeof C.publicFeedReading?.load !== 'function') throw Error('Public-feed reading could not be prepared. Try again.');
-        return await C.publicFeedReading.load(slug, title, serviceUrl, database, context);
+        if(C.startup?.phase?.()==='guest-ready' && typeof navigationController==='function')navigationController();
+        window.performance?.mark?.('clist:publicFeedCodeReady');
+        const result=await C.publicFeedReading.load(slug, title, serviceUrl, database, context);
+        if(current())window.performance?.mark?.('clist:publicFeedSettled');
+        return result;
     } catch (error) {
         if (current()) {
             console.error('Could not prepare public-feed reading:', error);

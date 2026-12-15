@@ -6,6 +6,7 @@ for(const file of ['feature-plan','feature-loader','app-startup','service-catalo
     vm.runInContext(fs.readFileSync(scriptPath(file + '.js'),'utf8'),context,{filename:file+'.js'});
 }
 vm.runInContext(fs.readFileSync('tests/helpers/startup-foundation-fixture.js','utf8'),context);
+context.foundationProductionGroups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
 let checks=0;
 for(const [name,run] of vm.runInContext('foundationCases',context)) {
     test(name,{timeout:2000},()=>run((condition,message)=>{assert.ok(condition,message);checks++;}));

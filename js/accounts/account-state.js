@@ -95,9 +95,10 @@ function captureAccountReconciliation(isCurrent = () => true) {
  * @param {function():Promise<CListAccountRecord[]>} read
  * @param {function(CListAccountRecord[]):void} install
  * @param {function():boolean} [isCurrent]
+ * @param {{prepareServices?:boolean}} [options] Presentation-only callers already prepare their view.
  * @returns {Promise<boolean>} false means superseded; writes are never retried.
  */
-async function reconcileAccountRecords(read, install, isCurrent = () => true) {
+async function reconcileAccountRecords(read, install, isCurrent = () => true, { prepareServices = true } = {}) {
     const current = captureAccountReconciliation(isCurrent);
     let installing = false;
     try {
@@ -107,9 +108,9 @@ async function reconcileAccountRecords(read, install, isCurrent = () => true) {
         const accounts = structuredClone(await read());
         if (!current()) return false;
         if (!Array.isArray(accounts)) throw new Error('The account list could not be read. Please log in again.');
-        if (window.CList.startup?.ensureAccountTypes) {
+        if (prepareServices && window.CList.startup?.ensureAccountTypes) {
             if (!await window.CList.startup.ensureAccountTypes(accountRecordTypes(accounts), current, { configured: true })) return false;
-        } else if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return false;
+        } else if (prepareServices && window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return false;
         if (!current()) return false;
         installing = true; install(accounts);
         if (window.CList.accounts === accounts) _accountRegistryOwners.set(accounts, captureAccountReconciliation());

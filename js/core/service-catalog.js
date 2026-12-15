@@ -14,7 +14,8 @@ function createServiceCatalog() {
                 throw new Error('Account type metadata requires a type, label and icon.');
             }
             if (accounts.has(descriptor.type)) throw new Error('Account type is already registered: ' + descriptor.type);
-            const entry = Object.freeze({type: descriptor.type, label: descriptor.label, icon: descriptor.icon});
+            const entry = Object.freeze({type: descriptor.type, label: descriptor.label, icon: descriptor.icon,
+                ...(typeof descriptor.readerGroup==='string'&&descriptor.readerGroup ? {readerGroup:descriptor.readerGroup} : {})});
             accounts.set(entry.type, entry);
             return entry;
         },
@@ -26,6 +27,7 @@ function createServiceCatalog() {
 }
 
 window.CList.serviceCatalog = createServiceCatalog();
+const auditedReaderGroups=Object.freeze({Mastodon:'mastodon-core',Bluesky:'bluesky'});
 for (const [type, label, icon] of [
     ['Mastodon', 'Mastodon', 'forum'],
     ['Bluesky', 'Bluesky', 'cloud'],
@@ -48,4 +50,4 @@ for (const [type, label, icon] of [
     ['LOCALRSS', 'LocalRSS', 'rss_feed'],
     ['Calendar', 'Calendar', 'event_available'],
     ['PublicFeed', 'Public feeds', 'public']
-]) window.CList.serviceCatalog.registerAccountType({type, label, icon});
+]) window.CList.serviceCatalog.registerAccountType({type, label, icon, ...(auditedReaderGroups[type]?{readerGroup:auditedReaderGroups[type]}:{})});

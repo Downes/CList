@@ -2,7 +2,13 @@ window.CList.ui=window.CList.ui||{};
 window.CList.ui.sessionLifecycle={
     guest(){window.CList.accounts=[];setLoggedOutUI();displayUsername();window.CList.startup?.sessionKnown();},
     authenticated(){loginNotRequired();displayUsername();window.CList.startup?.sessionKnown();},
-    accounts(accounts){window.CList.accounts=accounts;populateReadAccountList(accounts);populatePostOptions(accounts);updateUIVisibility();},
+    accounts(accounts){window.CList.accounts=accounts;this.refreshAccountControls(accounts);},
+    refreshAccountControls(accounts){
+        // Account presentation may precede these independent tool views.
+        if(typeof populateReadAccountList==='function')populateReadAccountList(accounts);
+        if(typeof populatePostOptions==='function')populatePostOptions(accounts);
+        updateUIVisibility();
+    },
     notice(message){if(message)showStatusMessage(message);},
     failed(message,retry){
         const root=document.createElement('div'),p=document.createElement('p');p.textContent=message;root.appendChild(p);

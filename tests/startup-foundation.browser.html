@@ -1,27 +1,32 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>S04 foundation and account readiness</title>
-<h1>S04 foundation and account readiness</h1>
-<p>Version 2026-12-06.1. Real startup/group/session/account logic. Script delivery,
+<title>FS41 minimal account prerequisites</title>
+<h1>FS41 minimal account prerequisites</h1>
+<p>Version 2026-12-14.34. Real startup/group/session/account logic. Script delivery,
 storage, crypto, clock, session, views and reload are mocked. No external requests
 or real writes. Normal app and live-service checks remain separate.</p>
 <pre id="result">Checking…</pre>
 <script>window.CList={ui:{}};</script>
-<script src="../js/core/feature-plan.js?v=2026-12-11.2"></script>
-<script src="../js/core/feature-loader.js?v=2026-12-11.2"></script>
-<script src="../js/core/app-startup.js?v=2026-12-11.2"></script>
-<script src="../js/core/service-catalog.js?v=2026-12-11.2"></script>
-<script src="../js/accounts/service-preferences-state.js?v=2026-12-11.2"></script>
-<script src="../js/accounts/service-preferences-workflow.js?v=2026-12-11.2"></script>
-<script src="../js/accounts/account-state.js?v=2026-12-11.2"></script>
-<script src="../js/accounts/session-lifecycle-workflow.js?v=2026-12-11.2"></script>
-<script src="../js/accounts/session-lifecycle.js?v=2026-12-11.2"></script>
-<script src="helpers/startup-foundation-fixture.js?v=2026-12-11.2"></script>
+<script src="../js/core/feature-plan.js?v=2026-12-13.9"></script>
+<script src="../js/core/feature-loader.js?v=2026-12-14.31"></script>
+<script src="../js/core/script-loading.js?v=2026-12-13.13"></script>
+<script src="../js/core/app-startup.js?v=2026-12-14.32"></script>
+<script src="../js/core/service-catalog.js?v=2026-12-13.9"></script>
+<script src="../js/accounts/service-preferences-state.js?v=2026-12-13.9"></script>
+<script src="../js/accounts/service-preferences-workflow.js?v=2026-12-13.9"></script>
+<script src="../js/accounts/account-state.js?v=2026-12-14.30"></script>
+<script src="../js/accounts/session-lifecycle-workflow.js?v=2026-12-13.9"></script>
+<script src="../js/accounts/session-lifecycle.js?v=2026-12-14.34"></script>
+<script src="../js/accounts/session-lifecycle-view.js?v=2026-12-14.32"></script>
+<script src="helpers/account-presentation-fixture.js?v=2026-12-14.32"></script>
+<script src="helpers/startup-foundation-fixture.js?v=2026-12-14.34"></script>
 <script>
 (async()=>{
     const result=document.getElementById('result');let count=0;
     try{
-        for(const [name,run] of foundationCases){
+        const response=await fetch('../index.html');if(!response.ok)throw Error('Could not read current feature manifest');
+        const html=await response.text();globalThis.foundationProductionGroups=JSON.parse(html.match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
+        for(const [name,run] of [...foundationCases,...accountPresentationCases]){
             result.textContent='Checking: '+name;
             let timer;
             try{await Promise.race([run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;}),

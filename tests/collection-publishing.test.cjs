@@ -167,7 +167,8 @@ test('collection publishing view uses standard feedback and action callbacks wit
 test('catalog helper checks the session between writes and propagates errors only for opted-in callers', async () => {
     const f = controllerFixture();
     const text = source('clistbin');
-    vm.runInContext(text.slice(text.indexOf('let _pagesCatalogLastReceipt')), f.ctx);
+    f.ctx.URL=URL;
+    vm.runInContext(text.slice(text.indexOf('function assertCatalogPublication')), f.ctx);
     let changed = false, writes = 0;
     f.CList.storage = { kv: { list: async () => [{ key: 'page:one', value: 'ciphertext' }], put: async () => { writes++; } } };
     f.ctx.decryptKVJson = async () => ({ url: 'https://page', title: 'Page' });
@@ -214,7 +215,7 @@ test('new collection scripts parse, stay below 500 lines, and load after their v
     for (const name of ['collection-publishing-workflow', 'collection-publishing-view', 'collection-publishing']) {
         new vm.Script(source(name)); assert.ok(source(name).split('\n').length < 500);
         assert.ok(html.indexOf(scriptPath(name + '.js')) > html.indexOf('js/collections/collection-editor.js'));
-        assert.ok(html.indexOf(scriptPath(name + '.js')) < html.indexOf('js/core/interface.js'));
+        assert.equal(JSON.parse(html.match(/id="app-core-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]).at(-1).split('?')[0], 'js/core/interface.js');
     }
 });
 

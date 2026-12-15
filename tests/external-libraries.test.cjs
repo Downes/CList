@@ -3,8 +3,8 @@ const fs = require('node:fs'), vm = require('node:vm');
 function tinyAPI() {return {init() {},defaultOptions:{existing:true},overrideDefaults(options){this.defaultOptions=options;}};}
 function fixture() {
     const scripts = [], timers = new Map(); let id = 0;
-    const ctx = vm.createContext({window: {},
-        document: {createElement: () => ({remove() {this.removed = true;}}), head: {appendChild(script) {scripts.push(script);}}},
+    const ctx = vm.createContext({URL, window: {},
+        document: {baseURI:'https://app.invalid/clist/index.html',createElement: () => ({remove() {this.removed = true;}}), head: {appendChild(script) {scripts.push(script);}}},
         setTimeout(fn) {timers.set(++id, fn); return id;}, clearTimeout(id) {timers.delete(id);}
     });
     vm.runInContext(fs.readFileSync('js/core/external-libraries.js', 'utf8'), ctx);
@@ -15,7 +15,7 @@ test('no startup loads; concurrent TinyMCE requests coalesce and existing API is
     const a = f.tiny(), b = f.tiny(); assert.equal(a, b); assert.equal(f.scripts.length, 1);
     f.ctx.window.tinymce = tinyAPI(); f.scripts[0].onload();
     await a; await b; await f.tiny();
-    assert.equal(f.ctx.window.tinymce.defaultOptions.base_url, 'https://www.downes.ca/assets/tinymce');
+    assert.equal(f.ctx.window.tinymce.defaultOptions.base_url, 'https://app.invalid/clist/assets/vendor/tinymce/7.4.1');
     assert.equal(f.ctx.window.tinymce.defaultOptions.suffix, '.min');
     assert.equal(f.ctx.window.tinymce.defaultOptions.existing, true);
     assert.equal(f.scripts.length, 1); assert.equal(f.timers.size, 0);
@@ -58,7 +58,13 @@ test('already-loaded TinyMCE is configured before use without another download',
     const defaults=f.ctx.window.tinymce.defaultOptions;
     for(const asset of ['themes/silver/theme','models/dom/model','icons/default/icons','plugins/link/plugin','plugins/image/plugin','plugins/code/plugin']){
         const url=defaults.base_url+'/'+asset+defaults.suffix+'.js';
-        assert.ok(url.startsWith('https://www.downes.ca/assets/tinymce/'));
+        assert.ok(url.startsWith('https://app.invalid/clist/assets/vendor/tinymce/7.4.1/'));
         assert.ok(url.endsWith('.min.js'));
     }
+});
+
+test('Markdown browser parser loads locally only on request and coalesces requests',async()=>{
+ const f=fixture();assert.equal(f.scripts.length,0);const first=f.ctx.window.ensureMarkdownParser(),second=f.ctx.window.ensureMarkdownParser();assert.equal(first,second);
+ assert.equal(f.scripts[0].src,'https://app.invalid/clist/assets/vendor/marked/15.0.12/marked.min.js');
+ f.ctx.window.marked={parse(){}};f.scripts[0].onload();await first;await f.ctx.window.ensureMarkdownParser();assert.equal(f.scripts.length,1);
 });
