@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Document invitation panel</title>
+<h1>Document invitation panel</h1><p>Actual shared controller/view. Metadata, crypto/proofs, HTTP, Chat, clipboard and publication are simulated. No live writes or real invitations.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/services/collab/collab_share_view.js?v=2026-12-12.7"></script>
+<script src="../js/services/collab/collab_share.js?v=2026-12-12.7"></script>
+<script src="helpers/collab-invitation-panel-fixture.js?v=2026-12-12.7"></script>
+<div id="pane-fixture" hidden></div>
+<script>window.CList={state:{}};window.fixtureAttach=node=>document.getElementById('pane-fixture').appendChild(node);</script>
+<script src="../js/core/pane-state.js?v=2026-12-12.7"></script><script src="../js/core/pane-view.js?v=2026-12-12.7"></script><script src="../js/core/panes.js?v=2026-12-12.7"></script><script src="helpers/panes-fixture.js?v=2026-12-12.7"></script>
+<script>(async()=>{let count=0;try{await runInvitationPanelChecks((ok,label)=>{if(!ok)throw Error(label);count++;});readingPaneCases((ok,label)=>{if(!ok)throw Error(label);count++;});document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){document.getElementById('result').textContent='FAIL: '+error.stack;}})();</script>

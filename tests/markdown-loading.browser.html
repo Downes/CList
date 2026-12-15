@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><base href="../"><title>Markdown loading</title>
+<h1>Markdown loading</h1><p>Real recognition,representation/controller,local parser and native DOM sanitizer. Editor mounts and views are mocked;no accounts,storage or service writes.</p><pre id="result">Checking…</pre>
+<script>window.CList={state:{},config:{},keys:{},accounts:[],ui:{view:{}}};window.showErrorModal=message=>{throw Error(message);};</script>
+<script src="js/core/utilities.js"></script><script src="js/reader/reader.js"></script>
+<script src="js/core/external-libraries.js?v=2026-12-14.21"></script>
+<script src="js/files/file-recognition.js?v=2026-12-14.21"></script>
+<script src="js/editors/editor-load-state.js?v=2026-12-14.21"></script>
+<script src="js/editors/editor-load.js?v=2026-12-14.21"></script>
+<script>
+let currentEditor='texteditor',chosen=null,loaded=null;
+const editorHandlers=Object.fromEntries([['texteditor','text/plain'],['tinymce','text/html'],['latex','text/plain'],['annotate-edit','text/plain']].map(([key,type])=>[key,{initialize(){},contentTypes:[type],requiresAccount:false,getContent:()=>'',loadContent:content=>{loaded=content;}}]));
+window.removeHtml=value=>String(value).replace(/<[^>]*>/g,'');window.setLoadedPage=()=>{};window.setReferences=()=>{};window.populateLoadOptions=()=>{};
+window.switchToEditor=async(key,content)=>{currentEditor=key;loaded=content;return true;};
+window.CList.ui.editorLoad={chooseEditor(options,target,select,cancel){chosen={options,select,cancel};},finished(){},removeModal(){},error(error){throw error;}};
+(async()=>{let count=0;const check=(ok,label)=>{if(!ok)throw Error(label);count++;};
+try{
+ const source='# Heading\n\n**Strong** and [bad](javascript:alert%281%29)\n\n<script>window.badMarkdown=true;<'+ '/script>\n\n<img src=x onerror="window.badMarkdown=true">';
+ check(typeof window.marked==='undefined','parser not eagerly loaded');
+ check(recognizeSavedContent(source,'text/markdown; charset=utf-8').type==='text/markdown','Markdown MIME');
+ check(recognizeSavedContent(source,'text/plain','NOTES.MD').type==='text/markdown','filename fallback');
+ await loadSavedPage({type:'text/markdown',value:source});
+ check(chosen.options.map(item=>item.key).join(',')==='texteditor,tinymce','only Text and HTML choices');
+ check(chosen.options[1].label==='Convert Markdown to HTML','conversion explicit');
+ await chosen.select('texteditor');check(loaded.value===source,'Text preserves source exactly');
+ check(typeof window.marked==='undefined','Text does not load parser');
+ await loadSavedPage({type:'text/markdown',value:source});await chosen.select('tinymce');
+ check(loaded.type==='text/html','HTML representation');check(loaded.value.includes('<h1>Heading</h1>'),'heading converted');
+ check(loaded.value.includes('<strong>Strong</strong>'),'emphasis converted');
+ check(!/<script|onerror|javascript:/i.test(loaded.value),'unsafe HTML removed by real sanitizer');
+ check(window.badMarkdown!==true,'embedded script never executed');
+ editorHandlers.collab={initialize(){},requiresAccount:false,contentTypes:['text/html'],getContent:()=>''};
+ await loadSavedPage({type:'text/markdown',value:source});
+ check(chosen.options.some(item=>item.key==='collab'&&item.label==='Convert Markdown to HTML → Collab'),'available Collab conversion choice');
+ await chosen.select('collab');check(currentEditor==='collab'&&loaded.type==='text/html','Collab receives converted HTML');
+ document.getElementById('result').textContent='PASS: '+count+' checks';
+}catch(error){document.getElementById('result').textContent='FAIL: '+error.stack;}
+})();
+</script>

@@ -15,7 +15,9 @@ function openEditorSharing(resource) {
         const url=new URL(link);
         if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('Share links must be public HTTP(S) URLs without embedded credentials.');
     }
-    const target = {...resource, links, editorType:type, editorName:handler.label || type, token:session.token, source};
+    const target = {...resource, links, editorType:type, editorName:resource.editorName || handler.label || type, token:session.token, source,
+        discussion:typeof activeDiscussionName!=='undefined'?activeDiscussionName:null,
+        chatOwner:typeof _p2pSession!=='undefined'?_p2pSession:null};
     const dispatch = () => {
         if (!current()) return false;
         if (typeof C.editorSharingHandler !== 'function') throw new Error('Editor sharing could not be prepared. Try again.');
@@ -51,3 +53,20 @@ if (typeof MutationObserver !== 'undefined') {
     if(pane)new MutationObserver(notifyEditorSharingChanged).observe(pane,{childList:true,subtree:true,characterData:true});
 }
 refreshEditorShareButton();
+
+// Private forwarding resource: the resolved editing invitation, never owner authority.
+/** @returns {CListEditorShareResource|null} */
+function createEditorInvitationForwarding(target, link, current) {
+    return captureInvitationForwarding(target,link,current,'edit');
+}
+/** @returns {CListEditorShareResource|null} */
+function createReadingInvitationForwarding(target, link, current) {
+    return captureInvitationForwarding(target,link,current,'read');
+}
+function captureInvitationForwarding(target, link, current, role) {
+    if (!link || target.mode !== role || target.authorization?.kind !== 'invitation' || target.authorization.role !== role) return null;
+    const locator = parseSharedInvitationLink(link);
+    if (locator.invitationId !== target.authorization.invitationId) throw new Error('The invitation does not match this document opening.');
+    return {docId:target.docId,server:target.wsUrl,title:target.title || target.document?.title || target.docId,
+        format:target.document?.format,accessSettings:false,invitationHolder:true,links:{[role]:link},current};
+}

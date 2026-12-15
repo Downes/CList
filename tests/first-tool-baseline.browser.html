@@ -1,0 +1,88 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CList first-tool observation</title>
+<style>body{font:16px/1.5 system-ui;margin:16px}iframe{width:100%;height:70vh;border:1px solid #999}pre{white-space:pre-wrap;overflow-wrap:anywhere}label,button{margin-right:8px}</style>
+<h1>CList first-tool observation</h1>
+<p>This opens normal CList in a frame and observes timings. It does not clear storage, change credentials or click application controls. The application performs its normal startup. Use a fresh private guest session. Wait for the instruction below, then manually click Read, Find or Editor in the embedded app. After its panel appears, click Stop observing and copy the report.</p>
+<p>Labels do not change cache settings or throttle the connection. A frame and sampling add overhead; use this for comparisons, not as an exact top-level mobile navigation benchmark. Missing timing values mean unavailable/not observed, not zero. Run functional checks without throttling first. For a throttled comparison, set a slow mobile profile in your browser's network tools and include its name with your results. This approximates network delay, not a phone's processor.</p>
+<label>Run label <select id="label"><option>Unlabelled</option><option>Cold guest</option><option>Warm guest</option><option>Throttled guest</option><option>Signed-in comparison</option><option>Mobile guest over 5G</option></select></label>
+<button class="btn btn-small" id="run">Start observation</button><button class="btn btn-small" id="stop" disabled>Stop observing</button><button class="btn btn-small" id="copy" disabled>Copy results</button>
+<p id="status" role="status">Ready. No app opened yet.</p><pre id="result"></pre><iframe id="app" title="Normal CList startup"></iframe>
+<script>
+const frame=document.getElementById('app'),result=document.getElementById('result'),status=document.getElementById('status');
+const run=document.getElementById('run'),stop=document.getElementById('stop'),copy=document.getElementById('copy');let timer=null,report=null,started=0,previousDocument=null,observedDocument=null,detachToolListener=null;
+const round=value=>Math.round(value*10)/10;
+const summarize=entries=>{
+ const scripts=entries.filter(entry=>entry.initiatorType==='script'||/\.js$/i.test(entry.name.split(/[?#]/,1)[0]));
+ return{observed:entries.length,scripts:new Set(scripts.map(entry=>entry.name)).size,scriptResourceEntries:scripts.length,scriptPreloadEntries:scripts.filter(entry=>entry.initiatorType==='link').length,knownTransferBytes:entries.reduce((n,entry)=>n+(entry.transferSize||0),0),knownDecodedBodyBytes:entries.reduce((n,entry)=>n+(entry.decodedBodySize||0),0)};
+};
+function finish(message){detachToolListener?.();detachToolListener=null;observedDocument=null;if(timer!==null)clearInterval(timer);timer=null;run.disabled=false;stop.disabled=true;copy.disabled=!report;status.textContent=message;}
+function observeFirstTool(win,doc){
+ if(observedDocument===doc)return;
+ detachToolListener?.();observedDocument=doc;
+ const names={openLeftButton:'Read',openFindButton:'Find','editor-indicator':'Editor'};
+ const onClick=event=>{
+  const button=event.target.closest?.('button');
+  if(!event.isTrusted||report.firstTool||win.CList?.state?.appStartup?.phase!=='guest-ready'||!button||button.disabled||doc.getElementById(button.id)!==button||!names[button.id])return;
+  report.firstTool={name:names[button.id],requestedAtMs:round(win.performance.now())};
+  report.resourcesBeforeTool=summarize(win.performance.getEntriesByType('resource'));
+  status.textContent='Measuring shared tool preparation. Wait for the requested panel, then Stop observing.';
+ };
+ doc.addEventListener('click',onClick,true);detachToolListener=()=>doc.removeEventListener('click',onClick,true);
+}
+function sample(){
+ try{
+  const win=frame.contentWindow,doc=frame.contentDocument;
+  if(Date.now()-started>120000){finish('120-second observation ended. Startup may still be loading; this is not a PASS/FAIL result.');return;}
+  if(!doc||doc===previousDocument||win.location.pathname!==new URL('../',location.href).pathname)return;
+  observeFirstTool(win,doc);
+  const startupScript=doc.querySelector('script[src*="js/core/app-startup.js"]');
+  const coreManifest=doc.getElementById('app-core-scripts');
+  const startupUrl=startupScript?.src||(coreManifest?JSON.parse(coreManifest.textContent).find(url=>url.startsWith('js/core/app-startup.js?')):null);
+  const version=startupUrl?new URL(startupUrl,win.location.href).searchParams.get('v'):null;
+  if(/^\d{4}-\d{2}-\d{2}\.\d+$/.test(version||''))report.startupScriptVersion=version;
+  const perf=win.performance,now=round(perf.now());perf.setResourceTimingBufferSize?.(2000);
+  const seen=(key,condition)=>{if(report[key]===null&&condition)report[key]=now;};
+  seen('paneHandlersObservedMs',['openLeftPane','openRightPane','snapPanes'].every(name=>typeof win[name]==='function'));
+  const buttons=['snapLeftBtn','snapRightBtn'].map(id=>doc.getElementById(id));seen('paneButtonsEnabledObservedMs',buttons.every(button=>button&&!button.disabled));
+  const read=doc.getElementById('feed-container');seen('defaultReadContentObservedMs',!!read?.textContent.trim());
+  const mark=name=>perf.getEntriesByName('clist:'+name,'mark').at(-1)?.startTime;
+  for(const [field,name]of [['guestIdleReadyMarkMs','guestIdleReady'],['coreDownloadStartMarkMs','coreDownloadStart'],['coreDownloadReadyMarkMs','coreDownloadReady'],['shellReadyMarkMs','shellReady'],['basicReadyMarkMs','basicReady'],['guestAuthReadyMarkMs','guestAuthReady'],['accountControlsReadyMarkMs','accountControlsReady'],['featuresReadyMarkMs','featuresReady']]){const value=mark(name);if(value!==undefined)report[field]=round(value);}
+  const paint=perf.getEntriesByType('paint').find(entry=>entry.name==='first-contentful-paint');if(paint)report.firstContentfulPaintMs=round(paint.startTime);
+  const entries=perf.getEntriesByType('resource');report.resources=summarize(entries);
+  for(const[field,name]of [['resourcesAtBasicReady','basicReady'],['resourcesAtGuestAuthReady','guestAuthReady'],['resourcesAtAccountControlsReady','accountControlsReady']]){
+   const cutoff=mark(name);if(cutoff!==undefined)report[field]=summarize(entries.filter(entry=>entry.startTime<=cutoff&&entry.responseEnd<=cutoff));
+  }
+  report.sessionPhase=win.CList?.state?.sessionLifecycle?.phase||'not observed';report.startupPhase=win.CList?.state?.appStartup?.phase||'not observed';report.elapsedMs=now;
+  result.textContent=JSON.stringify(report,null,2);
+  if(report.firstTool?.name==='Find'&&report.findMenuWaitMs==null){
+   const entry=perf.getEntriesByName('clist:findMenuReady','mark').find(entry=>entry.startTime>=report.firstTool.requestedAtMs);
+   if(entry){report.findMenuReadyMarkMs=round(entry.startTime);report.findMenuWaitMs=round(entry.startTime-report.firstTool.requestedAtMs);report.resourcesAtFindMenuReady=summarize(entries.filter(value=>value.responseEnd<=entry.startTime));}
+  }
+  if(report.firstTool?.name==='Read'&&report.readMenuWaitMs==null){
+   const entry=perf.getEntriesByName('clist:readMenuReady','mark').find(entry=>entry.startTime>=report.firstTool.requestedAtMs);
+   if(entry){report.readMenuReadyMarkMs=round(entry.startTime);report.readMenuWaitMs=round(entry.startTime-report.firstTool.requestedAtMs);report.resourcesAtReadMenuReady=summarize(entries.filter(value=>value.responseEnd<=entry.startTime));}
+  }
+  if(report.firstTool&&report.featuresReadyMarkMs!==null&&report.featuresReadyMarkMs>=report.firstTool.requestedAtMs){
+   report.sharedRuntimeWaitMs=round(report.featuresReadyMarkMs-report.firstTool.requestedAtMs);
+   report.resourcesAtSharedRuntimeReady=summarize(entries.filter(entry=>entry.responseEnd<=report.featuresReadyMarkMs));
+   status.textContent='Shared runtime ready. When the requested panel appears, click Stop observing and copy the report.';
+  }else if(report.firstTool?.name==='Find'&&report.findMenuWaitMs!=null){
+   status.textContent='Find menu code ready. After provider choices appear, Stop observing before selecting a provider.';
+  }else if(report.firstTool?.name==='Read'&&report.readMenuWaitMs!=null){
+   status.textContent='Read menu code ready. After choices appear, Stop observing before selecting a feed.';
+  }else if(report.startupPhase==='guest-ready'&&!report.firstTool){
+   status.textContent='Guest ready. Manually click Read, Find or Editor inside the app below.';
+  }else if(report.startupPhase==='ready'&&!report.firstTool){
+   finish('Tools were already prepared. Start again in a fresh logged-out session without selecting other tools.');
+  }
+
+ }catch(error){console.error('Startup baseline observation failed:',error);finish('Could not observe startup: '+error.message);}
+}
+run.onclick=()=>{
+ finish('Starting normal CList…');report={kind:'user-run iframe first-tool observation',label:document.getElementById('label').value,origin:location.origin,startupScriptVersion:null,firstTool:null,sharedRuntimeWaitMs:null,readMenuReadyMarkMs:null,readMenuWaitMs:null,findMenuReadyMarkMs:null,findMenuWaitMs:null,resourcesAtFindMenuReady:null,resourcesAtReadMenuReady:null,resourcesBeforeTool:null,resourcesAtSharedRuntimeReady:null,firstContentfulPaintMs:null,paneHandlersObservedMs:null,paneButtonsEnabledObservedMs:null,defaultReadContentObservedMs:null,guestIdleReadyMarkMs:null,coreDownloadStartMarkMs:null,coreDownloadReadyMarkMs:null,shellReadyMarkMs:null,basicReadyMarkMs:null,guestAuthReadyMarkMs:null,accountControlsReadyMarkMs:null,featuresReadyMarkMs:null,resourcesAtBasicReady:null,resourcesAtGuestAuthReady:null,resourcesAtAccountControlsReady:null,sessionPhase:'not observed',startupPhase:'not observed',notes:['Handler/button availability is not proof of successful interaction.','Read content availability is not a paint/visibility measurement.','Readiness marks indicate code availability, not successful interaction or server validation.','Stage resource counts include completed entries reported by the browser, excluding in-flight requests.','Script counts include unique JavaScript resource URLs, including preloads; entry counts can include cache records.','Known resource bytes exclude sizes the browser does not expose; zero may indicate caching or unavailable timing.','Shared runtime readiness is not proof that the selected panel has rendered or its service request succeeded.','No credentials, account records, document bodies or resource URLs are collected.']};
+ result.textContent=JSON.stringify(report,null,2);started=Date.now();run.disabled=true;stop.disabled=false;copy.disabled=true;previousDocument=frame.contentDocument;frame.src='../';timer=setInterval(sample,100);
+};
+stop.onclick=()=>{sample();finish('Observation stopped. This does not cancel normal CList startup.');};
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));status.textContent='Baseline results copied.';}catch(error){console.error('Baseline copy failed:',error);status.textContent='Copy failed; select the displayed results and copy them manually.';}};
+window.addEventListener('pagehide',()=>{if(timer!==null)clearInterval(timer)});
+</script>

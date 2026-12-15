@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Local chat invitations</title><link rel="stylesheet" href="../css/interface.css?v=2026-12-12.13">
+<h1>Local chat invitation and bounded sharing list</h1><p>Actual outgoing controller/bridge and invitation panel. Peers, transport and clipboard simulated; no live writes.</p><pre id="result">Running…</pre>
+<script>window.CList={state:{},config:{flaskSiteUrl:'https://store.invalid'},keys:{USERNAME:'fixture-user',ACCESS_TOKEN:'fixture-token'}};</script>
+<script src="../js/chat/chat-entry.js?v=2026-12-12.13"></script>
+<script src="../js/chat/dynamicp2p_session_bridge.js?v=2026-12-12.13"></script><script src="../js/chat/dynamicp2p_discussion_actions.js?v=2026-12-12.13"></script>
+<script src="../js/chat/dynamicp2p_share_workflow.js?v=2026-12-12.13"></script><script src="../js/chat/dynamicp2p_share_view.js?v=2026-12-12.13"></script><script src="../js/chat/dynamicp2p_share.js?v=2026-12-12.13"></script><script src="../js/chat/dynamicp2p.js?v=2026-12-12.13"></script>
+<script src="helpers/p2p-share-fixture.js?v=2026-12-12.13"></script>
+<script src="../js/services/collab/collab_share.js?v=2026-12-12.13"></script><script src="../js/services/collab/collab_share_view.js?v=2026-12-12.13"></script><script src="helpers/collab-invitation-panel-fixture.js?v=2026-12-12.13"></script>
+<script>(async()=>{let count=0;const check=(ok,message)=>{if(!ok)throw Error(message);count++};try{
+ await localInvitationReceiptChecks(check);
+ const f=invitationPanelFixture();await f.controller.load();await f.controller.create('edit');f.behavior.chatReceipt={sent:0,failed:0,local:true};
+ check(f.buttons('Chat')[0].onclick()===true,'Share accepts local card without peers');check(f.modal().textContent.includes('added to Chat locally'),'local status is explicit');
+ check(!!f.modal().querySelector('.collab-invitation-list'),'bounded invitation list');check(f.modal().textContent.includes('1 invitations (1 active)'),'invitation count');check(f.modal().textContent.includes('Each Create link adds a separate invitation'),'creation versus reuse explained');
+ const list=f.modal().querySelector('.collab-invitation-list');check(getComputedStyle(list).overflowY==='auto','history scrolls within panel');f.dispose();
+ document.getElementById('result').textContent='PASS: '+count+' checks';
+}catch(error){document.getElementById('result').textContent='FAIL: '+error.stack}})();</script>

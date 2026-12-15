@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Shared document client preparation</title>
+<h1>Shared document client preparation</h1>
+<p>Pure descriptor/link validation and Web Crypto proof generation. No server requests beyond local source loading; no document/access changes, invitations issued, storage or publication. New sharing protocol is not activated.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/services/collab/collab_opening_workflow.js?v=2026-12-11.14"></script>
+<script src="helpers/shared-document-preparation-fixture.js?v=2026-12-11.14"></script>
+<script>
+(async()=>{let count=0;try{
+    const response=await fetch('../js/core/utilities.js?v=2026-12-13.12');if(!response.ok)throw Error('Shared encoding helpers unavailable');
+    const source=await response.text(),start=source.indexOf('function base64UrlEncode('),end=source.indexOf('// ============================================================================',start);
+    const helpers=new Function(source.slice(start,end)+';return {base64UrlEncode,base64UrlDecodeToBytes};')();
+    Object.assign(window,helpers);
+    await runSharedDocumentPreparationChecks((ok,label)=>{if(!ok)throw Error(label);count++;},window.crypto,
+        async secret=>{
+            const bytes=Uint8Array.from(atob(secret.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+            const digest=await crypto.subtle.digest('SHA-256',bytes);
+            return btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+        });
+    document.getElementById('result').textContent='PASS: '+count+' checks';
+}catch(error){document.getElementById('result').textContent='FAIL: '+error.message;}})();
+</script>

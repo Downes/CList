@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Early CList pane controls</title>
+<style>body{font:16px system-ui;margin:16px}iframe{display:block;height:600px;border:1px solid #888;margin:12px 0}pre{white-space:pre-wrap}</style>
+<h1>Early pane controls</h1>
+<p>Loads the real pane modules and shell styles with all account, session and feature scripts absent. Layout storage is replaced inside each test frame with an in-memory store; your saved layouts are unchanged. Includes desktop guest/saved-session hint and mobile guest cases.</p>
+<button id="run">Run checks</button><pre id="result">Ready</pre><div id="frames"></div>
+<script>
+document.getElementById('run').onclick=async()=>{
+ let count=0;const check=(ok,label)=>{if(!ok)throw Error(label);count++;};
+ const result=document.getElementById('result'),frames=document.getElementById('frames');
+ try{
+  result.textContent='Running…';frames.replaceChildren();
+  const response=await fetch('../index.html');if(!response.ok)throw Error('App markup unavailable');
+  const source=new DOMParser().parseFromString(await response.text(),'text/html');
+  const scripts=[...source.querySelectorAll('script[src]')].filter(node=>/\/pane-state\.js|\/pane-view\.js|\/panes\.js/.test(node.getAttribute('src'))).map(node=>node.outerHTML);
+  const keys=Object.fromEntries(['PANE_STATE_LOGGED_IN','PANE_STATE_LOGGED_OUT'].map(key=>[key,source.documentElement.outerHTML.match(new RegExp(key+":\\s*'([^']+)'"))[1]]));
+  source.querySelectorAll('script,link,style,img,iframe').forEach(node=>node.remove());
+  const base=source.createElement('base');base.href=new URL('../',location.href).href;source.head.prepend(base);
+  const css=source.createElement('link');css.rel='stylesheet';css.href='css/shell.css?v=2026-12-13.2';source.head.append(css);
+  for(const [width,hint] of [[1024,false],[1024,true],[375,false]]){
+   const doc=source.cloneNode(true),boot=doc.createElement('style');boot.id='pane-boot-style';boot.dataset.loggedIn=String(hint);doc.head.append(boot);
+   const setup=doc.createElement('script');setup.textContent='window.CList={state:{},config:{flaskSiteUrl:"https://fixture.invalid"},keys:'+JSON.stringify(keys)+'};window.testStore=new Map();Object.defineProperty(window,"localStorage",{value:{getItem:key=>testStore.get(key)||null,setItem:(key,value)=>testStore.set(key,value)}});';doc.body.append(setup);
+   const frame=document.createElement('iframe');frame.title=width+'px '+(hint?'session hint':'guest');frame.style.width=width+'px';
+   const ready=new Promise(resolve=>{frame.onload=resolve;});frame.srcdoc='<!doctype html>'+doc.documentElement.outerHTML.replace('</body>',scripts.join('')+'</body>');frames.append(frame);await ready;
+   const w=frame.contentWindow,d=frame.contentDocument,label=frame.title;
+   check(typeof w.hasValidSession==='undefined'&&typeof w.showStatusMessage==='undefined',label+' later helpers absent');
+   check(w.performance.getEntriesByName('clist:paneControlsReady').length===1,label+' early initialization');
+   const controller=w.paneController();check(controller.state().leftOpen,label+' initial drawer');
+   const menu=d.querySelector('button[title="Menu"]');menu.click();check(!controller.state().leftOpen,label+' real Menu closes');
+   menu.click();check(controller.state().leftOpen,label+' real Menu opens');
+   check(w.testStore.has(keys[hint?'PANE_STATE_LOGGED_IN':'PANE_STATE_LOGGED_OUT']),label+' correct layout profile');
+   menu.click();controller.restore();check(!controller.state().leftOpen,label+' restore retains early choice');
+   if(width>768){d.getElementById('snapLeftBtn').click();check(controller.state().writeFlex>0,label+' desktop snap opens writer');}
+   else{w.revealEditorPane();check(controller.state().surface==='write'&&d.getElementById('main-window').style.transform==='translateX(-100vw)',label+' mobile existing reveal path');}
+   check(w.paneController()===controller,label+' one shared controller');
+  }
+  result.textContent='PASS: '+count+' checks';
+ }catch(error){result.textContent='FAIL: '+error.message+'\n'+error.stack;}
+};
+</script>

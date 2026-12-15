@@ -49,3 +49,18 @@ const panesCases=[
   const f=panesFixture();f.storage.set('out','not JSON');f.controller.restore(false);check(f.state().leftOpen&&f.notices.length===1&&f.storage.get('out')==='not JSON','corrupt preference preserved with fallback');f.behavior.write=true;f.controller.open('right');f.controller.close('right');check(f.notices.length===3&&!f.state().rightOpen,'write failures leave current layout usable with feedback');const g=panesFixture();g.storage.set('out',JSON.stringify({readFlex:'url(unsafe)',writeFlex:'1'}));g.controller.restore(false);check(g.notices.length===1&&g.state().readFlex===1,'unsafe sizing rejected');
  }]
 ];
+
+function readingPaneCases(check) {
+ const f=panesFixture(),writer=f.refs.write;
+ f.controller.apply({leftOpen:true,rightOpen:false,readFlex:0,writeFlex:1});f.geometry.readWidth=0;f.geometry.writeWidth=1000;
+ f.controller.reveal('read');
+ check(f.state().readFlex===0.5&&f.state().writeFlex===0.5,'reader reveal restores split from maximized Write');
+ check(f.state().currentPane==='read-pane'&&!f.state().leftOpen,'reader activated without drawer overlay');
+ check(f.refs.write===writer,'reader reveal preserves Write DOM');
+ f.geometry.readWidth=500;f.geometry.writeWidth=500;f.controller.reveal('read');
+ check(f.state().readFlex===0.5&&f.state().writeFlex===0.5,'visible reader retains split');
+ f.mobile(true);f.controller.open('left');f.controller.open('right');f.controller.reveal('read');
+ check(f.state().surface==='read'&&!f.state().leftOpen&&!f.state().rightOpen,'mobile reading closes drawers and selects Read');
+ check(f.refs.mainWindow.style.transform==='translateX(0vw)','mobile reader brought onscreen');f.controller.dispose();
+}
+panesCases.push(['reading reveal from maximized Write and mobile',readingPaneCases]);

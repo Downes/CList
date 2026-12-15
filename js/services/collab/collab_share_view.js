@@ -1,7 +1,7 @@
 function createCollabShareView(doc = document, show = showModal) {
     const root = doc.createElement('div'); root.className='collab-share-panel'; let modal = null;
     const heading = doc.createElement('h3'), label = doc.createElement('label'), check = doc.createElement('input'); check.type = 'checkbox'; check.id = 'collab-anon-check';
-    const text = doc.createElement('span'); text.textContent = 'Allow anyone to read (no login required)'; label.append(check,text);
+    const text = doc.createElement('span'); text.textContent = 'Allow anyone to read and edit (no login required)'; label.append(check,text);
     const review = doc.createElement('button'); review.className = 'btn btn-small'; review.textContent = 'Check current settings';
     const settings = doc.createElement('p'), feedback = doc.createElement('p'); root.append(heading,label,review,settings,feedback);
     const alive = () => !!root.isConnected && doc.getElementById('generic-modal') === modal && !!modal?.contains(root);
@@ -12,11 +12,12 @@ function createCollabShareView(doc = document, show = showModal) {
             heading.textContent = target.editorName ? 'Share this ' + target.editorName : 'Share “' + target.title + '”';
             if(target.editorName){const name=doc.createElement('p');name.textContent=target.title;root.insertBefore(name,label);}
             if(target.accessSettings === false){label.hidden=true;review.hidden=true;settings.hidden=true;}
+            if(target.invitationHolder || target.forwardOnly){const notice=doc.createElement('p');notice.textContent=target.links.edit?'Anyone holding this editing link can edit. This forwards the same invitation; only its owner can change access.':'Anyone holding this reading link can read. This forwards the same invitation; only its owner can change access.';root.insertBefore(notice,feedback);}
             check.onchange = () => { if (alive()) actions.save(check.checked); }; review.onclick = () => { if (alive()) return actions.load(); };
             for (const [mode,caption] of [['edit','Co-edit link'],['read','Read-only link']]) {
                 if(!target.links[mode])continue;
                 const row = doc.createElement('div'), title = doc.createElement('h4'), link = doc.createElement('code'); title.textContent = caption; link.className = 'share-link-code'; link.textContent = target.links[mode]; row.append(title,link);
-                for (const [name,run] of [['Copy',()=>actions.copy(mode)],...(target.discussion ? [['Chat',()=>actions.chat(mode)]] : []),['Post',()=>actions.post(mode)]]) {
+                for (const [name,run] of [['Copy',()=>actions.copy(mode)],...(!target.forwardOnly && target.discussion ? [['Chat',()=>actions.chat(mode)]] : []),...(!target.forwardOnly ? [['Post',()=>actions.post(mode)]] : [])]) {
                     const button = doc.createElement('button'); button.className = 'btn btn-small'; button.textContent = name; button.onclick = () => { if (alive() && button.parentNode === row) return run(); }; row.appendChild(button);
                 }
                 root.appendChild(row);
@@ -31,5 +32,102 @@ function createCollabShareView(doc = document, show = showModal) {
             error(error) { if (alive()) { console.error('Collab share action failed:',error); message(feedback,error.message || String(error),true); } }
         },
         close() { if (alive()) modal.remove(); }
+    };
+}
+
+function createCollabInvitationView(doc=document,show=showModal) {
+    const root=doc.createElement('div');root.className='collab-share-panel';let modal=null,actions=null,target=null,version=0;
+    const heading=doc.createElement('h3'),name=doc.createElement('p'),availability=doc.createElement('p');
+    const label=doc.createElement('label'),hosted=doc.createElement('input');hosted.type='checkbox';hosted.id='collab-hosted-editor-check';
+    const labelText=doc.createElement('span');labelText.textContent='Allow the hosted standalone editor';label.append(hosted,labelText);
+    const buttons=doc.createElement('div'),rows=doc.createElement('div'),message=doc.createElement('p'),feedback=doc.createElement('p');
+    rows.className='collab-invitation-list';
+    const count=doc.createElement('p');count.className='feed-status-message';
+    const warning=doc.createElement('p');warning.className='feed-status-message';warning.textContent='Reuse an existing link below when available. Each Create link adds a separate invitation. Copy new links before reloading; the server cannot recover their private links later.';
+    root.append(heading,name,availability,label,buttons,count,rows,warning,message,feedback);
+    const alive=()=>!!root.isConnected&&doc.getElementById('generic-modal')===modal&&!!modal?.contains(root);
+    const text=(node,value,error=false)=>{node.className=error?'error-message':'feed-status-message';node.textContent=value;};
+    const button=(container,caption,run)=>{const b=doc.createElement('button');b.className='btn btn-small';b.textContent=caption;b.onclick=()=>{if(alive())return run();};container.appendChild(b);return b;};
+    let review,createRead,createEdit;
+    return {
+        alive,
+        mount(value,callbacks){
+            target=value;actions=callbacks;heading.textContent=target.editorName?'Share this '+target.editorName:'Share document';name.textContent=target.title;
+            review=button(buttons,'Check current settings',()=>actions.load());
+            createRead=button(buttons,'Create reading link',()=>actions.create('read'));
+            createEdit=button(buttons,'Create editing link',()=>actions.create('edit'));
+            hosted.onchange=()=>{if(alive())return actions.policy(hosted.checked);};
+            label.hidden=!target.capabilities?.hostedEditingPolicy;
+            const format=target.document?.format||target.format;
+            const readers=target.capabilities?.hostedReaders||[],editors=target.capabilities?.hostedEditors||[];
+            const hostedRead=readers.includes(format),hostedEdit=editors.includes(format);
+            text(availability,hostedRead && hostedEdit
+                ? 'This server supports standalone reading and editing. Recipients can also use CList.'
+                : hostedRead ? 'Reading is supported in CList and the standalone reader. Editing is supported in CList only.'
+                : hostedEdit ? 'Reading is supported in CList only. This server also supports standalone editing.'
+                : (['richtext','slides','latex'].includes(format) ? 'Reading and editing links open in CList. Standalone tools for this format are not available on this server.' : 'Editing links open in CList. Standalone tools and CList reading for this format are not available yet.'));
+            show(root,{wide:true});modal=doc.getElementById('generic-modal');
+        },
+        render(model){
+            if(!alive())return;const rendered=++version;
+            hosted.checked=!!model.document?.hostedEditingEnabled;hosted.disabled=model.busy||model.blocked||!model.document;
+            review.disabled=model.busy;
+            const disabled=model.busy||model.blocked||!model.document;
+            createRead.disabled=disabled || (!['richtext','slides','latex'].includes(target.document?.format) && !target.capabilities?.hostedReaders?.includes(target.document?.format));createEdit.disabled=disabled;
+            createRead.hidden=!target.capabilities?.invitation?.roles.includes('read');
+            createEdit.hidden=!target.capabilities?.invitation?.roles.includes('edit');
+            if(model.document?.title)name.textContent=model.document.title;
+            count.textContent=model.rows.length+' invitations ('+model.rows.filter(item=>item.active).length+' active).';
+            rows.textContent='';
+            if(!model.rows.length){const p=doc.createElement('p');text(p,'No invitation links created yet.');rows.appendChild(p);}
+            for(const item of model.rows){
+                const row=doc.createElement('div'),caption=doc.createElement('h4'),details=doc.createElement('p');
+                caption.textContent=item.record.role==='edit'?'Editing invitation':'Reading invitation';caption.title=item.record.id;
+                text(details,!item.active?'Revoked or expired.':item.link?'Anyone holding this link has the stated access.':'The private link is not available in this page session. Create a new link if needed.');
+                row.append(caption,details);
+                const valid=()=>alive()&&version===rendered&&row.parentNode===rows;
+                if(item.link){
+                    const code=doc.createElement('code');code.className='share-link-code';code.textContent=item.link;row.appendChild(code);
+                    for(const [caption,action]of [...(item.record.role==='read' && ['richtext','slides','latex'].includes(target.document?.format || target.format) && typeof actions.open==='function' ? [['Read in CList','open']] : []),['Copy','copy'],...(target.discussion?[['Chat','chat']]:[]),['Post','post'],['Public stream','activity']]) {
+                        const actionButton=button(row,caption,()=>{if(valid())return actions[action](item.record.id);});
+                        actionButton.disabled=model.busy||model.blocked;
+                    }
+                }
+                if(item.active){const revoke=button(row,'Revoke link',()=>{if(valid())return actions.revoke(item.record.id);});revoke.disabled=model.busy||model.blocked;}
+                rows.appendChild(row);
+            }
+        },
+        message:(value,error)=>{if(alive())text(message,value,error);},
+        error(error){console.error('Document invitation sharing failed:',error);if(alive())text(message,error.message||String(error),true);},
+        feedback:{
+            status:value=>{if(alive())text(feedback,value);},
+            error(error){console.error('Document invitation action failed:',error);if(alive())text(feedback,error.message||String(error),true);}
+        },
+        close(){version++;if(alive())modal.remove();}
+    };
+}
+
+
+function createDocumentAnnouncementView(doc=document) {
+    const root=doc.createElement('div'),heading=doc.createElement('h3'),notice=doc.createElement('p'),select=doc.createElement('select'),label=doc.createElement('label'),message=doc.createElement('textarea'),feedback=doc.createElement('p'),publish=doc.createElement('button'),check=doc.createElement('button'),repair=doc.createElement('button'),update=doc.createElement('button'),close=doc.createElement('button');
+    let modal=null;
+    heading.textContent='Publish document announcement';select.setAttribute('aria-label','Public stream destination');message.rows=4;label.textContent='Message';label.appendChild(message);
+    publish.className=check.className=repair.className=update.className='btn btn-small';close.className='btn btn-small btn-secondary';
+    publish.textContent='Publish publicly';check.textContent='Check published stream';check.hidden=true;repair.textContent='Save stream settings';repair.hidden=true;update.textContent='Update existing stream';update.hidden=true;close.textContent='Close';
+    feedback.className='feed-status-message';root.append(heading,notice,select,label,publish,check,repair,update,close,feedback);
+    const alive=()=>root.isConnected&&doc.getElementById('generic-modal')===modal;
+    return {alive,
+        mount(target,accounts,actions){
+            notice.textContent='This is a public announcement, not a followers-only message. Anyone reading the stream can obtain this '+(target.mode==='edit'?'editing':'reading')+' link. '+target.title;
+            for(const account of accounts){const option=doc.createElement('option');option.value=account.key;option.textContent=account.label;select.appendChild(option);}
+            if(accounts.length)select.value=accounts[0].key;publish.disabled=!accounts.length;
+            if(!accounts.length)feedback.textContent='Add and enable a CListBin account with bin publishing permission first.';
+            publish.onclick=()=>{if(alive())return actions.publish(select.value,message.value);};check.onclick=()=>{if(alive())return actions.check();};repair.onclick=()=>{if(alive())return actions.repair();};update.onclick=()=>{if(alive())return actions.update();};close.onclick=()=>{if(alive())modal.remove();};
+            showModal(root,{wide:true});modal=doc.getElementById('generic-modal');
+        },
+        busy(value,attempted=false){if(!alive())return;publish.disabled=value||attempted||!select.children.length;select.disabled=message.disabled=value||attempted;check.hidden=!attempted;update.hidden=!attempted;check.disabled=repair.disabled=update.disabled=value;},
+        message(text,error=false){if(alive()){feedback.className=error?'error-message':'feed-status-message';feedback.textContent=text;}},
+        recovery(receipt){if(alive())repair.hidden=!receipt?.catalogMetadata||!!receipt.metadataSaved;},
+        result(receipt){if(!alive())return;repair.hidden=!receipt?.catalogMetadata||!!receipt.metadataSaved;feedback.className='feed-status-message';feedback.textContent=receipt?.metadataSaved===false?'The announcement is public, but its saved stream settings are not confirmed. Save stream settings without republishing. ':'Public stream updated. Followers can read the announcement. If this is your first public stream, use Me → Update DID to advertise it. ';const url=receipt?.activityPub?.url;try{const parsed=new URL(url);if(!['https:','http:'].includes(parsed.protocol)||parsed.username||parsed.password)return;const link=doc.createElement('a');link.href=parsed.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open public stream';feedback.appendChild(link);}catch{}}
     };
 }

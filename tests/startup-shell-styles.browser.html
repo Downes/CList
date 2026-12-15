@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CList shell stylesheet checks</title>
+<style>body{font:16px system-ui;margin:16px}iframe{border:0;display:block;margin:8px 0}pre{white-space:pre-wrap}</style>
+<h1>Shell stylesheet checks</h1>
+<p>Compares static CList with shell CSS alone and with all styles. No application JavaScript, account access or service requests run. Frames show desktop/mobile, light/dark layouts.</p>
+<button id="run">Run checks</button><pre id="result">Ready</pre><div id="frames"></div>
+<script>
+document.getElementById('run').onclick=async()=>{
+ const result=document.getElementById('result'),frames=document.getElementById('frames');
+ let count=0;const failures=[];
+ const check=(ok,label)=>{count++;if(!ok)failures.push(label);};
+ try{
+  frames.replaceChildren();result.textContent='Running…';
+  const response=await fetch('../index.html');if(!response.ok)throw Error('Could not load app markup');
+  const source=new DOMParser().parseFromString(await response.text(),'text/html');
+  const styles=JSON.parse(source.getElementById('app-feature-styles').textContent);
+  source.querySelectorAll('script,link,iframe,img,style').forEach(node=>node.remove());
+  // Compare a deterministic static two-pane layout, independent of saved preferences.
+  for(const node of source.querySelectorAll('[onclick]'))node.removeAttribute('onclick');
+  const base=source.createElement('base');base.href=new URL('../',location.href).href;source.head.prepend(base);
+  async function mount(width,dark,full){
+   const doc=source.cloneNode(true);doc.documentElement.classList.toggle('dark-mode',dark);
+   for(const url of ['css/shell.css?v=2026-12-13.2',...(full?styles:[])]){
+    const link=doc.createElement('link');link.rel='stylesheet';link.href=url;doc.head.append(link);
+   }
+   const frame=document.createElement('iframe');frame.title=`${width}px ${dark?'dark':'light'} ${full?'complete':'shell'}`;
+   frame.style.width=width+'px';frame.style.height='600px';
+   const ready=new Promise((resolve,reject)=>{frame.onload=resolve;frame.onerror=reject;});
+   frame.srcdoc='<!doctype html>'+doc.documentElement.outerHTML;frames.append(frame);await ready;
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   return frame.contentDocument;
+  }
+  for(const width of [1024,375])for(const dark of [false,true]){
+   const shell=await mount(width,dark,false),full=await mount(width,dark,true);
+   const label=`${width}px ${dark?'dark':'light'}`;
+   for(const id of ['main-content','read-pane','write-pane','left-main-command','right-main-command']){
+    const a=shell.getElementById(id).getBoundingClientRect(),b=full.getElementById(id).getBoundingClientRect();
+    const keys=['x','y','width','height'];
+    const dimensions=rect=>Object.fromEntries(keys.map(key=>[key,Math.round(rect[key]*100)/100]));
+    check(keys.every(key=>Math.abs(a[key]-b[key])<1),label+' stable '+id+'\n  shell: '+JSON.stringify(dimensions(a))+'\n  full:  '+JSON.stringify(dimensions(b)));
+   }
+   check(shell.querySelectorAll('svg.shell-icon').length===3,label+' pane icons independent of font');
+   const a=shell.defaultView.getComputedStyle(shell.body),b=full.defaultView.getComputedStyle(full.body);
+   check(a.backgroundColor===b.backgroundColor&&a.color===b.color,label+' theme colors');
+  }
+  result.textContent=failures.length?'FAIL: '+failures.length+' of '+count+' checks\n\n'+failures.join('\n\n'):'PASS: '+count+' checks';
+ }catch(error){result.textContent='FAIL: '+error.message+'\n'+error.stack;}
+};
+</script>

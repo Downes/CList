@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>FS14 guest tools on request</title>
+<style>body{font:16px system-ui;margin:24px}pre{white-space:pre-wrap}</style>
+<h1>Guest tools on request</h1>
+<p>Real startup and shared loader with mocked scripts/session/UI. Checks idle startup, first use, Login stages, ownership and retry. No account, service or storage writes; this does not measure network speed.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/core/feature-plan.js?v=2026-12-13.14"></script>
+<script src="../js/core/feature-loader.js?v=2026-12-13.14"></script>
+<script src="../js/core/script-loading.js?v=2026-12-13.14"></script>
+<script src="../js/core/app-startup.js?v=2026-12-14.3"></script>
+<script src="helpers/guest-idle-fixture.js?v=2026-12-13.16"></script>
+<script>
+(async()=>{
+ let count=0,timer;const result=document.getElementById('result');
+ try{
+  for(const[name,run]of guestIdleCases){
+   try{await Promise.race([run((ok,label)=>{if(!ok)throw Error(name+': '+label);count++;}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),4000);})]);}
+   finally{clearTimeout(timer);}
+  }
+  result.textContent='PASS: '+count+' checks';
+ }catch(error){result.textContent='FAIL: '+error.message+'\n'+error.stack;}
+})();
+</script>

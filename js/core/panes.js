@@ -22,10 +22,10 @@ function createPaneController(deps,view){
         toggleLeft(){if(state.leftOpen)controller.close('left');else return controller.open('left');},
         snap(direction){if(disposed)return;change(snapPaneState(state,direction,ratio()));},
         show(surface){if(disposed)return;drag=null;closeHooks(surface==='read'?'left':'right');change({...state,dragging:false,surface,currentPane:surface+'-pane',...(surface==='read'?{leftOpen:false}:{rightOpen:false})});},
-        reveal(){
+        reveal(surface='write'){
             if(disposed)return;
-            if(deps.mobile()){drag=null;closeHooks('left');closeHooks('right');change({...state,dragging:false,leftOpen:false,rightOpen:false,surface:'write',currentPane:'write-pane'});}
-            else{const hidden=view.measure().writeWidth<=1;const next=hidden?snapPaneState(state,'left',ratio()):state;change({...next,currentPane:'write-pane',surface:'write'},hidden);}
+            if(deps.mobile()){drag=null;closeHooks('left');closeHooks('right');change({...state,dragging:false,leftOpen:false,rightOpen:false,surface,currentPane:surface+'-pane'});}
+            else{const hidden=view.measure()[surface==='read'?'readWidth':'writeWidth']<=1;const next=hidden?snapPaneState(state,surface==='read'?'right':'left',ratio()):state;if(surface==='read')closeHooks('left');change({...next,...(surface==='read'?{leftOpen:false}:{}),currentPane:surface+'-pane',surface},hidden);}
         },
         beginDrag(){if(disposed||deps.mobile())return;drag={context:deps.context(),key:profile(deps.loggedIn()),changed:false};change({...state,dragging:true},false);},
         drag(clientX){
@@ -39,13 +39,21 @@ function createPaneController(deps,view){
     const unbind=view.bind(controller);return controller;
 }
 let _paneController=null;
+// A token-presence hint selects only a local layout profile; it proves no session.
+function paneLayoutLoggedIn(){
+    return typeof hasValidSession==='function'?hasValidSession():document.getElementById('pane-boot-style')?.dataset?.loggedIn==='true';
+}
+function paneLayoutNotice(text){
+    if(typeof showStatusMessage==='function')showStatusMessage(text);
+    else{const status=document.getElementById('startup-tools-status');if(status)status.textContent=text;}
+}
 function paneController(){
     if(!_paneController){
         const mobile=()=>window.innerWidth<=768;
         const refs={main:document.getElementById('main-content'),mainWindow:document.getElementById('main-window'),left:document.getElementById('left-pane'),right:document.getElementById('right-pane'),read:document.getElementById('read-pane'),write:document.getElementById('write-pane'),divider:document.getElementById('divider'),events:document};
-        _paneController=createPaneController({keys:window.CList.keys,mobile,loggedIn:()=>typeof hasValidSession==='function'&&hasValidSession(),
-            context:()=>JSON.stringify([window.CList.config.flaskSiteUrl,window.CList.state.authEpoch||0,getSiteSpecificCookie(window.CList.config.flaskSiteUrl,window.CList.keys.ACCESS_TOKEN),getSiteSpecificCookie(window.CList.config.flaskSiteUrl,window.CList.keys.USERNAME),typeof hasValidSession==='function'&&hasValidSession()]),
-            get:key=>localStorage.getItem(key),set:(key,value)=>localStorage.setItem(key,value),notice:text=>showStatusMessage(text),
+        _paneController=createPaneController({keys:window.CList.keys,mobile,loggedIn:paneLayoutLoggedIn,
+            context:()=>JSON.stringify([window.CList.config.flaskSiteUrl,window.CList.state.authEpoch||0,typeof getSiteSpecificCookie==='function'?getSiteSpecificCookie(window.CList.config.flaskSiteUrl,window.CList.keys.ACCESS_TOKEN):null,typeof getSiteSpecificCookie==='function'?getSiteSpecificCookie(window.CList.config.flaskSiteUrl,window.CList.keys.USERNAME):null,paneLayoutLoggedIn()]),
+            get:key=>localStorage.getItem(key),set:(key,value)=>localStorage.setItem(key,value),notice:paneLayoutNotice,
             closeLeft(){if(typeof invalidateFindPanel==='function')invalidateFindPanel();},
             closeRight(options){if(typeof invalidateSavePanel==='function')invalidateSavePanel();if(!options.preserveEditorControls&&typeof invalidateEditorControls==='function')invalidateEditorControls();if(typeof invalidateEditorPicker==='function')invalidateEditorPicker();}
         },createPaneView(refs,mobile));
@@ -64,3 +72,12 @@ function openRightPane(){return paneController().open('right');}
 function closeRightPane(options={}){return paneController().close('right',options);}
 function snapPanes(direction){return paneController().snap(direction);}
 function revealEditorPane(){return paneController().reveal();}
+
+function revealReaderPane(){return paneController().reveal('read');}
+
+// Only the main entry opts in. Defer guarantees that pane markup is parsed, while
+// earlier placement makes these controls independent of later account downloads.
+if(document.currentScript?.hasAttribute('data-pane-shell')){
+    try{paneController().restore();window.performance?.mark?.('clist:paneControlsReady');}
+    catch(error){console.error('Early pane initialization failed:',error);paneLayoutNotice('Pane controls could not initialize. Reload to try again.');}
+}

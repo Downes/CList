@@ -4,13 +4,6 @@ function ensureCollabMountStyles(doc = document) {
         s.id = 'collab-styles'
         s.textContent = `
             #collabDiv { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; position: relative; }
-            #collab-share-post-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-                z-index: 20; display: flex; flex-direction: column;
-                padding: 12px; border: 1px solid; border-radius: 4px; }
-            #collab-share-post-overlay .overlay-instructions { font-size: 0.85em;
-                margin: 0 0 8px; }
-            #collab-share-post-overlay .overlay-toolbar { display: flex; gap: 6px; margin-top: 8px;
-                justify-content: flex-end; }
             #collab-doc-picker { display: flex; gap: 6px; align-items: center; }
             #collab-doc-id { font-size: 0.85em; padding: 4px 6px; border: 1px solid;
                              border-radius: 4px; width: 200px; }

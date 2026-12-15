@@ -8,7 +8,7 @@ function createP2pShareController(deps, view) {
         if (current()) deps.state(summary);
     };
     const validSession = session => current() && session?.isCurrent() && deps.session(false) === session;
-    const transmit = (session, packet, preview, valid = () => validSession(session)) => {
+    const transmit = (session, packet, preview, valid = () => validSession(session), keepLocalInvite = false) => {
         if (!valid() || !session.resources.peer?.id) return null;
         const resources = session.resources, recipients = Object.values(resources.connections);
         if (packet.type === 'share') resources.processedMsgIds.add(packet.msgId);
@@ -19,7 +19,7 @@ function createP2pShareController(deps, view) {
             for (const error of result.errors) console.error('Chat broadcast failed:', error);
             view.notice('Chat dispatch: ' + result.sent + ' accepted, ' + result.failed + ' uncertain. Nothing was retried automatically.');
         } else if (packet.type === 'share' && !result.sent) view.notice('Shared locally. No open peer connections accepted this share.');
-        try { if (preview && (packet.type === 'share' || result.sent)) deps.preview(packet); }
+        try { if (preview && (packet.type === 'share' || result.sent || keepLocalInvite)) { const local=deps.preview(packet); if(keepLocalInvite)result.local=local!==false&&local!==null; } }
         catch (error) { console.error('Chat preview failed:', error); view.error(Error('Peer dispatch was attempted; local preview failed: ' + (error.message || String(error)))); }
         return result;
     };
@@ -78,6 +78,15 @@ function createP2pShareController(deps, view) {
                 const data = { ...structuredClone(invite), type: 'collab-invite' };
                 return (transmit(session, data, true)?.sent || 0) > 0;
             } catch (error) { if (current()) view.error(error); return false; }
+        },
+        inviteReceipt(invite) {
+            try {
+                const session=deps.session(false);
+                if (!validSession(session) || !session.resources.peer?.id) return {sent:0,failed:0,local:false};
+                const data={...structuredClone(invite),type:'collab-invite'};
+                const result=transmit(session,data,true,()=>validSession(session),true);
+                return {sent:result?.sent||0,failed:result?.failed||0,local:result?.local===true};
+            } catch(error) { if(current())view.error(error);return {sent:0,failed:0,local:false}; }
         },
         cancel(session) { if (!pending || pending.session !== session) return; pending = null; phase = 'idle'; state(); },
         dispose() { if (disposed) return; disposed = true; pending = null; }

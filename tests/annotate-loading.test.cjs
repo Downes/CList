@@ -12,9 +12,9 @@ test.after(()=>console.log('Annotate loading shared assertions:',count));
 test('all 262144 production profiles preserve order and keep local annotation features without setup',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups);
  const all=Array.from(plan.scripts),types=[...new Set(groups.map(g=>g.accountType).filter(Boolean))];
- assert.equal(types.length,18);assert.equal(all.length,389);assert.equal(plan.foundation.scripts.length,15);
+ assert.equal(types.length,18);assert.equal(all.length,386);assert.equal(plan.foundation.scripts.length,8);
  const setup=groups.find(g=>g.id==='annotate-setup');assert.equal(setup.accountType,'Annotate');assert.equal(setup.scripts.length,4);
- const common=Array.from(plan.forAccountTypes([]).scripts);assert.equal(common.length,174);
+ const common=Array.from(plan.forAccountTypes([]).scripts);assert.equal(common.length,165);
  const native=groups.find(g=>g.id==='annotate');assert.equal(native.accountType,'Annotate');assert.equal(native.scripts.length,2);
  for(const url of native.scripts)assert.ok(!common.includes(url));
  for(const id of ['annotation-context','annotation-shared'])for(const url of groups.find(g=>g.id===id).scripts)assert.ok(common.includes(url));

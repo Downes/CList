@@ -36,7 +36,14 @@ function captureCollabEntryOwner(caller) {
     return {current, waiting: () => current() && currentEditor === editor && currentEditorAccount === account && C.state.editorSwitching?.id === switchId && editorHandlers[editor] === handler};
 }
 let _collabOpeningEntry = null;
-function openCollabEntry(kind, input, callerCurrent) {
+function openCollabEntry(kind, input, callerCurrent = () => true) {
+    const invitationLink = kind === 'url' ? input : input?.packet?.link || input?.link;
+    if (typeof invitationLink === 'string') {
+        let shared = false;
+        try { shared = new URL(invitationLink).pathname.startsWith('/share/'); } catch {}
+        if (shared) return openSharedInvitationEntry(invitationLink, callerCurrent);
+    }
+    _sharedInvitationEntryGeneration++;
     _collabOpeningEntry ||= createCollabEntryController({
         input(kind, input) {
             const target = normalizeCollabOpening(kind, input);
@@ -60,7 +67,7 @@ function handleCollabLinkClick(event) {
     const anchor = event.target.closest('a[href]');
     if (!anchor) return;
     let matches = false;
-    try { matches = new URL(anchor.href).pathname.startsWith('/doc/'); } catch { return; }
+    try { matches = (/^\/(?:doc|share)\//).test(new URL(anchor.href).pathname); } catch { return; }
     if (!matches) return;
     event.preventDefault();
     const href = anchor.href;
@@ -103,3 +110,78 @@ window.CList.loaders.push({
         return C.collabDocumentsLoader.load();
     }
 });
+
+let _sharedInvitationEntryGeneration = 0;
+async function openSharedInvitationEntry(link, callerCurrent = () => true) {
+    const id = ++_sharedInvitationEntryGeneration;
+    const owner = captureCollabEntryOwner(() => true);
+    let handedOff = false;
+    const current = () => id === _sharedInvitationEntryGeneration && owner.current() && (handedOff || callerCurrent());
+    const waiting = () => current() && owner.waiting();
+    const assertCurrent = () => { if (!current()) throw Object.assign(Error('The shared document opening expired.'), {code:'ExpiredCollabPreparation'}); };
+    try {
+        const locator = parseSharedInvitationLink(link);
+        if (!waiting() || !await window.CList.startup.ensureGroups(['collab-core'], waiting) || !waiting()) return false;
+        const resolved = await resolveCollabInvitation(locator, {assertCurrent,restBase:wsUrlToRestBase,fetch:(...args)=>fetch(...args)});
+        if (!waiting()) return false;
+        const target = {docId:resolved.document.id,document:{...resolved.document},title:resolved.document.title,
+            wsUrl:resolved.wsUrl,mode:resolved.role,authorization:sharedInvitationWebSocketAuthorization(locator,resolved.role)};
+        if (target.mode === 'read') {
+            if (!['richtext', 'slides', 'latex'].includes(target.document.format)) throw Error('A CList reader for this document format is not available yet. This invitation does not grant editing access.');
+            if (typeof window.CList.sharedDocumentReader !== 'function') throw Error('The shared document reader could not be prepared.');
+            handedOff = true;
+            return await window.CList.sharedDocumentReader(target,current,link);
+        }
+        const editorType = {richtext:'collab',latex:'latex',slides:'slides'}[target.document.format];
+        if (!editorType) throw Error('This shared document format is not supported by CList.');
+        if (!await ensureEditorImplementation(editorType,waiting) || !waiting()) return false;
+        const handler = editorHandlers[editorType];
+        if (typeof handler?.openSharedDocument !== 'function') throw Error('This shared document editor could not be prepared.');
+        handedOff = true;
+        if (!await initializeEditor(editorType,undefined,{openingExistingDocument:true}) || !current()) return false;
+        const account = currentEditorAccount, switchId = window.CList.state.editorSwitching?.id;
+        const connectedCurrent = () => current() && currentEditor === editorType && currentEditorAccount === account &&
+            window.CList.state.editorSwitching?.id === switchId && editorHandlers[editorType] === handler;
+        if (!await reviewSharedInvitationDraft(handler, connectedCurrent, editorType)) return false;
+        return await handler.openSharedDocument(target,connectedCurrent,link);
+    } catch (error) {
+        if (current() && error.code !== 'ExpiredCollabPreparation') {
+            console.error('Could not open shared document invitation:', error);
+            showErrorModal(error.message || 'The shared document could not be opened.', {title:'Could not open shared document'});
+        }
+        return false;
+    }
+}
+
+async function reviewSharedInvitationDraft(handler, current, editorType) {
+    const captured = await handler.getContent?.();
+    if (!current()) return false;
+    const identity = JSON.stringify(captured);
+    const value = typeof captured === 'string' ? captured : captured?.value;
+    const nonempty = value && (editorType === 'slides' || String(value).replace(/<\/?p[^>]*>|<br\s*\/?\s*>|&nbsp;|\s/gi,'').length);
+    if (!nonempty) return true;
+    const unchanged = async () => {
+        if (!current()) return false;
+        const latest = await handler.getContent?.();
+        return current() && JSON.stringify(latest) === identity;
+    };
+    const choice = await chooseCollabCreationAction(current, document, {title:'Open shared document', startLabel:'Open',
+        message:'Replace the current document with the shared document, save this one first, or cancel?'});
+    if (!await unchanged()) return false;
+    if (choice === 'save') {
+        const result = await playSaveAndWait(current);
+        if (!await unchanged() || result?.metadataError || !['saved','downloaded'].includes(result?.status)) return false;
+        showStatusMessage(result.status === 'downloaded' ? 'Download started. Opening the shared documentâ€¦' : 'Document saved. Opening the shared documentâ€¦');
+        return true;
+    }
+    return choice === 'start';
+}
+
+
+// One private receipt is retained by the Chat controller until every explicit stage succeeds.
+window.createSharedDocumentFromChat = async (operation,callerCurrent=()=>true) => {
+    const owner=captureCollabEntryOwner(callerCurrent),C=window.CList;
+    if(!owner.waiting()||!await C.startup.ensureGroups(['collab-core'],owner.waiting)||!owner.waiting())return false;
+    if(typeof C.chatSharedDocumentCreator!=='function')throw Error('Shared document creation could not be prepared.');
+    return C.chatSharedDocumentCreator(operation,owner.current);
+};

@@ -417,7 +417,9 @@ test('registered Read menu opens saved Collections and its edit action reveals t
     c.invalidateReader = () => {};
     c.switchReaderAccount = () => {};
     const readerSource = fs.readFileSync(path.join(__dirname, '../js/reader/reader.js'), 'utf8');
-    vm.runInContext(readerSource.slice(readerSource.indexOf('function populateReadAccountList('), readerSource.indexOf('// Function to switch accounts')), c);
+    // Include the real readiness helper; this fixture keeps session/navigation I/O mocked.
+    c.readerSession=()=>({fixtureSession:true});
+    vm.runInContext('let _readerPanelVersion=0;'+readerSource.slice(readerSource.indexOf('async function runReaderMenuTool('), readerSource.indexOf('// Function to switch accounts')), c);
     c.populateReadAccountList([]);
     const collections = find(accountList, node => node.tagName === 'button' && node.textContent.includes('Collections'));
     assert.ok(collections, 'Collections is available without a reader account, including local mode');

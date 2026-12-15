@@ -40,8 +40,22 @@ test('production manifest retains S01 order plus catalogue and preference founda
     expected.splice(expected.indexOf('js/services/collab/collab_opening_workflow.js'),1);
     expected.splice(expected.indexOf('js/services/collab/collab_creation_workflow.js'),1);
     expected.splice(expected.indexOf('js/services/collab/collab_documents_requests.js'),0,'js/services/collab/collab_opening_workflow.js','js/services/collab/collab_creation_workflow.js','js/services/collab/collab-entry.js');
+    for(const name of ['auth-panel-state','auth-panel-view','auth-panel'])expected.splice(expected.indexOf('js/accounts/'+name+'.js'),1);
+    // FS33 makes pure collection parsing available before file recognition.
+    expected.splice(expected.indexOf('js/collections/collection-formats.js'),1);
+    expected.splice(expected.indexOf('js/files/page-store-idb.js'),0,'js/collections/collection-formats.js');
+    // FS41/44 approved dependency placement; immutable historical snapshot unchanged.
+    const moveGroupBefore=(id,before)=>{
+        const paths=groups.find(group=>group.id===id).scripts.map(url=>url.split('?')[0]);
+        for(const file of paths){const index=expected.indexOf(file);assert.ok(index>=0);expected.splice(index,1);}
+        const at=expected.indexOf(before);assert.ok(at>=0);expected.splice(at,0,...paths);
+    };
+    moveGroupBefore('storage-account-data','js/core/external-libraries.js');
+    for(const id of ['annotation-shared','annotation-context','navigation','translation-entry'])moveGroupBefore(id,'js/services/mastodon/mastodon.js');
     assert.deepEqual(flattened.map(url=>url.split('?')[0]),expected);
     assert.ok(flattened.every(url=>fs.existsSync(url.split('?')[0])));
     assert.ok(html.indexOf('src="js/core/feature-plan.js') < html.indexOf('src="js/core/feature-loader.js'));
-    assert.ok(html.indexOf('src="js/core/feature-loader.js') < html.indexOf('src="js/core/app-startup.js'));
+    assert.ok(html.indexOf('src="js/core/feature-loader.js') < html.indexOf('src="js/core/core-loading.js'));
+    const late=JSON.parse(html.match(/id="app-core-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
+    assert.ok(late[0].startsWith('js/core/app-startup.js?'));
 });

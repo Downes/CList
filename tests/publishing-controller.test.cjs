@@ -150,3 +150,13 @@ test('publication started without a completion hook cannot consume a later compo
     const pending=f.context.postAll(),replacement=()=>{completed++;};f.context.window._onPostAllComplete=replacement;release('<p>Captured</p>');await pending;
     assert.equal(completed,0);assert.equal(f.context.window._onPostAllComplete,replacement);
 });
+
+
+test('editor-owned announcement excludes source metadata and completion receives destination receipts',async()=>{
+ const f=fixture();f.context.currentEditor='announcement';let received;
+ f.context.editorHandlers={announcement:{getPublicationDraft:async()=>({title:'Announcement',content:'<p>Scoped link</p>',references:[],tags:[],localPageId:null})}};
+ f.context.packagePost=()=>{throw Error('ordinary body packaging must not run');};
+ f.context.window._onPostAllComplete=outcome=>{received=outcome;};
+ f.cList.publishers.Blog.publish=async(account,title,content,refs,options)=>{assert.equal(title,'Announcement');assert.equal(content,'<p>Scoped link</p>');assert.equal(refs.length,0);assert.equal(options.tags.length,0);return 'https://post.invalid';};
+ const result=await f.context.postAll();assert.equal(result.destinations[0].status,'published');assert.equal(received.destinations[0].status,'published');assert.equal(f.records.length,0);assert.equal(f.mentions[0].refs.length,0);
+});

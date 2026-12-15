@@ -20,13 +20,14 @@ function createNavigationView(doc,left){
         selectedText:()=>doc.defaultView?.getSelection?.()?.toString().trim()||'',
         reference:row=>details(row)?.reference||null,
         expanded:row=>row?.querySelector('.entry-full-content')?.style.display==='block',
-        highlight(row){for(const entry of entries())entry.classList.toggle('current-entry',entry===row);row?.scrollIntoView?.({block:'start',behavior:'smooth'});},
+        highlight(row,scroll=true){for(const entry of entries())entry.classList.toggle('current-entry',entry===row);if(scroll)row?.scrollIntoView?.({block:'start',behavior:'smooth'});},
         collapse,
         expand(id){const content=find(id+'-content');if(!content)return null;collapse();content.style.display='block';const summary=find(id+'-summary');if(summary)summary.style.display='none';const row=content.closest('.status-box');if(!row)content.scrollIntoView?.({block:'start',behavior:'smooth'});return{row};},
         toggle(id){const content=find(id+'-content');if(!content)return null;if(content.style.display==='block'){content.style.display='none';const summary=find(id+'-summary');if(summary)summary.style.display='block';return{collapsed:true};}return this.expand(id);},
         bind(actions){
             const bindings=[];const on=(root,name,fn,options)=>{root.addEventListener(name,fn,options);bindings.push(()=>root.removeEventListener(name,fn,options));};
             on(doc,'keydown',event=>{const node=target(event);const intent=navigationKeyIntent({key:event.key,ctrl:event.ctrlKey,alt:event.altKey,meta:event.metaKey,repeat:event.repeat,composing:event.isComposing||event.keyCode===229,defaultPrevented:event.defaultPrevented,blocked:blocked(node)});if(intent){event.preventDefault();return actions.key(intent);}});
+            on(doc,'click',event=>{const node=target(event);if(!this.interactive(node)){const row=this.row(node);if(row)actions.select(row,false);}});
             on(doc,'dblclick',event=>{const node=target(event);if(!this.interactive(node)){const row=this.row(node);if(row)return actions.double(row);}});
             on(doc,'touchstart',event=>actions.start(event,target(event)),{passive:true});
             on(doc,'touchmove',event=>actions.move(event),{passive:true});

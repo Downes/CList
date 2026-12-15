@@ -7,8 +7,8 @@ let count=0;for(const [name,run] of vm.runInContext('htmlEditorDemandCases',cont
 test.after(()=>console.log('HTML editor demand shared assertions:',count));
 test('production keeps attribution common, independently omits HTML and annotation handlers, and actual HTML registers without library',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups),html=groups.find(group=>group.id==='html-editor');
- assert.equal(html.onDemand,true);assert.equal(plan.scripts.length,389);assert.equal(plan.forAccountTypes([]).scripts.length,174);assert.equal(plan.forAccountTypes(null).scripts.length,261);
- assert.ok(plan.foundation.scripts.some(url=>url.startsWith('js/references/references.js')));assert.ok(!plan.resolve(['annotation-editor']).ids.includes('html-editor'));
+ assert.equal(html.onDemand,true);assert.equal(plan.scripts.length,386);assert.equal(plan.forAccountTypes([]).scripts.length,165);assert.equal(plan.forAccountTypes(null).scripts.length,252);
+ assert.ok(plan.resolve(['editor-framework']).scripts.some(url=>url.startsWith('js/references/references.js')));assert.ok(!plan.resolve(['annotation-editor']).ids.includes('html-editor'));
  const late=vm.createContext({CList:{},editorHandlers:{},document:{documentElement:{classList:{contains:()=>false}}},fetch(){throw Error('Unexpected request');}});late.window=late;
  for(const url of html.scripts)vm.runInContext(fs.readFileSync(url.split('?')[0],'utf8'),late);
  assert.equal(late.editorHandlers.tinymce.label,'HTML (TinyMCE)');assert.equal(typeof late.tinymce,'undefined');assert.equal(typeof late.createReference,'undefined');

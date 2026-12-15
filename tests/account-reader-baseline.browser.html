@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>CList account-reader observation</title>
+<style>body{font:16px/1.5 system-ui;margin:16px}iframe{width:100%;height:70vh}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<h1>CList first account-reader observation</h1>
+<p>Log in to normal CList, then navigate here in the same tab (the encryption key is tab scoped). Keep Firefox Inspector open with Regular 3G and Disable Cache enabled. Start observing, then click Read and select an existing readable account in the embedded app as soon as Accounts is ready. Wait for it to open, then Stop and copy the report. Confirm successful reading separately.</p>
+<p>This observes normal CList; it does not clear storage, log in, click controls or create posts. Choosing an account performs its normal service requests. The measured operation is reader initialization; a later feed-button request is not included. A settled attempt can be a handled error or obsolete selection, and is not proof that articles appeared. Desktop frame timing is not a phone benchmark.</p>
+<button class="btn-small" id="run">Start observing</button><button class="btn-small" id="stop" disabled>Stop</button><button class="btn-small" id="copy" disabled>Copy results</button><p id="status">Ready.</p><pre id="result"></pre><iframe id="app" title="Normal CList"></iframe>
+<script>
+function summarizeReaderResources(entries){
+ const scripts=entries.filter(entry=>entry.initiatorType==='script'||/\.js$/i.test(entry.name.split(/[?#]/,1)[0]));
+ return {observed:entries.length,scripts:new Set(scripts.map(entry=>entry.name)).size,knownTransferBytes:entries.reduce((sum,entry)=>sum+(entry.transferSize||0),0),knownDecodedBodyBytes:entries.reduce((sum,entry)=>sum+(entry.decodedBodySize||0),0)};
+}
+function accountReaderObservations(perf){
+ const requests=perf.getEntriesByName('clist:accountReaderRequested','mark').filter(entry=>Number.isSafeInteger(entry.detail?.requestId)&&entry.detail.requestId>=0);
+ const entries=perf.getEntriesByType('resource');
+ return requests.map(first=>{
+  const matching=name=>perf.getEntriesByName('clist:accountReader'+name,'mark').find(entry=>entry.startTime>=first.startTime&&entry.detail?.requestId===first.detail.requestId);
+  const code=matching('CodeReady'),settled=matching('Settled');
+  const stage=entry=>summarizeReaderResources(entries.filter(value=>value.responseEnd<=entry.startTime));
+  const outcome=settled?(['ready','failed','obsolete'].includes(settled.detail?.outcome)?settled.detail.outcome:'unclassified'):'pending';
+  return {requestedAtMs:Math.round(first.startTime),codeWaitMs:code?Math.round(code.startTime-first.startTime):null,settledWaitMs:settled?Math.round(settled.startTime-first.startTime):null,outcome,resourcesBefore:stage(first),resourcesAtCodeReady:code?stage(code):null};
+ });
+}
+function accountReaderObservation(perf){return accountReaderObservations(perf)[0]||null;}
+const frame=document.getElementById('app'),result=document.getElementById('result'),status=document.getElementById('status'),run=document.getElementById('run'),stop=document.getElementById('stop'),copy=document.getElementById('copy');
+let timer=null,report=null,previous=null,started=0;
+function finish(){if(timer!==null)clearInterval(timer);timer=null;run.disabled=false;stop.disabled=true;copy.disabled=!report;}
+function sample(){
+ try{
+  if(Date.now()-started>120000){finish();status.textContent='Observation ended after 120 seconds; not a PASS/FAIL result.';return;}
+  const win=frame.contentWindow,doc=frame.contentDocument;if(!doc||doc===previous||win.location.pathname!==new URL('../',location.href).pathname)return;
+  const perf=win.performance;perf.setResourceTimingBufferSize?.(2000);
+  const mark=name=>perf.getEntriesByName('clist:'+name,'mark').at(-1)?.startTime;
+  const script=doc.querySelector('script[src*="js/core/app-startup.js"]');
+  const version=script?new URL(script.src,win.location.href).searchParams.get('v'):null;
+  const attempts=accountReaderObservations(perf);
+  report={readerAttemptCount:attempts.length,latestAccountReader:attempts.at(-1)||null,kind:'user-run iframe first account-reader observation',startupScriptVersion:/^\d{4}-\d{2}-\d{2}\.\d+$/.test(version||'')?version:null,accountControlsReadyMs:mark('accountControlsReady')??null,featuresReadyMs:mark('featuresReady')??null,accountReader:accountReaderObservation(perf),resources:summarizeReaderResources(perf.getEntriesByType('resource')),elapsedMs:Math.round(perf.now()),notes:['Fixed numeric timing and resource totals only; no account names, credentials, service URLs or content.','Settled includes handled errors and stale selections; confirm reading separately.','Completed resource entries only; unavailable sizes may be zero.','Initialization timing excludes later feed-button operations.']};
+  result.textContent=JSON.stringify(report,null,2);
+  status.textContent=report.latestAccountReader?.settledWaitMs!=null?'Latest reader attempt: '+report.latestAccountReader.outcome+'. Confirm reading, then Stop and copy.':report.latestAccountReader?'Observing reader initialization…':report.accountControlsReadyMs!=null?'Click Read, then select your existing account now.':'Waiting for saved accounts…';
+ }catch(error){console.error('Account-reader observation failed:',error);finish();status.textContent='Could not observe this frame. Reload and try again.';}
+}
+run.onclick=()=>{finish();report=null;result.textContent='';previous=frame.contentDocument;started=Date.now();run.disabled=true;stop.disabled=false;copy.disabled=true;frame.src='../';timer=setInterval(sample,100);};
+stop.onclick=()=>{sample();finish();};
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));status.textContent='Results copied.';}catch(error){console.error('Copy failed:',error);status.textContent='Select the report and copy it manually.';}};
+window.addEventListener('pagehide',finish);
+</script>

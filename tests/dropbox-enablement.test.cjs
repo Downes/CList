@@ -2,7 +2,7 @@ const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {menuShellDocument}=require('./helpers/menu-shell-dom.cjs');
 const context=vm.createContext({document:menuShellDocument(),structuredClone,URL,URLSearchParams,queueMicrotask,console:{error(){}},window:{CList:{state:{},config:{},ui:{},savers:[],loaders:[]},addEventListener(){}}});
-const files=['utilities','feature-plan','feature-loader','app-startup','service-catalog','service-preferences-state','service-preferences-workflow','account-state','session-lifecycle-workflow','session-lifecycle',
+const files=['session-source','utilities','feature-plan','feature-loader','app-startup','service-catalog','service-preferences-state','service-preferences-workflow','account-state','session-lifecycle-workflow','session-lifecycle',
     'service-preferences','service-preferences-view','oauth_callback','oauth-client'];
 for(const name of files)vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),context,{filename:name+'.js'});
 vm.runInContext('OAuthClient.onCallback=()=>{};',context);
@@ -24,7 +24,7 @@ test('all sixty-four production profiles preserve order and Dropbox late registr
     for(let mask=0;mask<64;mask++){
         const enabled=['LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate',...types.filter((_type,i)=>mask&(1<<i))],omitted=new Set(groups.filter(g=>g.onDemand||(g.accountType&&!enabled.includes(g.accountType))).flatMap(g=>g.scripts));
         assert.deepEqual(Array.from(plan.forAccountTypes(enabled).scripts),all.filter(url=>!omitted.has(url)));
-        assert.equal(plan.forAccountTypes(enabled).scripts.length,219+counts.reduce((n,count,i)=>n+(mask&(1<<i)?count:0),0));
+        assert.equal(plan.forAccountTypes(enabled).scripts.length,210+counts.reduce((n,count,i)=>n+(mask&(1<<i)?count:0),0));
     }
     assert.ok(plan.forAccountTypes([]).scripts.some(url=>url.startsWith('js/accounts/oauth-client.js')));
     const files=groups.find(g=>g.id==='dropbox').scripts,C={schemas:{},ui:{},state:{}},callbacks=[];

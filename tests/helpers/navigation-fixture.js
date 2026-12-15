@@ -30,6 +30,13 @@ function navigationFixture(){
 }
 function navigationGate(){let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};}
 const navigationCases=[
+ ['click selects an entry for Alt+A without scrolling or intercepting controls',async check=>{
+  const f=navigationFixture();await f.emit('click',{target:f.rows[1]});
+  check(f.state().selectedIndex===1,'click selects second entry');check(f.scrolls.length===0,'click does not jump feed');
+  await f.key('a',{altKey:true});check(f.inserts[0]?.reference.url==='https://source.invalid/b','Alt+A uses clicked reference');
+  const button=f.element('button',f.rows[2]);await f.emit('click',{target:button});check(f.state().selectedIndex===1,'button behavior untouched');
+  f.rows[2].isCListRowCurrent=()=>false;await f.emit('click',{target:f.rows[2]});check(f.state().selectedIndex===1,'expired row cannot select');
+ }],
  ['J/K/X preserve bounds and expanded navigation',async check=>{
   const f=navigationFixture();await f.key('j');check(f.state().selectedIndex===0,'first J selects first row');await f.key('k');check(f.state().selectedIndex===0,'K clamps first row');await f.key('x');check(f.view.expanded(f.rows[0]),'X expands');await f.key('J',{repeat:true});check(f.state().selectedIndex===1&&f.view.expanded(f.rows[1])&&!f.view.expanded(f.rows[0]),'expanded carry and repeated J');await f.key('j');await f.key('j');check(f.state().selectedIndex===2,'J clamps final row');
  }],

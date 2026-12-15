@@ -162,3 +162,16 @@ test('blank initialization cannot close a newer load or claim completion after s
         assert.equal(f.ctx.window.CList.state.editorControls.phase,'cancelled',change);
     }
 });
+
+
+test('file source runs synchronously before readiness; stale returned content cannot route',async()=>{
+ for(const stale of [false,true]){
+  const f=fixture(),events=[];let finish;
+  f.ctx.window.CList.startup={ensureGroups:async(ids,current)=>{events.push('prepare');await new Promise(resolve=>finish=resolve);return current();}};
+  f.ctx.window.CList.loaders.push({label:'Native picker',load:()=>{events.push('picker');return Promise.resolve({type:'text/plain',value:'Picked'});}});
+  f.ctx.populateLoadOptions();const pending=f.button('Native picker').onclick();
+  assert.deepEqual(events,['picker']);await tick();assert.deepEqual(events,['picker','prepare']);assert.equal(f.routed.length,0);
+  if(stale)f.ctx.invalidateEditorControls();finish();await pending;
+  assert.equal(f.routed.length,stale?0:1);assert.deepEqual(f.errors,[]);
+ }
+});

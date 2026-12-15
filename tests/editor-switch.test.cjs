@@ -227,3 +227,29 @@ test('failed library load gives visible error without changing source and can be
     target.loadDependencies = async () => {};
     assert.equal(await f.ctx.mountEditor('rich', null), true);
 });
+
+test('mount-only existing-document hint reaches initializer without changing normal account arguments',async()=>{
+ const f=fixture(),calls=[];f.handler('latex',{initialize:function(account,options){calls.push({account,options,count:arguments.length});f.ctx.currentEditor='latex';return true}});
+ assert.equal(await f.ctx.initializeEditor('latex',undefined,{openingExistingDocument:true,ignored:'not forwarded'}),true);
+ assert.deepEqual(plain(calls[0].options),{openingExistingDocument:true});assert.equal(calls[0].account,null);
+ assert.equal(await f.ctx.initializeEditor('latex'),true);assert.equal(calls[1].count,1);assert.equal(calls[1].options,undefined);
+});
+
+
+test('opening feedback blocks temporary source typing and obsolete cleanup cannot unblock a newer mount',()=>{
+ const f=fixture(),root=f.ctx.window.CList.ui.view.writePaneContent;root.inert=false;root.style.opacity='1';
+ const first=f.ctx.window.CList.ui.editorSwitch.opening('HTML');assert.equal(root.inert,true);assert.equal(root.style.opacity,'0');
+ assert.ok(f.root.textContent.includes('Opening HTML editor'));
+ const second=f.ctx.window.CList.ui.editorSwitch.opening('Text');first();assert.equal(root.inert,true);
+ assert.ok(f.root.textContent.includes('Opening Text editor'));second();assert.equal(root.inert,false);assert.equal(root.style.opacity,'1');
+ assert.ok(!f.root.textContent.includes('Opening Text editor'));
+});
+
+
+test('switch closes chooser before slow dependencies, without closing again after mounting',async()=>{
+ const f=fixture();let finish;const order=[];
+ f.handler('tinymce',{loadDependencies:()=>{order.push('dependencies');return new Promise(resolve=>finish=resolve);}});
+ f.ctx.window.CList.ui.editorSwitch.close=()=>order.push('close');
+ const pending=f.ctx.switchToEditor('tinymce');await tick();assert.deepEqual(order,['close','dependencies']);
+ finish();assert.equal(await pending,true);assert.deepEqual(order,['close','dependencies']);
+});

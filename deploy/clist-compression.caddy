@@ -1,0 +1,3 @@
+# Import INSIDE the existing CList static-serving handler or site block.
+# Preserve the active routing/CORS configuration; this is not a full Caddyfile.
+encode zstd gzip

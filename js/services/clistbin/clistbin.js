@@ -65,10 +65,20 @@ window.CList.schemas['CListBin'] = {
     };
 })();
 
+function assertCatalogPublication(result,existingId) {
+    if(!result||typeof (existingId||result.serviceId)!=='string'||!(existingId||result.serviceId))throw Error('The catalog write returned no resource identity. Its outcome needs review.');
+    let url;try{url=new URL(result.url);}catch{throw Error('The catalog write returned no valid public URL. Its outcome needs review.');}
+    if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.hash)throw Error('The catalog write returned an invalid public URL.');
+}
+
 // Captured CListBin pages-catalog transport; serializers stay shared with collections.
 let _pagesCatalogLastReceipt = null;
-async function _updatePagesCatalog(token, encKey, binAccount, { assertSession = () => {}, throwOnError = false } = {}) {
+const _pagesCatalogWriteLocks = new Set();
+async function _updatePagesCatalog(token, encKey, binAccount, { assertSession = () => {}, throwOnError = false, existingOnly = false } = {}) {
+    const lockKey=JSON.stringify([window.CList.config.flaskSiteUrl,token]);
+    if(_pagesCatalogWriteLocks.has(lockKey)){const error=Error('The public catalog is already being updated. Its writes were not repeated.');if(throwOnError)throw error;console.error('[pages catalog]',error);return;}
     const serviceUse = window.CList.serviceAccess?.capture('CListBin');
+    _pagesCatalogWriteLocks.add(lockKey);
     const originalAssert = assertSession;
     assertSession = () => { serviceUse?.assert(); originalAssert(); };
     binAccount = structuredClone(binAccount);
@@ -86,10 +96,23 @@ async function _updatePagesCatalog(token, encKey, binAccount, { assertSession = 
 
         // Load existing catalog serviceIds (so we can update in place)
         let catalogMeta = {};
-        const catalogKv = (kvs || []).find(kv => kv.key === 'clist:pages-catalog');
+        const catalogKv = (kvs || []).find(kv => kv.key === window.CList.keys.PAGES_CATALOG);
         if (catalogKv) {
-            try { catalogMeta = await decryptKVJson(encKey, catalogKv.value); } catch {}
+            catalogMeta = await decryptKVJson(encKey, catalogKv.value);
+            if(!catalogMeta||typeof catalogMeta!=='object'||Array.isArray(catalogMeta))throw Error('The public catalog metadata is invalid.');
         }
+
+        // Bind the existing catalog IDs to their original destination. Older
+        // metadata can be adopted only when its published URLs identify this origin.
+        if(catalogMeta.accountInstance && catalogMeta.accountInstance!==binAccount.instance)
+            throw Error('The public catalog belongs to another CListBin destination.');
+        if(!catalogMeta.accountInstance && (catalogMeta.apServiceId||catalogMeta.opmlServiceId)) {
+            const origin=new URL(binAccount.instance).origin;
+            for(const [id,url] of [[catalogMeta.apServiceId,catalogMeta.apUrl],[catalogMeta.opmlServiceId,catalogMeta.opmlUrl]])
+                if(id&&(!url||new URL(url).origin!==origin))throw Error('The existing public catalog destination could not be confirmed.');
+        }
+        if(existingOnly&&(!catalogMeta.apServiceId||!catalogMeta.opmlServiceId))throw Error('An existing stream is not confirmed. No new catalog resource was created.');
+        catalogMeta.accountInstance=binAccount.instance;
 
         // Collect all published URLs across all collections and standalone pages —
         // this doubles as CList's page/UUID/authorship index.
@@ -99,7 +122,14 @@ async function _updatePagesCatalog(token, encKey, binAccount, { assertSession = 
         };
         const pages = [];
         for (const kv of (kvs || [])) {
-            if (kv.key.startsWith('collection:')) {
+            if (kv.key.startsWith(window.CList.keys.DOCUMENT_ANNOUNCEMENT_PREFIX)) {
+                const record=await decryptKVJson(encKey,kv.value);assertSession();
+                if(record.accountInstance!==binAccount.instance)continue;
+                if(record.version!==1)throw Error('Unsupported saved public announcement version.');
+                const announcement=normalizeDocumentAnnouncement(record.announcement);
+                pages.push({name:announcement.document.title,url:announcement.invitation.link,id:announcement.id,
+                    format:'json',publishedAt:announcement.publishedAt,announcement});
+            } else if (kv.key.startsWith('collection:')) {
                 try {
                     const raw = await decryptKVJson(encKey, kv.value);
                     const col = _parseCollectionData(raw);
@@ -126,11 +156,11 @@ async function _updatePagesCatalog(token, encKey, binAccount, { assertSession = 
                 } catch {}
             }
         }
-        if (!pages.length) return;
+        if (!pages.length) {if(throwOnError)throw Error('No public entries were available to publish.');return;}
         pages.sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
 
         const binPublisher = window.CList.binPublishers?.['CListBin'];
-        if (!binPublisher) return;
+        if (!binPublisher) {if(throwOnError)throw Error('The public stream destination is not available.');return;}
 
         const opmlContent = _generateCatalogOPML(pages);
         const apContent   = _generateCatalogAP(pages);
@@ -139,11 +169,13 @@ async function _updatePagesCatalog(token, encKey, binAccount, { assertSession = 
         if (catalogMeta.opmlServiceId) {
             const r = await binPublisher.update(catalogMeta.opmlServiceId, opmlContent, 'application/xml', binAccount);
             receipt.opml = structuredClone(r);
+            assertCatalogPublication(r,catalogMeta.opmlServiceId);
             catalogMeta.opmlUrl = r.url;
         } else {
             const r = await binPublisher.publish(opmlContent, 'application/xml', 'pages.opml', binAccount);
-            catalogMeta.opmlServiceId = r.serviceId;
             receipt.opml = structuredClone(r);
+            assertCatalogPublication(r,null);
+            catalogMeta.opmlServiceId = r.serviceId;
             catalogMeta.opmlUrl = r.url;
         }
 
@@ -151,22 +183,27 @@ async function _updatePagesCatalog(token, encKey, binAccount, { assertSession = 
         if (catalogMeta.apServiceId) {
             const r = await binPublisher.update(catalogMeta.apServiceId, apContent, 'application/json', binAccount);
             receipt.activityPub = structuredClone(r);
+            assertCatalogPublication(r,catalogMeta.apServiceId);
             catalogMeta.apUrl = r.url;
         } else {
             const r = await binPublisher.publish(apContent, 'application/json', 'pages.json', binAccount);
-            catalogMeta.apServiceId = r.serviceId;
             receipt.activityPub = structuredClone(r);
+            assertCatalogPublication(r,null);
+            catalogMeta.apServiceId = r.serviceId;
             catalogMeta.apUrl = r.url;
         }
 
+        receipt.catalogMetadata=structuredClone(catalogMeta);
+        receipt.originalMetadataValue=catalogKv?.value??null;
         // Save catalog meta so the next publish can update in place and DID update can read the URLs
         const encrypted = await encryptWithKey(encKey, JSON.stringify(catalogMeta));
         assertSession();
-        await window.CList.storage.kv.put('clist:pages-catalog', encrypted);
+        await window.CList.storage.kv.put(window.CList.keys.PAGES_CATALOG, encrypted);
         receipt.metadataSaved = true;
+        return structuredClone(receipt);
     } catch (e) {
         e.catalogReceipt = structuredClone(receipt);
         console.error('[pages catalog] update failed:', e);
         if (throwOnError) throw e;
-    }
+    } finally { _pagesCatalogWriteLocks.delete(lockKey); }
 }

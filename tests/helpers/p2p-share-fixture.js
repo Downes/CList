@@ -44,6 +44,7 @@ function outgoingFixture(bridge = false) {
         queueCaptured: captured => bridge ? getP2pShare().enqueue(captured.itemId,captured) : controller.enqueue(captured.itemId,captured),
         ready: () => bridge ? resumeP2pShare(session) : controller.ready(session),
         share: (kind, url, title, excerpt, extra) => bridge ? sendShareMessage(kind, url, title, excerpt, extra) : controller.share(kind, url, title, excerpt, extra),
+        inviteReceipt: invite => bridge ? window.sendCollabInviteReceipt(invite) : controller.inviteReceipt(invite),
         invite: invite => bridge ? window.sendCollabInvite(invite) : controller.invite(invite),
         state: () => bridge ? window.CList.state.chatShare : states.at(-1),
         expire: () => { source += '-new'; }, expireSession: () => { sessionCurrent = false; }, expireRow: () => { rowCurrent = false; },
@@ -136,3 +137,16 @@ const outgoingShareCases = [
         f.expire(); f.share('item', 'https://expired.invalid', 'Expired', null); check(f.packets.length === 3, 'old account direct broadcasts rejected');
     }]
 ];
+
+async function localInvitationReceiptChecks(check) {
+ const f=outgoingFixture(true);f.resources.peer.id='local';
+ const invite={docId:'doc',mode:'edit',link:'https://c.invalid/share/id#key=proof'};
+ const local=f.inviteReceipt(invite);
+ check(local.local===true&&local.sent===0&&local.failed===0,'no-peer invitation retained locally');
+ check(f.previews.length===1&&f.previews[0].link===invite.link,'local card keeps exact invitation');
+ f.channel('peer');const sent=f.inviteReceipt(invite);check(sent.local&&sent.sent===1&&f.previews.length===2,'connected invitation has one local card and peer receipt');
+ f.expire();const retired=f.inviteReceipt(invite);check(!retired.local&&retired.sent===0&&f.packets.length===1,'expired session cannot post local or peer invitation');f.dispose();
+ const g=outgoingFixture();g.resources.peer.id='local';g.channel('peer');g.behavior.preview=()=>{throw Error('test preview failure')};const partial=g.inviteReceipt(invite);
+ check(partial.sent===1&&!partial.local&&g.packets.length===1,'local preview failure does not replay or erase peer acceptance');g.dispose();
+}
+outgoingShareCases.push(['local invitation receipt is distinct from peer delivery',localInvitationReceiptChecks]);

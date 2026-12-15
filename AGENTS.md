@@ -11,8 +11,18 @@ At the start of every coding session, before planning or changing code, read
 [CList first principles for AI](docs/ai/first-principles.md). Preserve this design
 intent; distinguish principles from implemented guarantees.
 
+Before integrating a new service or changing feature loading, read
+[Service loading guidance for AI](docs/ai/service-loading.md). Keep service code out
+of eager/core/foundation startup; use the existing manifest, catalog and guarded
+readiness paths. Partial-reader opt-in requires an audited dependency closure and
+tests with unrelated runtime unavailable.
+
 For account-aware script loading, follow the incremental
 [plan and progress map](docs/ai/selective-loading-plan.md).
+
+For current startup performance work, follow the independent
+[fast guest-first startup plan](docs/ai/fast-startup-plan.md); keep its FS progress
+separate from Collab sharing work.
 
 Track requested future integrations in [Planned services](docs/planned-services.md).
 Suggest category letters; record them as confirmed only after the user agrees.
@@ -384,7 +394,7 @@ by discarding its content. Full editor-switch internals and live sync need separ
 - `interface.js` loads last in the core shell list. Feature modules are in the ordered `app-feature-scripts` manifest; see `docs/startup.md`. Core startup must not invoke feature APIs before registration finishes.
 - All shared state lives under `window.CList`: `config.flaskSiteUrl`, `state.username`,
   `accounts`, `readers`, `publishers`, `savers`, `loaders`, `schemas`
-- TinyMCE is loaded from `https://www.downes.ca/assets/tinymce/tinymce.min.js`
+- TinyMCE 7.4.1 is vendored in `assets/vendor/tinymce/7.4.1/`; the shared external loader resolves that directory relative to the application. Preserve upstream bytes/license/source and vendor hashes.
 - Do **not** use `flask-cors` for kvstore — handle CORS entirely in Caddy (see README.md)
 
 ## Etherpad editor

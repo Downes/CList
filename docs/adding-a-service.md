@@ -1,5 +1,11 @@
 # Adding a Service to CList
 
+## Current loading requirements
+
+Read [Service loading guidance for AI](ai/service-loading.md) before integration.
+It is the current policy for preserving guest-first startup, account discovery,
+account-aware groups and audited reader opt-ins.
+
 This guide explains how to integrate a new service with CList's registry system. It covers account schemas, reader, save, and load handlers, and how to wire a script into the page.
 
 For publishing services, start with the [human guide and service API reference](publish_structure.md).
@@ -27,8 +33,10 @@ The `window.CList` namespace is declared in an inline `<script>` in `index.html`
 Feature scripts are listed in the grouped `app-feature-scripts` JSON manifest in
 `index.html`. Add modules to a group's `scripts` array and declare registration
 prerequisites in `requires`. Preserve all-groups ordering; avoid making optional
-action cross-calls unconditional dependencies. S03 still requests every group after
-shell/session paint. `interface.js` remains last in the shell list. See [Startup sequence](startup.md).
+action cross-calls unconditional dependencies. Account-dependent groups declare
+`accountType`; optional account-independent tools use `onDemand`. Idle guest startup
+does not load the full feature manifest. `interface.js` remains last in the core shell
+list. See [Startup sequence](startup.md) and the loading guidance linked above.
 
 Account recognition is now independent of runtime schemas. Add a type/label/icon
 descriptor to `js/core/service-catalog.js` for a built-in integration. Trusted extensions
@@ -37,7 +45,8 @@ account discovery; duplicate registrations throw. Schema-only custom integration
 must add this metadata registration. Reader-only keys/search providers are not
 automatically account types. Catalogue metadata does not enable a service or
 provide its runtime handler; schemas, hooks and existing registry dispatch remain
-the execution/form contracts. S03 retains eager loading of every existing module.
+the execution/form contracts. Catalog `readerGroup` is an audited opt-in for scoped
+reader readiness, not a field read from stored accounts.
 
 ---
 
@@ -461,7 +470,7 @@ an existing one) rather than inserting a bare `<script>` tag:
 
 - `requires` lists other group ids that must register first (shared OAuth helpers, menu scaffolding, etc.). See [Startup sequence](startup.md) for what each shared group provides.
 - `scripts` lists every file for the group, in evaluation order, each with a `?v=` cache-busting date/version suffix.
-- Only add `"accountType": "MyService"` if the service is being made selectively/on-demand loaded (an audited, account-aware group) rather than eagerly loaded for everyone — see [Startup sequence](startup.md) and [Selective loading](selective-loading.md) before doing this; most new services should stay eager and omit `accountType`.
+- Only add `"accountType": "MyService"` if the service is being made selectively/on-demand loaded (an audited, account-aware group) rather than eagerly loaded for everyone — see [Startup sequence](startup.md) and [Service loading guidance for AI](ai/service-loading.md) before doing this; most new services should stay eager and omit `accountType`.
 
 `js/core/interface.js` is not part of this manifest — it stays a separate, literal `<script>` tag at the end of `index.html` and must remain last.
 
@@ -471,6 +480,7 @@ Bump the `?v=` date/version suffix on a script's manifest entry whenever you cha
 ```json
 "js/services/myservice/myservice.js?v=2026-12-12.1"
 ```
+Update direct standalone/test references too when the versioned path changes; no second eager script tag should request the same module.
 
 ---
 
@@ -583,15 +593,17 @@ not add service-name branches for these operations.
 
 List the service's account-flow script after its main service script in the
 group's `scripts` array (see [Wiring it up](#6-wiring-it-up)), so registration
-completes before account panels are opened. Blogger and WordPress keep their
-factories in their existing small modules.
+completes before account panels are opened. Saved account listing must not wait
+for every service implementation. Blogger and WordPress keep their factories in
+their existing small modules.
 The new account modules do not replace service schemas, publishers, or readers.
 
 Run `node --test tests/account-flows.test.cjs tests/account-state.test.cjs tests/account-panel.test.cjs` after changing these interfaces.
 
 
-The deferred core loading order is `account-state.js`, `account-form.js`,
-`account-panel.js`, then `kvstore.js`. The panel's existing global entry point
+Account data operations live in the storage-account-data group; form/panel code is
+in account-management. `kvstore.js` is core and tolerates initially absent feature
+registrations. Follow the actual manifest rather than the historical flat order. The panel's existing global entry point
 `kvstoreAccountsPanel()` is retained. The single Back navigation listener in
 `kvstore.js` uses the current panel context; panel creation does not install
 additional global listeners.

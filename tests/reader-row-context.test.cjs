@@ -56,3 +56,15 @@ test('thread and summary editor controls retain their shared loading action afte
  const button=output.querySelectorAll('button').find(button=>button.title==='Load into editor');
  button.onclick();assert.deepEqual(calls,['thread','feed-summary-content']);
 });
+
+test('partial-runtime row actions wait for common tools and retain source ownership',async()=>{
+ for(const stale of [false,true]){
+  const f=fixture();let release,token='guest',pending=0;
+  f.ctx.readerSession=()=>({token});
+  f.ctx.window.CList.startup={phase:()=> 'guest-ready',runAction:async(action,current)=>{pending++;await new Promise(resolve=>{release=resolve;});if(current())await action();}};
+  const button=f.row.querySelectorAll('button').find(button=>button.title==='Write about this');
+  const run=button.onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(pending,1);assert.equal(f.calls.length,0);
+  if(stale)token='replacement';release();await run;
+  assert.equal(f.calls.length,stale?0:1);if(!stale)assert.deepEqual(f.calls[0],['annotate','original-row']);
+ }
+});

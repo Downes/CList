@@ -20,7 +20,7 @@ test('actual core modules render identity before service schemas or account APIs
         const ctx=vm.createContext({window:{CList:C,location:{protocol:'https:',href:'https://app.invalid/'},fetch,addEventListener(){},crypto:{subtle:{importKey:async()=>({})}}},
             document:doc,location:{href:'https://app.invalid/'},URL,structuredClone,console:{log(){},error:console.error,warn(){}},setTimeout,clearTimeout,fetch,
             sessionStorage:{getItem:key=>store.get(key)??null},localStorage:{getItem:()=>null},atob:()=> 'key'});
-        const core=['local-kvstore','utilities','ui','kvstore','session-lifecycle-workflow','session-lifecycle-view','session-lifecycle','pane-state','pane-view','panes','interface'];
+        const core=['session-source','local-kvstore','utilities','ui','kvstore','session-lifecycle-workflow','session-lifecycle-view','session-lifecycle','pane-state','pane-view','panes','interface'];
         for(const name of core){vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx,{filename:name+'.js'});Object.assign(ctx,ctx.window);}
         const expires=new Date(Date.now()+60000).toISOString();
         ctx.getSiteSpecificCookie=(_site,key)=>!authenticated?null:({user:'alice',token:'test-token',expires}[key]);

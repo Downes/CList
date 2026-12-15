@@ -78,7 +78,9 @@ async function ensureEditorImplementation(key, current) {
         const metadata = window.CList.editorFeatures?.get(key);
         if (!metadata) throw new Error(`Editor '${key}' is not supported.`);
         if (metadata.requiresRegistration && !(typeof isRegistered === 'function' && isRegistered())) throw new Error('That editor is unavailable.');
-        if (!window.CList.startup?.ensureGroups || !await window.CList.startup.ensureGroups([metadata.group], current)) return false;
+        if (!window.CList.startup?.ensureGroups) return false;
+        const groups = guestEditorMountGroups(key, null);
+        if (!await window.CList.startup.ensureGroups(groups || [metadata.group], current, groups ? {partial: true} : undefined)) return false;
     }
     if (!current()) return false;
     if (typeof editorHandlers[key]?.initialize !== 'function') throw new Error('The editor implementation could not be loaded.');
@@ -103,11 +105,20 @@ async function _populateAccountEditors(generation = _editorPickerGeneration) {
         if (current()) window.CList.ui.editorSwitch.error(error, 'Could Not Load Accounts');
     }
 }
+// Discovery may use the existing framework alone; mounting retains full readiness.
+async function prepareEditorChoices(current) {
+    const startup = window.CList.startup;
+    if (!startup?.ensureGroups) return true;
+    const guest = typeof isRegistered === 'function' && !isRegistered()
+        && startup.phase?.() === 'guest-ready';
+    return guest ? startup.ensureGroups(['editor-framework'], current, {partial: true})
+        : startup.ensureGroups(null, current);
+}
 async function populateEditorList() {
     const generation = ++_editorPickerGeneration;
     const owned = captureEditorReadiness(), current = () => generation === _editorPickerGeneration && owned();
     try {
-        if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return;
+        if (window.CList.startup?.ensureGroups && !await prepareEditorChoices(current)) return;
         if (!current()) return;
         _populateBuiltInEditors(generation); await _populateAccountEditors(generation);
     } catch (error) { if (current()) window.CList.ui.editorSwitch.error(error); }
@@ -117,7 +128,7 @@ async function playEditorSwitch() {
     const owned = captureEditorReadiness(), current = () => generation === _editorPickerGeneration && owned();
     try {
         window.CList.ui.editorSwitch.open();
-        if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return;
+        if (window.CList.startup?.ensureGroups && !await prepareEditorChoices(current)) return;
         if (!current()) return;
         _populateBuiltInEditors(generation); await _populateAccountEditors(generation);
     } catch (error) { if (current()) window.CList.ui.editorSwitch.error(error); }
@@ -128,7 +139,28 @@ function updateEditorIndicator() {
 }
 // Legacy service handlers still mutate their own mounting DOM. Serialize mounts;
 // generation guards suppress obsolete controller effects, not handler DOM writes.
-function queueEditorMount(editorType, account, carriedContent, switching) {
+// Audited local editors share existing references/tags and mounting lifecycle.
+function guestEditorMountGroups(editorType, account) {
+    const groups = {texteditor: ['editor-framework', 'tags'], tinymce: ['html-editor', 'tags']}[editorType];
+    const startup = window.CList.startup;
+    return groups && !account && typeof isRegistered === 'function' && !isRegistered()
+        && startup?.phase?.() === 'guest-ready'
+        && !getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.ACCESS_TOKEN)
+        ? groups : null;
+}
+async function prepareEditorMount(editorType, account, current) {
+    const startup = window.CList.startup, groups = guestEditorMountGroups(editorType, account);
+    return groups ? startup.ensureGroups(groups, current, {partial: true})
+        : startup.ensureGroups(null, current);
+}
+// Fixed local-editor names only; marks never contain account/document/body data.
+function markLocalEditor(editorType, phase) {
+    const name = {texteditor: 'Text', tinymce: 'HTML'}[editorType];
+    if (name) window.performance?.mark?.('clist:localEditor' + name + phase);
+}
+function queueEditorMount(editorType, account, carriedContent, switching, options) {
+    const finishOpening = window.CList.ui.editorSwitch.opening?.(editorHandlers[editorType]?.label || window.CList.editorFeatures?.get(editorType)?.label || editorType);
+    markLocalEditor(editorType, 'Requested');
     const target = editorStateKey(editorType, account);
     const state = window.CList.state.editorSwitching = beginEditorSwitch(editorSwitchState(), target);
     invalidateEditorPicker(); _editorDraftGeneration++;
@@ -138,16 +170,19 @@ function queueEditorMount(editorType, account, carriedContent, switching) {
     const current = () => editorSwitchState().id === state.id && owned();
     const run = async () => {
         if (!current()) return false;
-        if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return false;
+        // Settle pane geometry before slow dependencies and native editor layout.
+        if (switching) window.CList.ui.editorSwitch.close();
+        if (window.CList.startup?.ensureGroups && !await prepareEditorMount(editorType, capturedAccount, current)) return false;
         if (!current()) return false;
         if (!editorHandlers[editorType] && !await ensureEditorImplementation(editorType, current)) return false;
+        markLocalEditor(editorType, 'CodeReady');
         _editorDraftGeneration++;
         _editorContentLoad = null;
         if (switching) { _parkCurrentEditorState(); closeReferencesPanel(); }
         if (capturedContent) { pendingContent = capturedContent; _pendingEditorTarget = target; }
         else if (_pendingEditorTarget && _pendingEditorTarget !== target) { pendingContent = null; _pendingEditorTarget = null; }
         window.CList.state.editorSwitching = transitionEditorSwitch(editorSwitchState(), state.id, 'mounting');
-        const success = await mountEditor(editorType, capturedAccount, current);
+        const success = await mountEditor(editorType, capturedAccount, current, options);
         if (success) window.CList.state.editorSwitching = { ...editorSwitchState(),
             active: editorStateKey(currentEditor, currentEditorAccount) };
         // Even a superseded mount must own its restored metadata before the next
@@ -158,14 +193,12 @@ function queueEditorMount(editorType, account, carriedContent, switching) {
             window.CList.state.editorSwitching = transitionEditorSwitch(editorSwitchState(), state.id, 'failed', 'Editor initialization failed.');
             return false;
         }
-        if (switching) {
-            window.CList.ui.editorSwitch.close();
-            await populateEditorList();
-        }
+        if (switching) await populateEditorList();
         if (!current()) return false;
         updateEditorIndicator();
         window.refreshWriteTags?.();
         window.CList.state.editorSwitching = transitionEditorSwitch(editorSwitchState(), state.id, 'complete');
+        markLocalEditor(editorType, 'Ready');
         return true;
     };
     const result = _editorMountQueue.then(run).catch(error => {
@@ -181,16 +214,18 @@ function queueEditorMount(editorType, account, carriedContent, switching) {
         }
         return success;
     });
-    _editorMountQueue = result;
-    return result;
+    const completion = result.finally(() => finishOpening?.());
+    _editorMountQueue = completion;
+    return completion;
 }
 async function switchToEditor(editorType, carriedContent, account) {
     return queueEditorMount(editorType, account ?? null, carriedContent, true);
 }
-async function initializeEditor(editorType, account) {
-    return queueEditorMount(editorType, account === undefined && editorType === currentEditor ? currentEditorAccount : account, null, false);
+/** @param {CListEditorMountOptions} [options] */
+async function initializeEditor(editorType, account, options) {
+    return queueEditorMount(editorType, account === undefined && editorType === currentEditor ? currentEditorAccount : account, null, false, options?.openingExistingDocument === true ? {openingExistingDocument:true} : undefined);
 }
-async function mountEditor(editorType, account, owner = null) {
+async function mountEditor(editorType, account, owner = null, options) {
     account = account ? structuredClone(account) : null;
     const previousEditor = currentEditor, previousAccount = currentEditorAccount;
     const captured = captureEditorReadiness(account);
@@ -198,7 +233,7 @@ async function mountEditor(editorType, account, owner = null) {
     let undo, dispatched = false;
     try {
         if (!current()) return false;
-        if (!owner && window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return false;
+        if (!owner && window.CList.startup?.ensureGroups && !await prepareEditorMount(editorType, account, current)) return false;
         if (!current()) return false;
         if (!editorHandlers[editorType] && !await ensureEditorImplementation(editorType, current)) return false;
         const handler = editorHandlers[editorType];
@@ -210,10 +245,11 @@ async function mountEditor(editorType, account, owner = null) {
             await handler.loadDependencies();
             if (!current()) return false;
         }
+        markLocalEditor(editorType, 'DependenciesReady');
         dispatched = true;
         currentEditorAccount = account;
         undo = window.CList.ui.editorSwitch.prepare(handler, editorType);
-        const initialized = await handler.initialize(parsed);
+        const initialized = await (options ? handler.initialize(parsed,options) : handler.initialize(parsed));
         // Some existing handlers invoke this helper without awaiting it. Still
         // wait for content delivery started during initialize before completing.
         const loaded = _editorContentLoad ? await _editorContentLoad : true;

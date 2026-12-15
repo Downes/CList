@@ -1,2 +1,6 @@
 # Use LF for text files in both the index and working tree.
 * text=auto eol=lf
+
+# Preserve the verified upstream package bytes, including original line endings.
+assets/vendor/tinymce/7.4.1/** -text
+assets/vendor/marked/15.0.12/** -text

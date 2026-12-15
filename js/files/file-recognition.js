@@ -1,10 +1,12 @@
 /// <reference path="../core/clist-types.js" />
-// Content recognition only. Filename and MIME claims never override a recognized shape.
+// Content recognition only. Native formats take precedence over Markdown hints.
 // Collection parsing remains in collection-formats.js; this module performs no UI writes.
 function recognizeSavedContent(content, mimeType = '', filename = '') {
     const decoded = _recognitionDecode(content);
     if (decoded.binary) return { type: decoded.type, value: decoded.bytes };
     const text = decoded.text;
+    const markdown = /^text\/(?:markdown|x-markdown)(?:\s*;|$)/i.test(mimeType)
+        || /\.(?:md|markdown)(?:[?#].*)?$/i.test(filename);
     const trimmed = text.replace(/^\uFEFF/, '').trimStart();
     const json = _recognitionJSON(trimmed);
     if (json !== undefined) {
@@ -23,11 +25,15 @@ function recognizeSavedContent(content, mimeType = '', filename = '') {
             if (collection) return { sourceText: text, type: 'application/json', value: text, collection, format: 'json',
                 ...(json.format === 'clist-collection-v1' ? { explicitCollection: true } : {}) };
         }
-        return { type: 'text/plain', value: text };
+        return { type: markdown ? 'text/markdown' : 'text/plain', value: text };
     }
 
     const markedCollection = _recognitionMarkedCollectionText(text);
     if (markedCollection) return { ...markedCollection, sourceText: text };
+    // Markdown may contain ordinary raw HTML; explicit CList HTML envelopes still win.
+    const nativeHTML = _recognitionAnnotationMarkup(trimmed)
+        || /\bid\s*=\s*["']post-content["']|\bname\s*=\s*["']clist\.kind["']/i.test(trimmed);
+    if (markdown && !nativeHTML) return {type:'text/markdown', value:text};
 
     if (trimmed.startsWith('<') && typeof DOMParser !== 'undefined') {
         const xml = new DOMParser().parseFromString(trimmed, 'application/xml');

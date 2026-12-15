@@ -117,3 +117,45 @@ readerReadinessCases.push(
         check(error?.code === 'ServiceUseExpired', 'Caller receives a definite pre-dispatch failure');
     }]
 );
+
+readerReadinessCases.push(['restored Read menu opens before unrelated runtime; tool selection keeps full barrier',async check=>{
+ const gate=foundationGate(),f=foundationFixture({earlyAccounts:true,groups:[
+  {id:'storage',foundation:true,requires:[],scripts:['storage.js']},
+  {id:'account-controls',requires:['storage'],scripts:['account-controls.js']},
+  {id:'reader-menus',requires:['storage'],scripts:[]},
+  {id:'runtime',requires:['storage'],scripts:['runtime.js']}
+ ]});
+ let rendered=null,actions=null,opened=0,annotations=0;
+ f.behavior.script=url=>url==='runtime.js'?gate.promise:Promise.resolve();
+ f.C.ui.reader={open(){opened++;},accounts(rows,callbacks){rendered=rows;actions=callbacks;},reset(){},failed:error=>f.errors.push(error.message),accountsFailed:error=>f.errors.push(error.message)};
+ globalThis.isRegistered=()=>true;globalThis.ensureAccountsLoaded=async()=>f.C.accounts;
+ window.showAnnotations=()=>{annotations++;};
+ const starting=f.start();await foundationFlush();
+ check(f.C.state.sessionLifecycle.phase==='ready','Captured account restoration ready');
+ check(await f.startup.runAction(()=>playRead(),()=>true,{groups:['reader-menus']})===true,'Explicit Read-menu action completes before full runtime');
+ check(opened===1&&rendered?.some(row=>row.key==='original'),'Saved readable-account choices displayed');
+ check(f.startup.phase()!=='ready','Unrelated runtime remains pending');
+ const selected=actions.onAnnotations();await foundationFlush();
+ check(annotations===0,'Annotation action cannot execute before its full prerequisites');
+ gate.resolve();await starting;await selected;
+ check(annotations===1&&f.errors.length===0,'Selection executes once after readiness');
+}]);
+
+for(const [type,group] of [['Mastodon','mastodon-core'],['Bluesky','bluesky']])readerReadinessCases.push(['audited '+type+' initializes while unrelated runtime remains pending',async check=>{
+ const gate=foundationGate(),f=foundationFixture({earlyAccounts:true,groups:[
+  {id:'storage',foundation:true,requires:[],scripts:['storage.js']},
+  {id:'account-controls',requires:['storage'],scripts:['account-controls.js']},
+  {id:group,accountType:type,requires:['storage'],scripts:[]},
+  {id:'runtime',requires:['storage'],scripts:['runtime.js']}
+ ]});
+ f.records.set('original','test:'+JSON.stringify({type,title:'Original',permissions:'r'}));
+ f.behavior.script=url=>url==='runtime.js'?gate.promise:Promise.resolve();let initialized=0;
+ f.C.ui.reader={begin(){},reset(){},complete(){},clearStatus(){},busy(){},failed:error=>f.errors.push(error.message),invalidAccount:()=>f.errors.push('invalid'),unsupported:()=>f.errors.push('unsupported')};
+ f.C.readers={[type]:{initialize:async(account,context)=>{if(context.isCurrent()&&account.title==='Original')initialized++;},feedFunctions:{Following(){}}}};
+ const starting=f.start();await foundationFlush();
+ check(f.C.state.sessionLifecycle.phase==='ready','Saved session restored');
+ await switchReaderAccount('original');
+ check(initialized===1&&f.C.state.reader.status==='ready','Captured reader initializes before unrelated runtime');
+ check(f.startup.phase()!=='ready','Full runtime remains pending');
+ gate.resolve();await starting;check(f.errors.length===0,'Background completion leaves reader error-free');
+}]);

@@ -796,3 +796,29 @@ pane rebuilds. Revalidate captured draft/account/session/editor/view and content
 before adopting a returned ID or starting a queued upload. Retain accepted receipts
 privately when the originating draft expires; never automatically republish to
 recover an ID. `tests/grsshopper-editor.test.cjs` mocks publication and uploads.
+
+
+## Shared-document announcement capture (SH08)
+
+Editors may opt into getPublicationDraft({selectedAccountKeys}) for complete private
+publication metadata. Share Post uses it to avoid source references/tags/local-page
+identity; other editors retain packagePost. Capture destinations/store before await.
+Optional requiredLink must survive limiting exactly, including fragment:shorten
+surrounding title instead or fail before write. Do not substitute a previous post URL.
+Completion callbacks now receive detached CListPublishingOutcome; inspect destination
+statuses rather than interpreting complete as success. Composer keeps partial results
+and newer edits, with no automatic resubmission. Targeted checks:
+node --test tests/collab-composer.test.cjs tests/publishing-controller.test.cjs tests/publishing-workflow.test.cjs
+
+
+## Public document announcements (SH09b)
+
+Only Publish publicly commits a normalized announcement source and regenerates the
+existing CListBin catalog. Use DOCUMENT_ANNOUNCEMENT_PREFIX/PAGES_CATALOG constants.
+No ordinary draft scanning, follower lookup or automatic grant/identity changes.
+Catalog receipts distinguish accepted OPML/AP resources from saved discovery metadata.
+Never repeat a create to recover a missing ID. Explicit settings-only reconciliation
+checks original/newer encrypted metadata; existing-only catalog updates require known
+IDs. Preserve page/collection entries and captured destination; first-stream DID
+advertisement remains the user's existing identity action. Tests:
+node --test tests/public-document-announcement.test.cjs tests/document-announcement.test.cjs tests/collection-publishing.test.cjs tests/did-update.test.cjs

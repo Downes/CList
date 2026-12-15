@@ -18,7 +18,7 @@ test('all sixteen production profiles retain exact order and Blogger registratio
     for(let mask=0;mask<16;mask++){
         const enabled=['WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate',...types.filter((_type,index)=>mask&(1<<index))],omit=new Set(groups.filter(g=>g.onDemand||(g.accountType&&!enabled.includes(g.accountType))).flatMap(g=>g.scripts));
         assert.deepEqual(Array.from(plan.forAccountTypes(enabled).scripts),all.filter(url=>!omit.has(url)));
-        assert.equal(plan.forAccountTypes(enabled).scripts.length,235+counts.reduce((sum,n,index)=>sum+(mask&(1<<index)?n:0),0));
+        assert.equal(plan.forAccountTypes(enabled).scripts.length,226+counts.reduce((sum,n,index)=>sum+(mask&(1<<index)?n:0),0));
     }
     const files=groups.find(g=>g.id==='blogger').scripts;assert.equal(files.length,3);
     const C={schemas:{},publishers:{}},late=vm.createContext({window:{CList:C},fetch:()=>{throw Error('Unexpected service effect');}});

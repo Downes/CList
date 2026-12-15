@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>Collab local draft sharing</title>
+<h1>Collab local draft sharing</h1><p>Actual connection lifecycle and real bundled Yjs. Provider/network and setup failures simulated. Final case uses the actual bundled TipTap editor and native DOM staging. No live accounts, servers, documents, grants or public writes.</p><pre id="result">Checking...</pre>
+<script>function showStatusMessage(){}function showErrorModal(){};</script>
+<script src="../js/services/collab/collab_connection_view.js?v=2026-12-12.1"></script>
+<script src="../js/services/collab/collab_connection.js?v=2026-12-12.1"></script>
+<script src="../js/services/collab/collab_content_workflow.js?v=2026-12-12.1"></script>
+<script src="helpers/collab-local-promotion-fixture.js?v=2026-12-12.1"></script>
+<script type="module">
+(async()=>{let count=0;const check=(ok,label)=>{if(!ok)throw Error(label);count++;};const bundle=await import('../js/vendor/collab-editor-bundle.js');
+for(const[name,run]of localPromotionCases)await run(bundle.Y,(ok,label)=>check(ok,name+': '+label));
+const f=localPromotionFixture(bundle.Y,bundle);try{
+ const doc=f.original.ydoc,html=f.original.editor.getHTML();
+ f.behavior.authOnCreate=true;let refused=false;try{f.promote();}catch{refused=true;}
+ check(refused&&f.lifecycle.localResource()===f.original&&f.original.editor.getHTML()===html,'actual TipTap local content survives authentication setup failure');
+ check(f.element.contains(f.original.editor.view.dom),'actual original editor remains mounted after failed setup');
+ delete f.behavior.authOnCreate;const promoted=f.promote();
+ check(promoted.ydoc===doc&&promoted.editor.getHTML()===html,'actual TipTap retained its local CRDT content');
+ check(f.element.contains(promoted.editor.view.dom)&&promoted.editor.options.element===f.element,'actual staged editor committed to original surface');
+ check(f.remote.getXmlFragment('default').toString().includes('Local draft')&&JSON.parse(f.remote.getMap('clist_refs').get('https://source.invalid')).extension.keep,'independent peer sees actual rich text and full references');
+ promoted.editor.commands.insertContent('After promotion');
+ check(f.remote.getXmlFragment('default').toString().includes('After promotion'),'actual promoted editor still edits the independent peer document');
+}finally{f.dispose();}
+document.getElementById('result').textContent='PASS: '+count+' checks';})().catch(error=>{document.getElementById('result').textContent='FAIL: '+error.stack;console.error(error);});
+</script>

@@ -9,7 +9,7 @@ function createNavigationController(deps,view){
         if(selected&&!view.entries().includes(selected)){selected=null;revision++;view.highlight(null);}
         return true;
     };
-    const select=row=>{if(!sync()||!view.entries().includes(row))return false;selected=row;revision++;view.highlight(row);publish();return true;};
+    const select=(row,scroll=true)=>{if(!sync()||!view.entries().includes(row))return false;selected=row;revision++;view.highlight(row,scroll);publish();return true;};
     const expanded=id=>{if(!sync())return false;const result=view.expand(id);if(!result)return false;if(result.row)select(result.row);return true;};
     const navigate=direction=>{
         if(!sync())return;const rows=view.entries(),index=navigationIndex(rows.indexOf(selected),direction,rows.length);if(index<0)return;

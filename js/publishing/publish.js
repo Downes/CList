@@ -137,6 +137,17 @@ function reportPublisherError(accountData, error) {
 
 /** @returns {Promise<CListPublicationRequest|null>} */
 async function capturePublicationRequest() {
+    // Optional editor-owned announcements supply their own complete draft. Capture
+    // destinations/store before awaiting; never inherit another document's metadata.
+    const selectedAccountKeys=[...window.CList.state.publishing.selectedAccountKeys];
+    const accountStoreUrl=window.CList.config.flaskSiteUrl;
+    const handler=typeof currentEditor!=='undefined'&&typeof editorHandlers!=='undefined'?editorHandlers[currentEditor]:null;
+    if(typeof handler?.getPublicationDraft==='function') {
+        const draft=await handler.getPublicationDraft({selectedAccountKeys:[...selectedAccountKeys]});
+        if(!draft||typeof draft.title!=='string'||typeof draft.content!=='string'||!Array.isArray(draft.references)||!Array.isArray(draft.tags)||(draft.localPageId!==null&&typeof draft.localPageId!=='string'))throw Error('The editor returned an invalid publication draft.');
+        if(!draft.content)return null;
+        return {...structuredClone(draft),selectedAccountKeys,accountStoreUrl};
+    }
     const fields = readPublicationFields();
 
     const request = {
@@ -261,7 +272,7 @@ async function _postAllSelected(request, annotationSession, completion, captureS
     }
     if (typeof completion === 'function') {
         if (window._onPostAllComplete === completion) window._onPostAllComplete = null;
-        try { completion(); }
+        try { completion(structuredClone(outcome)); }
         catch (error) { view.notice('Publication finished, but its completion action failed: ' + error.message); }
     }
     return outcome;

@@ -56,3 +56,15 @@ test('refresh/replaced rows stay locked during pending delete and late completio
  f.token('other');f.records([]);const other=f.open();await flush();const before=other.textContent;gate.resolve();await pending;
  assert.equal(other.textContent,before);assert.equal(f.cache.length,0);assert.equal(f.writes.length,1);
 });
+
+
+test('Following announcement action commits reader DOM and transfers completed feed ownership',async()=>{
+ const f=fixture(),feed=new Element('div'),opened=[];let live=true,commits=0;
+ f.CList.ui.view={feedContainer:feed};
+ f.ctx.captureReaderSurface=()=>({signal:null,isCurrent:()=>live,commit:fn=>{if(live){commits++;fn();}},render(){throw Error('DOM callback must use commit, not collection renderer');}});
+ f.ctx.normalizeDocumentAnnouncement=value=>value;
+ f.ctx.readFollowingDocumentAnnouncements=async did=>{assert.equal(did,'did:web:store.invalid:users:alice');return{warnings:[],items:[{document:{title:'Document',format:'richtext'},message:'Hello',invitation:{role:'read',link:'https://collab.invalid/share/i#key=proof'},publishedAt:'2026-12-11T12:00:00Z'}]};};
+ f.ctx.window.openCollabUrl=async(link,current)=>{opened.push(link);assert.equal(current(),true);};
+ const root=f.open();await flush();const read=root.querySelectorAll('button').find(button=>button.textContent==='Read announcements');assert.ok(read);await read.onclick();assert.equal(commits,2);assert.match(feed.textContent,/Document/);
+ root.isConnected=false;const open=feed.querySelectorAll('button')[0];await open.onclick();assert.equal(opened.length,1);live=false;await open.onclick();assert.equal(opened.length,1);
+});

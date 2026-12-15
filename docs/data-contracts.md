@@ -12,6 +12,27 @@ not validate network responses or stored data at runtime.
 
 ## Maintaining the contracts
 
+`CListCollabSharingCapabilities` is validated descriptive discovery, not document
+authority. `normalizeCollabSharingCapabilities` copies known v1 fields; hosted
+formats must be subsets of formats, roles read/edit and flags boolean. Unsupported
+versions/malformed responses throw. `readCollabSharingCapabilities` makes only a
+public guarded GET without credentials. Only an explicit404 maps to version0;
+network/JSON/non404 errors never imply legacy authorization. Future group capability
+does not enable group authorization in CList. See [SH03 review](ai/document-sharing-sh03-review.md).
+
+Shared-document preparation (2026-12-11):`CListEditorShareResource` has optional
+descriptive `format`; Collab/Slides/LaTeX producers supply it.
+`CListSharedDocumentDescriptor` contains detached id/server/format/title;
+`CListSharedDocumentCapture` adds the original private current guard. Unknown
+formats are not coerced to rich text. These local adapters do not authorize access.
+`CListSharedInvitationLocator` and `CListSharedInvitationProof` contain private
+invitation material, never public state or canonical citations. Link parsing is
+syntax only. Proof generation uses32 random bytes, SHA256 of raw bytes, existing
+base64url helpers and an operation UUID; retain that capture across uncertain
+creation. No storage/write/issuance. `CListSharedGrantSubject` reserves a future
+DID-group subject but enables no group authorization. Server integration awaits
+SH03. See [client preparation](ai/document-sharing-client-preparation.md).
+
 - Update the typedef and affected function annotations in the same change as
   any change to a field, optionality, nullability, or return shape.
 - Verify shapes against producers and consumers, including legacy readers.
@@ -49,6 +70,12 @@ loader `loadFoundation()`/`foundationCount`. Foundation must resolve to a prefix
 of full evaluation order. Public startup phases add `loading-foundation` and
 `discovering-accounts`; readiness/discovery promises and account snapshots remain
 private. Discovery settlement is not account acceptance or authorization.
+
+FS14 adds `guest-ready` to `CListAppStartupState`:a confirmed idle guest has shell/
+auth controls but no full-runtime readiness. Pending code/barrier state stays
+private; full feature callbacks run only after real preparation. The165-script
+common guest closure is requested on first tool use, not on idle startup. Signed-in
+and incoming URL startup retain the existing path. No account record changes.
 
 Annotation target/field operations reuse `CListReference` live objects. Its `id`
 is nullable for the existing standalone draft; the native file format is unchanged.
@@ -2249,3 +2276,189 @@ requiresLogin/requiresAccount booleans. Registration freezes a detached allowlis
 entry and rejects invalid/duplicate entries. No account, credentials or executable
 search function belongs here. Registered reader search handlers remain authoritative;
 this does not change stored data or the existing CListFindContext contract.
+
+## Invitation v1 runtime contracts
+
+CListCollabV1Document/Invitation/Resolution describe validated API metadata. OwnerTarget
+and TransportDependencies are private captured operations. Owner Bearer and invitation
+HTTP/WS envelopes are separate; no ambient credential fallback. Secret/proof and write
+receipts remain private, never presentation state or references. Shared owner resource
+may carry detached document metadata, refreshed before Share. Future group subjects
+remain reserved and unsupported. See ai/document-sharing-integration.md.
+
+
+Chat pop-out invitation display packets contain type chat-invitation, opaque cardId,
+sender/title/mode/format only. Mode/format are display hints; resolved server authority
+still governs opening. The original proof stays in the main-window row capture.
+Open requests contain open-shared-document, request id/clientId/cardId; main requires
+the original live row/session and current popup client. No grant enters public state.
+
+
+Chat-created shared documents use private staged operation captures (title/format,
+original owner target/source, document and grant operation IDs, accepted/uncertain
+receipts, proof). None belongs in CList.state.chatCollaboration, which remains busy
+only. Separate metadata creation, owner mount, invitation creation and explicit
+Chat announcement outcomes; uncertain writes are recovered by reads, not replayed.
+Slides owner opening carries owner:true and validated document metadata internally;
+server account authentication still authorizes it. Invitation paths retain explicit
+invitation authorization and never inherit that owner flag from a Chat packet.
+
+
+## Editor-owned announcement publication
+
+Optional handler.getPublicationDraft({selectedAccountKeys}) returns CListPublicationDraft.
+The ordinary controller captures destinations/store before awaiting it; validates and
+detaches the returned title/content/references/tags/localPageId instead of invoking
+packagePost. Source document metadata must not leak into an announcement. Optional
+requiredLink on draft/request preserves a full invitation URL during limiting; missing
+or oversized links fail before publish. The private request may contain invitation
+proof; it is not copied into public publication operation state.
+
+Captured _onPostAllComplete callbacks receive a detached CListPublishingOutcome;
+existing callbacks may ignore the argument. Complete means all attempted, not all
+published. Share composer keeps partial results/newer drafts and privately remembers
+attempted destination keys; no automatic write retry. Original publisher results,
+service adapters and account data shapes remain unchanged.
+
+
+## Public shared-document announcements (SH09a)
+
+CListDocumentAnnouncement is an explicit public projection only. Its normalizer drops
+unknown fields (including owner credentials/unselected links) and validates version,
+identity, descriptor, role/link, message/time and optional public author. Publish only
+on an explicit disclosure action; normalizing does not authorize publication.
+Create/Document outbox entries carry clistAnnouncement with this projection, selected
+link as object.url and canonical resource as object.id. This extension is a CList
+convention, not a new standard requirement. Following reads only matching marked
+entries, never treating ordinary Article catalog records as invitations. Descriptive
+role/format/author claims are untrusted; opening resolves original grant authority.
+Reads are one explicit CList did:web profile and its advertised #pages-outbox only.
+No follower lists, private credentials, background polling or implicit pagination.
+
+
+## Public announcement source and catalog receipts (SH09b)
+
+CListDocumentAnnouncementRecord stores version1, captured accountInstance and the
+normalized public announcement, encrypted under DOCUMENT_ANNOUNCEMENT_PREFIX + id.
+This is explicit durable disclosure intent; ordinary draft records are never scanned
+for publication. Catalog regeneration includes only matching-target intents plus
+existing published pages/collections. Public OPML links and AP clistAnnouncement carry
+only the selected invitation. Grant revocation and public history/retraction differ.
+
+Pages-catalog metadata gains accountInstance without dropping stored extensions.
+CListPagesCatalogReceipt holds independent OPML/AP returned resource receipts,
+metadataSaved and optional captured catalogMetadata/originalMetadataValue for explicit
+metadata-only recovery. originalMetadataValue is encrypted storage text, not parsed
+JSON or public feed data. Receipts, account credentials and encryption key remain
+private captures; no new CList.state body/credential fields. ExistingOnly catalog
+recovery requires both saved resource IDs and cannot create resources. Legacy CListBin
+creates have no operation lookup; missing accepted identities must not be guessed.
+
+
+## Local Collab promotion ownership (2026-12-12)
+
+Only first local-header Share passes a private localDraft resource capture through
+connection preparation. It is not a document/account record, public descriptor or
+CList.state field. Confirmed new owner metadata is bound to this resource in a private
+WeakMap; existing metadata of unconfirmed provenance cannot authorize promotion.
+The current Y.Doc/map and reference object identity are retained. A candidate owns
+its new provider/editor but borrows the original Y.Doc until synchronous DOM/resource
+handoff. Failed candidate cleanup must not destroy that borrowed document; committed
+cleanup transfers its sole lifecycle owner. Private captures never become wire JSON,
+stored metadata or presentation state. CListCollabV1Document shape is unchanged.
+
+
+Reading-holder forwarding retains the original portable invitation as a private
+third argument to sharedDocumentReader, then a clipboard closure. It is not added
+to the descriptive shared-document shape, presentation state, references or DOM text.
+Only a resolved read-role entry exposes Copy reading link. Clipboard helper results
+are Promise<boolean> (accepted/rejected), retaining existing visible feedback;
+accepted copies cannot be cancelled or recalled by later navigation.
+
+
+Editing-holder forwarding uses CListEditorShareResource.forwardOnly with
+accessSettings:false and links.edit only. The original portable editing link is
+passed privately as the optional third openSharedDocument argument, checked against
+resolved invitation role/kind/ID and captured live resource ownership. It is not an
+owner grant or account credential, nor a new persistent document field. Controllers
+refuse owner writes, absent link roles and announcements in this copy-only slice.
+
+
+CListChatInvitationReceipt describes Share -> Chat dispatch: sent/failed peer
+attempt counts plus local card acceptance. sendCollabInviteReceipt opts into this
+object; sendCollabInvite keeps its legacy synchronous boolean (peer acceptance)
+contract for existing Chat creation/fallback callers. A local receipt is neither
+remote reading nor durable/offline delivery. Keep receipts private, not proofs in
+presentation state; no automatic resend follows an uncertain outcome.
+
+
+Editing-holder resources now use invitationHolder:true with accessSettings:false
+and links.edit only. Chat/Post forwarding is allowed through existing captured
+actions; owner access/new-grant/public-stream actions remain unavailable. forwardOnly
+remains an optional copy-only restriction rather than the normal holder default.
+
+
+Single-role CListEditorShareResource.links may contain read or edit independently.
+Strict read/edit forwarding wrappers check the resolved mode/role/kind and invitation
+ID before exposing that original link. invitationHolder is common to either role;
+accessSettings:false disables owner requests and public-stream owner actions remain
+blocked. Optional editorName labels the sharing surface; editorType still captures
+the unrelated Write editor for existing composer ownership and restoration. Neither
+label confers authority. Private invitation links do not enter presentation state.
+
+
+CListOwnedCollabDocumentSelection is private selected-row metadata: opaque id/title,
+format and validated v1 document (or null legacy metadata). Only confirmed legacy
+rows with null format require an explicit editor choice. V1 format is authoritative;
+never infer it from ID segments. CListEditorMountOptions.openingExistingDocument is
+a mount intent, not a data shape/account field or permission. It suppresses optional
+fresh-document creation during opening; normal initializer account semantics remain.
+
+
+CListCollabDocumentListEntry preserves optional explicit format for descriptive icons
+and labels. Missing/null/unknown stays neutral; ID segments are not format metadata.
+List metadata confers no access or routing authority: selected v1 metadata is read
+again before opening, or a confirmed legacy record needs an explicit editor choice.
+
+FS18b adds optional CListFeatureReadinessOptions.partial to ensureGroups. Only
+explicit group IDs can use partial readiness; it does not resolve common-runtime
+barriers or grant account/service access. Default readiness is unchanged. Public
+startup state holds no new credentials, rows or callbacks. Generic shared-row
+controls retain session/row ownership while promoting tools when needed.
+
+FS19b extends CListSearchProviderDescriptor with optional partialSearch:boolean.
+Only audited public, accountless providers may opt in; unknown values are rejected
+and undeclared flags remain absent for compatibility. It controls explicit group
+readiness, never service authorization or request lifetime. OpenAlex/Commons opt in;
+other providers retain the common-runtime path. No account/reference record changes.
+
+## Markdown source and explicit HTML conversion
+
+Incoming Markdown uses the existing representation shape `{type:'text/markdown',
+value:string}`. MIME text/markdown or text/x-markdown (parameters allowed),and .md/
+.markdown filename/URL hints recognize it. Native JSON,marked Collections and
+explicit CList HTML envelopes retain precedence;ordinary raw HTML in Markdown
+remains source. Only Text and available HTML/Collab representations are offered.
+Text receives exact source as text/plain. Conversion remains text/markdown until
+explicit acceptance,then the vendored browser parser runs and existing sanitizeHtml
+produces text/html. Parser readiness checks original editor-load generation before
+parsing/delivery;no credentials/bodies enter shared progress state. Local converted
+.md/.markdown filename hints become .html without changing the source file. Existing
+reference/page handling and target-content review remain shared. No new stored
+record shape or native Markdown collaborative format is introduced.
+
+Guest acquired-file readiness is selected from the existing recognized content
+shape,type and editor hints,not filename alone. Collections,explicit collection
+markers,native binary/structured formats and specialized editor hints keep full
+fallback. Plain/HTML/Markdown string recognition may use scoped editor/tags code;
+source acquisition and native picker activation precede readiness. Pure collection
+interpreters load with file helpers so recognized:true is not assigned to a false
+plain-text fallback merely because the Collections UI is still absent.
+
+FS45: account-type catalog descriptors may include readerGroup, a trusted manifest
+group ID for an audited partial reader. It is code metadata, never copied from
+account records. Only Mastodon opts in initially; restoring/unaudited readers keep
+full readiness. Registration includes this optional field only when a nonempty string.
+
+FS46 extends audited catalog readerGroup opt-in to Bluesky (bluesky group). The
+same readiness API and captured reader lifetime apply; no account-record fields added.

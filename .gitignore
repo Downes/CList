@@ -28,7 +28,9 @@ __pycache__/
 *.pyc
 
 # Bundled build tools (downloaded by build scripts, not committed)
-tools/
+tools/*
+!tools/build-shell-css.cjs
+!tools/startup-baseline.cjs
 
 # Editor config
 .vscode/

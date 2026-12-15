@@ -9,7 +9,7 @@
 //
 //  js/vendor/collab-editor-bundle.js is a vendored, pre-built bundle of this editor's
 //  JS dependencies (TipTap core/starter-kit/collaboration/collaboration-cursor/link,
-//  @hocuspocus/provider, yjs) — no CDN is loaded at runtime. To rebuild it after a
+//  @hocuspocus/provider, yjs) â€” no CDN is loaded at runtime. To rebuild it after a
 //  version bump:
 //
 //    npm install @tiptap/core@2 @tiptap/starter-kit@2 @tiptap/extension-collaboration@2 \
@@ -34,8 +34,11 @@
     let hocuspocusProvider = null
     let currentDocId       = null
     let currentDocTitle    = ''
+    let currentDocumentMetadata = null
+    let currentAuthentication = 'account'
+    let invitationForwarding = null
     let currentWsUrl       = COLLAB_WS_URL  // updated each time we connect
-    let sharedRefs         = null  // Y.Map synced across all collaborators: url → JSON ref string
+    let sharedRefs         = null  // Y.Map synced across all collaborators: url â†’ JSON ref string
 
     // Capture asynchronous preparation before replacing any live resources.
     let connectionPreparation = null
@@ -54,6 +57,7 @@
             current: snapshot => snapshot.source === preparationSource() && !!snapshot.element?.isConnected &&
                 document.getElementById('tiptap-editor') === snapshot.element && document.getElementById('collab-status') === snapshot.statusElement,
             server: () => getCollabWsUrl(), load: () => loadDeps(),
+            prepareDocument: (target,options) => prepareCollabOwnedDocument({...target,title:currentDocTitle || localPartOf(target.docId)}, 'richtext', {localDraft:options.localDraft}),
             state: value => { window.CList.state.collabPreparation = value }
         })
         return connectionPreparation
@@ -67,14 +71,19 @@
             targetCurrent: target => !!target.element?.isConnected && document.getElementById('tiptap-editor') === target.element,
             visible: () => currentEditor === 'collab',
             view: (target, rebind = false) => createCollabConnectionView(rebind ? { ...target, statusElement: document.getElementById('collab-status') } : target),
+            stage: target => createCollabConnectionView(target).stageEditor(),
+            mirrorLocalReferences: map => {if(typeof getReferences==='function')for(const reference of getReferences())mirrorCollabReference(map,reference)},
             clearReferences: () => setReferences([]),
             pushReference: reference => { if (typeof pushReference === 'function') pushReference(reference) },
             install(resources) {
+                invitationForwarding = null
                 if (!resources) { formatToolbarController?.dispose(); formatToolbarController = null }
                 tiptapEditor = resources?.editor || null
                 hocuspocusProvider = resources?.provider || null
                 sharedRefs = resources?.map || null
                 currentDocId = resources?.target.docId || null
+                currentDocumentMetadata = resources?.target.document || null
+                currentAuthentication = resources?.target.authentication || 'account'
                 if (resources?.target.wsUrl) currentWsUrl = resources.target.wsUrl
                 if(typeof notifyEditorSharingChanged==='function')notifyEditorSharingChanged()
             },
@@ -104,6 +113,39 @@
         return deps
     }
 
+    window.CList.sharedDocumentReader = (target, current, invitationLink = null) => openSharedRichtextReader(target, {
+        current, load:loadDeps, reveal:()=>revealReaderPane(),
+        copy: invitationLink && target.authorization?.role === 'read'
+            ? isCurrent=>copyToClipboard(invitationLink,{isCurrent,successMsg:'Reading link copied.'}) : null,
+        share: invitationLink && target.authorization?.role === 'read' ? owned => {
+            const resource=createReadingInvitationForwarding(target,invitationLink,owned)
+            return resource ? openEditorSharing({...resource,editorName:'reading link'}) : false
+        } : null,
+        loadLatex: async current => {
+            if (!await window.CList.startup.ensureGroups(['latex'],current) || !current()) throw new Error('The reading request expired.')
+            return {createReader:(element,{document:doc,current:owned})=>createLatexReaderController({
+                text:doc.getText('latex-source'),current:owned,
+                compile:async (source,isCurrent)=>{
+                    if (!isCurrent()) throw new Error('The reading request expired.')
+                    const session=readerSession()
+                    if (!session.token) throw new Error('Log in to CList to render the PDF. You can still read the shared source.')
+                    return compileLatexSource({url:'https://texcompile.mooc.ca/compile',token:session.token,source},{fetch})
+                },
+                url:blob=>URL.createObjectURL(blob),revoke:url=>URL.revokeObjectURL(url),
+                log:error=>console.error('Could not render shared LaTeX:',error)
+            },createLatexReaderView(element))}
+        },
+        loadSlides: async () => {
+            const cssUrl = new URL('slides/clist-slides-poc/dist-embed/editor.css?v=2026-12-12.5', document.baseURI).href
+            if (![...document.querySelectorAll('link[rel="stylesheet"]')].some(link => link.href === cssUrl)) {
+                const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = cssUrl; document.head.append(link)
+            }
+            return import('../../../slides/clist-slides-poc/dist-embed/editor.js?v=2026-12-12.5')
+        }, capture:()=>captureReaderSurface('shared-document')
+    })
+
+    window.CList.chatSharedDocumentCreator = createChatDocumentCreator(getCollabWsUrl)
+
     // --- Account config: resolve WebSocket URL from kvstore ---
 
     async function getCollabWsUrl() {
@@ -121,7 +163,7 @@
 
     // Return true if str looks like a collab share URL (contains /doc/ path).
     function isCollabUrl(str) {
-        try { return new URL(str).pathname.startsWith('/doc/') } catch { return false }
+        try { return /^\/(doc|share)\//.test(new URL(str).pathname) } catch { return false }
     }
 
     async function selectCollabOpening(current) {
@@ -152,7 +194,7 @@
         catch { /* The opening controller owns invalid-input feedback. */ }
         return getOpeningController().open(kind, input, current)
     }
-    function openCollabUrl(href) { return openIncomingCollab('url', href) }
+    function openCollabUrl(href) { return new URL(href).pathname.startsWith('/share/') ? window.openCollabUrl(href) : openIncomingCollab('url', href) }
     window.CList.collabOpeningHandler = { open: openIncomingCollab }
 
     // Set the document title in both the collab input and the CList write-title field.
@@ -164,9 +206,9 @@
     }
 
     // Strip the namespace prefix from a document ID for display in the title input.
-    // "did:key:z6Mk.../my-notes"  →  "my-notes"
-    // "stephen@mooc.ca/my-notes"  →  "my-notes"
-    // "my-notes"                  →  "my-notes"
+    // "did:key:z6Mk.../my-notes"  â†’  "my-notes"
+    // "stephen@mooc.ca/my-notes"  â†’  "my-notes"
+    // "my-notes"                  â†’  "my-notes"
     function localPartOf(docId) {
         if (!docId) return ''
         const slash = docId.lastIndexOf('/')
@@ -210,7 +252,13 @@
             current: () => currentEditor === 'collab' && source === JSON.stringify([readerSession(), window.CList.state.authEpoch || 0, currentEditorAccount, window.CList.accounts || [], window.CList.defaults.COLLAB]),
             capture: () => ({ token: readerSession().token }), editor: () => tiptapEditor, currentDocId: () => currentDocId,
             inspect: (text, snapshot, assertCurrent) => inspectCollabTitle(text, snapshot, { assertCurrent,
-                expand: expandDocId, server: getCollabWsUrl, restBase: wsUrlToRestBase, fetch: (...args) => fetch(...args) }),
+                expand: expandDocId, server: getCollabWsUrl, restBase: wsUrlToRestBase, fetch: (...args) => fetch(...args),
+                lookup: async (target,assertCurrent) => {
+                    const transport = {assertCurrent,restBase:wsUrlToRestBase,fetch:(...args)=>fetch(...args)}
+                    if ((await readCollabSharingCapabilities(target.server,transport)).contractVersion === 0) return null
+                    try { return await readCollabV1Document(target,transport) }
+                    catch(error) { if ([404,409].includes(error.status)) return null; throw error }
+                } }),
             hasContent: () => !!tiptapEditor?.getText().trim(), shortId: localPartOf,
             open: (target, current) => { currentDocTitle = ''; return connectToDoc(target.docId, 'edit', target.wsUrl, current) },
             connectNew: current => connectFromInput(current), openUrl: openCollabUrl, isUrl: isCollabUrl,
@@ -268,7 +316,7 @@
             copy: (link, isCurrent) => copyToClipboard(link, { successMsg: 'Link copied to clipboard.', isCurrent }),
             chatCurrent: () => !!target.discussion && target.discussion === (typeof activeDiscussionName !== 'undefined' ? activeDiscussionName : null) &&
                 target.chatOwner === (typeof _p2pSession !== 'undefined' ? _p2pSession : null),
-            chat: invite => typeof window.sendCollabInvite === 'function' && window.sendCollabInvite(invite),
+            chat: invite => typeof window.sendCollabInviteReceipt === 'function' ? window.sendCollabInviteReceipt(invite) : typeof window.sendCollabInvite === 'function' && window.sendCollabInvite(invite),
             post: captured => window.openCollabSharePost(captured.mode, captured),
             state: value => { window.CList.state.collabSharing = value }
         }
@@ -328,10 +376,12 @@
     // --- Connect to a collaborative document ---
 
     let connectionIntent = 0
-    async function connectToDoc(docId, mode = 'edit', overrideWsUrl = null, current = () => true) {
+    async function connectToDoc(docId, mode = 'edit', overrideWsUrl = null, current = () => true, authorization, preserveLocal = false) {
         connectionIntent++
-        const prepared = await getConnectionPreparation().prepare({ docId, mode, wsUrl: overrideWsUrl, current })
-        return getConnectionLifecycle().start(prepared)
+        const lifecycle=getConnectionLifecycle(),localDraft=preserveLocal?lifecycle.localResource():null
+        if(preserveLocal&&!localDraft)throw Error('The original local draft changed. Reopen Share.')
+        const prepared = await getConnectionPreparation().prepare({ docId, mode, wsUrl: overrideWsUrl, current, localDraft, ...(authorization ? {authorization} : {}) })
+        return localDraft?lifecycle.promote(prepared,localDraft):lifecycle.start(prepared)
     }
 
     // --- Load handler: browse and open existing collab documents ---
@@ -345,13 +395,15 @@
             load: async () => openCollabDocuments({
                 title: localPartOf,
                 open: async (record, wsUrl, current) => {
-                    if (!current()) return
-                    if (currentEditor !== 'collab') await initializeEditor('collab')
-                    if (!current()) return
-                    setDocTitle(localPartOf(record.id))
-                    currentDocTitle = record.title || ''
-                    await connectToDoc(record.id, 'edit', wsUrl)
-                    if (current()) closeRightPane()
+                    return openOwnedCollabDocument(record,wsUrl,{
+                        current,
+                        inspect:(record,server,assertCurrent)=>inspectOwnedCollabDocument(record,server,readerSession(),{
+                            assertCurrent,read:(owner,guard)=>readCollabV1Document(owner,{assertCurrent:guard,restBase:wsUrlToRestBase,fetch:(...args)=>fetch(...args)}),legacy:(owner,guard)=>readCollabLegacyDocument(owner,{assertCurrent:guard,restBase:wsUrlToRestBase,fetch:(...args)=>fetch(...args)})}),
+                        choose:chooseLegacyCollabDocumentFormat,prepare:ensureEditorImplementation,
+                        mount:type=>initializeEditor(type,undefined,{openingExistingDocument:true}),
+                        capture:(type,owner)=>{const handler=editorHandlers[type],account=currentEditorAccount,id=window.CList.state.editorSwitching?.id;return{handler,current:()=>owner()&&currentEditor===type&&editorHandlers[type]===handler&&currentEditorAccount===account&&window.CList.state.editorSwitching?.id===id};},
+                        review:reviewSharedInvitationDraft,close:()=>closeRightPane()
+                    })
                 }
             })
         }
@@ -374,11 +426,17 @@
                 const docId = await expandDocId(snapshot.name)
                 const unchanged = () => current() && snapshot.name === document.getElementById('collab-doc-id')?.value.trim()
                 if (!unchanged() || snapshot.editor !== tiptapEditor || snapshot.intent !== connectionIntent) return null
-                const resource = await connectToDoc(docId, 'edit', null, unchanged)
+                const resource = await connectToDoc(docId, 'edit', null, unchanged, undefined, true)
                 if (!current() || tiptapEditor !== resource.editor || currentDocId !== docId) return null
                 currentDocTitle = ''; setDocTitle(localPartOf(docId)); return captureShareTarget()
             },
-            share: target => openCollabSharePanel(target, shareDependencies(target)),
+            share: target => {
+                const resource = collabHandler.getSharing()
+                const capturedCurrent = shareDependencies(target).contextCurrent
+                if (!resource || resource.docId !== target.docId || resource.server !== target.server || !capturedCurrent() || !resource.current())
+                    throw Error('The original shared document changed. Reopen Share.')
+                return openEditorSharing({...resource,current:()=>capturedCurrent()&&resource.current()})
+            },
             reference: reference => { if (typeof pushReference === 'function') return pushReference(reference) },
             load: () => { if (typeof loadContent === 'function') return loadContent({ type: 'text/plain', value: '' }, null) },
             state: value => { window.CList.state.collabHeader = value }
@@ -449,11 +507,22 @@
             return tiptapEditor.getHTML()
         },
 
-        // Which document (if any) this handler is currently connected to — used by
+        // Which document (if any) this handler is currently connected to â€” used by
         // editors.js's editor-switch state park/restore to recognize "still the same
         // live document" and resync references from the Y.Map instead of restoring a
         // stale local snapshot. null when not connected (e.g. local-only, pre-title).
-        getSharing: () => {if(!connectionLifecycle?.owned()||!currentDocId)return null;const target=captureShareTarget();return {docId:target.docId,server:target.server,title:target.title,discussion:target.discussion,chatOwner:target.chatOwner,current:shareDependencies(target).contextCurrent};},
+        async openSharedDocument(target, current, invitationLink = null) {
+            const selected = await selectCollabOpening(current)
+            const owned = () => current() && !!selected && selected()
+            if (!owned()) return false
+            const resource = await connectToDoc(target.docId, target.mode, target.wsUrl, owned, target.authorization)
+            if (!resource || !owned()) return false
+            currentDocTitle = target.document.title || localPartOf(target.docId)
+            setDocTitle(currentDocTitle)
+            invitationForwarding = invitationLink ? createEditorInvitationForwarding(target,invitationLink,()=>connectionLifecycle?.owned() && tiptapEditor === resource.editor && currentDocId === target.docId) : null
+            return true
+        },
+        getSharing: () => {if(invitationForwarding?.current())return invitationForwarding;if(currentAuthentication==='invitation'||!connectionLifecycle?.owned()||!currentDocId)return null;const target=captureShareTarget();return {docId:target.docId,server:target.server,title:target.title,format:'richtext',document:currentDocumentMetadata,discussion:target.discussion,chatOwner:target.chatOwner,current:shareDependencies(target).contextCurrent};},
         getDocId: () => currentDocId,
 
         // Shared references remain authoritative when this document is reactivated.
@@ -466,7 +535,7 @@
     if (typeof editorHandlers !== 'undefined') {
         editorHandlers.collab = collabHandler
     } else {
-        console.error('editorHandlers is not defined — collab.js must load after editors.js')
+        console.error('editorHandlers is not defined â€” collab.js must load after editors.js')
     }
 
     let creationController = null

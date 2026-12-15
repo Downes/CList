@@ -44,7 +44,9 @@ function createP2pCardsView(doc = document) {
         invite(model, actions) {
             const { wrapper, card } = shell(false);
             card.append(element('strong', model.sender), element('span', ' invites you to ' + (model.mode === 'read' ? 'view ' : 'co-edit ')), element('em', model.title));
-            card.appendChild(remember(wrapper, button('Open in Collab', actions.open))); return finish(wrapper);
+            const format = {richtext:'Document',slides:'Slides',latex:'LaTeX'}[model.format];
+            if (format) card.appendChild(element('span', ' (' + format + ')'));
+            card.appendChild(remember(wrapper, button('Open in CList', actions.open))); return finish(wrapper);
         },
         busy(row, value) { for (const node of controls.get(row) || []) if (node.tagName.toLowerCase() === 'button') node.disabled = value; },
         error(row, error) { showServiceError(row || root, 'Chat action failed', error.message || String(error)); },

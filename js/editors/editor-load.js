@@ -6,6 +6,20 @@ function _savedEditorIsEmpty(handler, value) {
     const plainText = value && handler.contentTypes?.[0] !== 'text/plain' ? removeHtml(value) : '';
     return editorLoadIsEmpty(handler.contentTypes, value, plainText);
 }
+// Shared code readiness after acquisition; native/specialized routes retain fallback.
+async function prepareSharedFileRouting(content, current) {
+    const C = window.CList, startup = C.startup;
+    if (!startup?.ensureGroups) return current();
+    const scoped = startup.phase?.() === 'guest-ready'
+        && typeof isRegistered === 'function' && !isRegistered()
+        && !getSiteSpecificCookie(C.config.flaskSiteUrl, C.keys.ACCESS_TOKEN)
+        && content.recognized === true && typeof content.value === 'string'
+        && ['text/plain','text/html','text/markdown'].includes(content.type)
+        && !content.collection && !content.explicitCollection
+        && (!content.editor || ['texteditor','tinymce'].includes(content.editor));
+    return startup.ensureGroups(scoped ? ['editor-framework','tags'] : null,
+        current, scoped ? {partial:true} : undefined);
+}
 async function loadSavedPage(content, page, renderTarget, onCancel, isCurrent) {
     window.CList.state ||= {};
     const state = window.CList.state.editorLoading = beginEditorLoad(editorLoadState());
@@ -96,10 +110,14 @@ async function prepareEditorLoad(operation) {
     const choices = editorLoadRepresentations(content, page, editorLoadCapabilities());
     const keys = Object.keys(choices);
     if (!keys.length || (content.chosenEditor && !choices[content.chosenEditor])) throw new Error('No local editor is available for this content type.');
-    if (content.chosenEditor || keys.length === 1) return selectEditorRepresentation(operation, content.chosenEditor || keys[0], choices);
+    if (content.type !== 'text/markdown' && (content.chosenEditor || keys.length === 1)) return selectEditorRepresentation(operation, content.chosenEditor || keys[0], choices);
     editorLoadPhase(operation, 'choosing-editor');
     const capabilities = editorLoadCapabilities();
-    return view.chooseEditor(keys.map(key => capabilities.find(item => item.key === key)), operation.renderTarget,
+    return view.chooseEditor(keys.map(key => {
+        const capability = capabilities.find(item => item.key === key);
+        return content.type === 'text/markdown' ? {...capability, label:key === 'tinymce'
+            ? 'Convert Markdown to HTML' : key === 'collab' ? 'Convert Markdown to HTML → Collab' : 'Text (Markdown source)'} : capability;
+    }), operation.renderTarget,
         key => editorLoadCallback(operation, 'choosing-editor', () => selectEditorRepresentation(operation, key, choices))(),
         () => cancelEditorLoad(operation));
 }
@@ -128,8 +146,22 @@ function editorCollectionOwnerCurrent(operation) {
 async function selectEditorRepresentation(operation, key, choices) {
     if (!currentEditorLoad(operation)) return;
     const representations = choices || editorLoadRepresentations(operation.content, operation.page, editorLoadCapabilities());
-    const selected = representations[key];
+    let selected = representations[key];
     if (!selected || !editorLoadCapabilities().some(capability => capability.key === key)) throw new Error('No local editor is available for this content type.');
+    if (['tinymce', 'collab'].includes(key) && selected.type === 'text/markdown') {
+        const current = () => currentEditorLoad(operation);
+        if (typeof window.ensureMarkdownParser !== 'function') {
+            if (!window.CList.startup?.ensureGroups) throw new Error('The Markdown converter is unavailable.');
+            if (!await window.CList.startup.ensureGroups(['external-libraries'], current, {partial:true}) || !current()) return;
+        }
+        await window.ensureMarkdownParser();
+        if (!current()) return;
+        if (typeof window.sanitizeHtml !== 'function') throw new Error('The HTML sanitizer is unavailable.');
+        selected = {...selected, type:'text/html', value:String(window.sanitizeHtml(window.marked.parse(selected.value, {async:false})))};
+        if (operation.page?.kind === 'file' && /\.(?:md|markdown)$/i.test(operation.page.title || '')) {
+            operation.page = {...operation.page, title:operation.page.title.replace(/\.(?:md|markdown)$/i, '.html')};
+        }
+    }
     if (!editorHandlers[key] && typeof ensureEditorImplementation === 'function' && !await ensureEditorImplementation(key, () => currentEditorLoad(operation))) return;
     if (!currentEditorLoad(operation)) return;
     const handler = editorHandlers[key];

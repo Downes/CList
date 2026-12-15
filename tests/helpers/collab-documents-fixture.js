@@ -81,3 +81,23 @@ const collabDocumentsCases = [
         check(f.opens.length === 1, 'replaced Load container expires saved row'); f.dispose();
     }]
 ];
+
+async function collabDocumentIconChecks(check) {
+ const f=collabDocumentsFixture();
+ f.behavior.fetch=()=>({ok:true,json:async()=>[
+  {id:'opaque-a',title:'Rich text',format:'richtext'},
+  {id:'opaque-b',title:'Presentation',format:'slides'},
+  {id:'opaque-c',title:'Source',format:'latex'},
+  {id:'owner/latex/ambiguous',title:'Old untyped'},
+  {id:'opaque-future',title:'Future format',format:'future'}]});
+ await f.load();const rows=[...f.options.querySelectorAll('.account-button')];
+ check(rows.length===5,'all document types retained');
+ check(rows[0].querySelector('.material-icons').textContent==='groups'&&rows[0].title.includes('Collab'),'Collab icon and title');
+ check(rows[1].querySelector('.material-icons').textContent==='co_present'&&rows[1].title.includes('Slides'),'Slides icon and title');
+ check(rows[2].querySelector('.material-icons').textContent==='functions'&&rows[2].title.includes('LaTeX'),'LaTeX icon and title');
+ check(rows[3].children[0].textContent==='?'&&!rows[3].querySelector('.material-icons'),'legacy names do not imply a format');
+ check(rows[4].children[0].textContent==='?'&&!rows[4].querySelector('.material-icons'),'unknown future format stays neutral');
+ await rows[1].onclick();check(f.opens[0].record.format==='slides','format retained through list selection');
+ check(rows[2].getAttribute('aria-label').includes('LaTeX'),'type available to assistive technology');f.dispose();
+}
+collabDocumentsCases.push(['document type icons use explicit metadata only',collabDocumentIconChecks]);

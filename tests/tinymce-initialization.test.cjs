@@ -49,3 +49,10 @@ test('an empty TinyMCE initialization result is a failure rather than a successf
     const f=fixture();f.behavior.init=async()=>[];
     await assert.rejects(f.handler.initialize(),/did not finish/);assert.equal(f.initialized(),false);
 });
+
+
+test('HTML dependency loading does not preload competing secondary assets',async()=>{
+ const f=fixture();let calls=0,hints=0;f.ctx.ensureTinyMCE=async()=>{calls++;};
+ f.ctx.preloadStartupScript=()=>{hints++;return()=>{};};
+ await f.handler.loadDependencies();assert.equal(calls,1);assert.equal(hints,0);
+});

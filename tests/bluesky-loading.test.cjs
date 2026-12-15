@@ -12,11 +12,18 @@ test('production social profile matrix keeps Discord configured while checking s
     const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups);
     const demand=new Set(groups.filter(group=>group.onDemand).flatMap(group=>group.scripts));
     const all=Array.from(plan.scripts),none=Array.from(plan.forAccountTypes(['Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate']).scripts),bsky=Array.from(plan.forAccountTypes(['Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate']).scripts),masto=Array.from(plan.forAccountTypes(['Mastodon','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate']).scripts);
-    assert.equal(all.length,389);assert.equal(none.length,247);assert.equal(bsky.length,252);assert.equal(masto.length,256);
+    assert.equal(all.length,386);assert.equal(none.length,238);assert.equal(bsky.length,243);assert.equal(masto.length,247);
     assert.deepEqual(Array.from(plan.forAccountTypes(['Mastodon','Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate']).scripts),all.filter(url=>!demand.has(url)));assert.deepEqual(Array.from(plan.forAccountTypes(null).scripts),all.filter(url=>!demand.has(url)));
     const files=groups.find(group=>group.id==='bluesky').scripts;
     assert.equal(files.length,5);assert.deepEqual(none,all.filter(url=>!url.startsWith('js/services/bluesky/')&&!url.startsWith('js/services/mastodon/')&&!demand.has(url)));
     const C={schemas:{},readers:{},publishers:{},ui:{}},late=vm.createContext({window:{CList:C},fetch:()=>{throw Error('Unexpected service effect');}});
     for(const url of files)vm.runInContext(fs.readFileSync(url.split('?')[0],'utf8'),late,{filename:url});
     assert.equal(typeof C.readers.Bluesky.initialize,'function');assert.equal(typeof C.publishers.Bluesky.publish,'function');assert.ok(C.schemas.Bluesky);
+});
+
+test('Bluesky scoped reader declares navigation/translation and excludes unrelated editors/services',()=>{
+ const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
+ const scripts=Array.from(context.createFeaturePlan(groups).resolve(['bluesky']).scripts);
+ assert.ok(scripts.some(url=>url.startsWith('js/ai/translate.js')));assert.ok(scripts.some(url=>url.startsWith('js/reader/navigation.js')));
+ assert.ok(!scripts.some(url=>url.startsWith('js/services/mastodon/')||url.startsWith('js/editors/')));
 });

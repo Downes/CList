@@ -29,8 +29,9 @@ function createP2pPopupController(deps) {
             client = null; requests.clear(); state();
             deps.schedule(() => { if (channel === captured && popup?.closed) finish(); }); return;
         }
-        if (!['send-msg', 'start-collab-from-chat'].includes(packet.type) || typeof packet.id !== 'string' || !/^[\w-]{1,100}$/.test(packet.id)) return;
+        if (!['send-msg', 'start-collab-from-chat', 'open-shared-document'].includes(packet.type) || typeof packet.id !== 'string' || !/^[\w-]{1,100}$/.test(packet.id)) return;
         if (packet.type === 'send-msg' && (typeof packet.message !== 'string' || !packet.message.trim())) return;
+        if (packet.type === 'open-shared-document' && (typeof packet.cardId !== 'string' || !/^document-[0-9]+$/.test(packet.cardId))) return;
         const previous = requests.get(packet.id);
         if (previous) { if (!previous.pending) post(previous.result); return; }
         if (requests.size >= 256) {
@@ -41,7 +42,9 @@ function createP2pPopupController(deps) {
         const current = () => active(captured, identity);
         try {
             if (packet.type === 'send-msg') await deps.send(packet.message, current);
-            else await deps.collaborate(current);
+            else if (packet.type === 'open-shared-document') {
+                if (await deps.openInvitation(packet.cardId,current) === false) throw Error('The shared document was not opened. Its card may have expired or opening was cancelled.');
+            } else if(await deps.collaborate(current)===false) throw Error('Document creation was cancelled or did not complete.');
             entry.result = { type: 'action-result', id: packet.id, ok: true };
         } catch (error) {
             entry.result = { type: 'action-result', id: packet.id, ok: false, message: error.message || String(error) };
@@ -90,6 +93,7 @@ function openOwnedP2pPopup() {
             schedule: callback => setTimeout(callback, 250), discussion: () => activeDiscussionName,
             state: state => { if (_p2pPopup === controller) window.CList.state.chatPopup = state; },
             send: (text, current) => { if (!session.resources.peer?.id) throw Error('Wait for the chat connection to open before sending.'); return sendMessage(text, current); },
+            openInvitation: (cardId,current) => _p2pCards?.openInvitation(cardId,current) ?? false,
             collaborate: current => { if (current()) return startCollabFromChat(); },
             error: error => showStatusMessage(error.message || String(error)),
             closed: () => { if (_p2pPopup === controller) chatBc = null; }

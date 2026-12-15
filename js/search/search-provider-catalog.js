@@ -8,13 +8,16 @@ function createSearchProviderCatalog() {
         /** @param {CListSearchProviderDescriptor} value */
         register(value) {
             if (!value || !['key','group','label'].every(key => typeof value[key] === 'string' && value[key].trim())
+                || (value.partialSearch !== undefined && typeof value.partialSearch !== 'boolean')
+                || (value.partialSearch === true && (value.requiresLogin || value.requiresAccount))
                 || typeof value.requiresLogin !== 'boolean' || typeof value.requiresAccount !== 'boolean'
                 || (value.icon !== undefined && typeof value.icon !== 'string')
                 || (value.logoSrc !== undefined && typeof value.logoSrc !== 'string')) throw new Error('Invalid search provider metadata.');
             if (entries.has(value.key)) throw new Error('Duplicate search provider: ' + value.key);
             const entry = Object.freeze({key:value.key,group:value.group,label:value.label,
                 ...(value.icon !== undefined ? {icon:value.icon} : {}), ...(value.logoSrc !== undefined ? {logoSrc:value.logoSrc} : {}),
-                requiresLogin:value.requiresLogin,requiresAccount:value.requiresAccount});
+                requiresLogin:value.requiresLogin,requiresAccount:value.requiresAccount,
+                ...(value.partialSearch !== undefined ? {partialSearch:value.partialSearch} : {})});
             entries.set(entry.key, entry); return entry;
         },
         get(key) { return entries.get(key) || null; },
@@ -24,10 +27,10 @@ function createSearchProviderCatalog() {
 window.CList.searchProviders = createSearchProviderCatalog();
 for (const entry of [
     {key:'google',group:'search-google',label:'Google',logoSrc:'assets/icons/google.svg',requiresLogin:true,requiresAccount:true},
-    {key:'duckduckgo',group:'search-duckduckgo',label:'DuckDuckGo',logoSrc:'assets/icons/duckduckgo.svg',requiresLogin:false,requiresAccount:false},
-    {key:'commons',group:'search-commons',label:'Wikimedia Commons',icon:'image',requiresLogin:false,requiresAccount:false},
-    {key:'oasis',group:'search-oasis',label:'OASIS OERs',icon:'school',requiresLogin:false,requiresAccount:false},
-    {key:'openalex',group:'search-openalex',label:'OpenAlex',icon:'auto_stories',requiresLogin:false,requiresAccount:false},
+    {key:'duckduckgo',partialSearch:true,group:'search-duckduckgo',label:'DuckDuckGo',logoSrc:'assets/icons/duckduckgo.svg',requiresLogin:false,requiresAccount:false},
+    {key:'commons',partialSearch:true,group:'search-commons',label:'Wikimedia Commons',icon:'image',requiresLogin:false,requiresAccount:false},
+    {key:'oasis',partialSearch:true,group:'search-oasis',label:'OASIS OERs',icon:'school',requiresLogin:false,requiresAccount:false},
+    {key:'openalex',partialSearch:true,group:'search-openalex',label:'OpenAlex',icon:'auto_stories',requiresLogin:false,requiresAccount:false},
 ]) window.CList.searchProviders.register(entry);
 function findProviderCandidates() {
     const readers = window.CList.readers || {}, catalogue = window.CList.searchProviders;

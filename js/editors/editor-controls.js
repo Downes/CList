@@ -54,6 +54,9 @@ async function selectEditorLoadSource(operation, handler) {
     if (!editorControlsOwner(operation) || !['sources', 'failed'].includes(editorControlsState().phase)) return;
     editorControlsPhase(operation, 'loading-source');
     return runEditorControls(operation, async () => {
+        // Invoke the source before awaiting code so native file pickers keep the click gesture.
+        const owned = typeof captureEditorReadiness === 'function' ? captureEditorReadiness() : () => true;
+        const current = () => editorControlsOwner(operation) && owned();
         const content = await handler.load();
         // Legacy self-managing loaders own their own DOM. Only returned content
         // is guarded here; this does not cancel a loader's internal service work.
@@ -61,6 +64,10 @@ async function selectEditorLoadSource(operation, handler) {
         if (!content || content.value === undefined || content.type === undefined) {
             editorControlsPhase(operation, 'sources'); return;
         }
+        if (typeof prepareSharedFileRouting === 'function') {
+            if (!await prepareSharedFileRouting(content, current)) return;
+        } else if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return;
+        if (!current()) return;
         editorControlsPhase(operation, 'routing');
         await loadSavedPage(content, content.page || null, window.CList.ui.view.loadOptions, () => populateLoadOptions());
     });
@@ -73,7 +80,14 @@ function _appendBackButton(container, onClick) {
 }
 window.CList.loaders ||= [];
 window.CList.loaders.push({ label: 'Load blank', icon: 'note_add', requiresLogin: false, requiresAccount: false,
-    load: async () => { playLoadBlank(); return null; } });
+    load: async () => {
+        const operation = _editorControlsOperation;
+        const owned = typeof captureEditorReadiness === 'function' ? captureEditorReadiness() : () => true;
+        const current = () => editorControlsOwner(operation) && owned();
+        if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(null, current)) return null;
+        if (current()) playLoadBlank();
+        return null;
+    } });
 window.CList.loaders.push({ label: 'Load template', icon: 'folder_open', requiresLogin: true, requiresAccount: true,
     load: async () => {
         const operation = beginEditorControlsOperation('template');
@@ -85,12 +99,19 @@ window.CList.loaders.push({ label: 'Load template', icon: 'folder_open', require
 function playLoadBlank() {
     const operation = beginEditorControlsOperation('blank-choices');
     try {
-        const options = Object.entries(editorHandlers).filter(([, handler]) => editorBlankEligible(handler))
-            .map(([key, handler]) => ({label: handler.label || key, icon: handler.icon,
-                select: () => {
-                    if (editorControlsOwner(operation) && editorControlsState().phase === 'blank-choices')
-                        return _confirmAndLoadBlank(key, handler, operation);
-                } }));
+        const candidates = typeof editorFeatureCandidates === 'function'
+            ? editorFeatureCandidates(editorHandlers, typeof isRegistered === 'function' && isRegistered())
+            : Object.entries(editorHandlers).filter(([, handler]) => editorBlankEligible(handler))
+                .map(([key, handler]) => ({key, label: handler.label || key, icon: handler.icon}));
+        const options = candidates.map(candidate => ({label: candidate.label, icon: candidate.icon,
+            select: () => runEditorControls(operation, async () => {
+                if (!editorControlsOwner(operation) || editorControlsState().phase !== 'blank-choices') return;
+                editorControlsPhase(operation, 'blank-preparing', candidate.key);
+                const owned = typeof captureEditorReadiness === 'function' ? captureEditorReadiness() : () => true;
+                const current = () => editorControlsOwner(operation) && owned();
+                if (!await ensureEditorImplementation(candidate.key, current) || !current()) return;
+                return _confirmAndLoadBlank(candidate.key, editorHandlers[candidate.key], operation);
+            }) }));
         window.CList.ui.editorControls.blank(options, () => { if (editorControlsOwner(operation)) populateLoadOptions(); });
     } catch (error) { editorControlsPhase(operation, 'failed', null, error.message); window.CList.ui.editorControls.error(error); }
 }

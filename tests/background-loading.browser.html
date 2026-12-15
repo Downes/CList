@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>FS08 background loading priority</title>
+<h1>Background loading priority</h1><p>Real startup/planner/loader, synthetic script delivery and idle scheduling. No account data, service requests or writes.</p>
+<pre id="result">Checking…</pre>
+<script src="../js/core/feature-plan.js?v=2026-12-13.9"></script>
+<script src="../js/core/feature-loader.js?v=2026-12-13.9"></script>
+<script src="../js/core/script-loading.js?v=2026-12-13.13"></script>
+<script src="../js/core/app-startup.js?v=2026-12-14.3"></script>
+<script src="helpers/background-loading-fixture.js?v=2026-12-13.9"></script>
+<script>
+(async()=>{
+ let count=0,timer;const result=document.getElementById('result');
+ try{
+  for(const[name,run]of backgroundLoadingCases){
+   try{await Promise.race([run((ok,label)=>{if(!ok)throw Error(name+': '+label);count++;}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),3000);})]);}
+   finally{clearTimeout(timer);}
+  }
+  result.textContent='PASS: '+count+' checks';
+ }catch(error){result.textContent='FAIL: '+error.message+'\n'+error.stack;}
+})();
+</script>

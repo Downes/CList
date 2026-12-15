@@ -84,3 +84,20 @@ const collabComposerCases=[
         f.expire();await f.controller.initialize();check(f.slot.editor==='collab'&&f.slot.handler===null,'expired composer cleans only original temporary slot');f.dispose();
     }]
 ];
+
+
+collabComposerCases.push(['announcement draft isolates metadata and keeps partial publication results',async check=>{
+ const f=composerFixture();await f.controller.post();
+ const draft=await f.controller.handler.getPublicationDraft({selectedAccountKeys:['one','two']});
+ check(draft.title===f.target.title&&draft.content.includes('captured.invalid')&&draft.requiredLink===f.target.link,'captured announcement title/body/link');
+ check(draft.references.length===0&&draft.tags.length===0&&draft.localPageId===null,'original document metadata is not inherited');
+ f.slot.completion({destinations:[{key:'one',status:'published'},{key:'two',status:'unconfirmed'}]});
+ check(f.controller.owned()&&f.container.textContent.includes('need review'),'partial outcome retains draft and visible notice');
+ let blocked=false;try{await f.controller.handler.getPublicationDraft({selectedAccountKeys:['one']});}catch{blocked=true;}
+ check(blocked,'previously attempted destination cannot be silently resubmitted');
+ check(!!await f.controller.handler.getPublicationDraft({selectedAccountKeys:['new']}),'new unattempted destination remains available');f.dispose();
+}]);
+collabComposerCases.push(['fully published announcement closes only unchanged owned composer',async check=>{
+ const f=composerFixture();await f.controller.post();await f.controller.handler.getPublicationDraft({selectedAccountKeys:['one']});f.slot.completion({destinations:[{key:'one',status:'published'}]});
+ check(f.slot.editor==='collab'&&!f.container.querySelector('#collab-share-post-overlay'),'all confirmed destinations restore original editor');f.dispose();
+}]);

@@ -34,7 +34,7 @@ async function loadFollowingPanel(owner) {
         if(!owner.session.token||!owner.session.username)throw new Error('Not logged in — please log in first.');
         const result=await readFollowingEntries(followingDependencies(owner,current));if(!current())return;
         const domain=owner.session.storeUrl.replace(/^https?:\/\//,'');
-        owner.rows=view.rows(owner.panel,result.items,domain,(item,handle)=>unfollowFromPanel(owner,generation,item,handle),owner.pending);
+        owner.rows=view.rows(owner.panel,result.items,domain,(item,handle)=>unfollowFromPanel(owner,generation,item,handle),owner.pending,(item,handle)=>readAnnouncementsFromFollowing(owner,generation,item,handle));
         view.message(owner.panel,result.warnings.join(' ')||(!result.items.length?'Not following anyone yet.':''),!!result.warnings.length);
         if(result.warnings.length)console.error('[Following] unreadable records',result.warnings);
         followingSummary(owner,'ready');
@@ -55,4 +55,19 @@ async function unfollowFromPanel(owner,generation,item,handle) {
         owner.pending.delete(item.key);
         if(followingOwnerCurrent(owner)){const latest=owner.rows.get(item.key);if(latest)view.busy(latest,false);followingSummary(owner,window.CList.state.following.phase,window.CList.state.following.error);}
     }
+}
+
+
+async function readAnnouncementsFromFollowing(owner,generation,item,handle) {
+    const rowCurrent=()=>followingOwnerCurrent(owner)&&owner.generation===generation&&owner.rows.get(item.key)===handle&&handle.row.isConnected;
+    if(!rowCurrent())return;
+    const context=captureReaderSurface('shared-announcements');
+    let delivered=false;
+    const current=()=>context.isCurrent()&&(delivered||rowCurrent());
+    const container=window.CList.ui.view.feedContainer;
+    context.commit(()=>{container.textContent='';const message=document.createElement('p');message.className='feed-status-message';message.textContent='Loading public announcements…';container.appendChild(message);});
+    try{
+        const result=await readFollowingDocumentAnnouncements(item.did,{assertCurrent(){if(!current())throw Error('The selected follow or reader changed.');},fetch:(...args)=>fetch(...args),signal:context.signal,normalize:normalizeDocumentAnnouncement});
+        if(current()){delivered=true;context.commit(()=>renderFollowingDocumentAnnouncements(container,result,item.did,current));}
+    }catch(error){if(current()){console.error('Could not read followed announcements:',error);context.commit(()=>{container.textContent='';showServiceError(container,'Could not read announcements',error.message);});}}
 }

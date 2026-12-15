@@ -81,7 +81,7 @@ function kvstoreAccountsPanel() {
             reloadAccounts: async () => {
                 let result;
                 const accepted = await reconcileAccountRecords(() => session().then(loadAccountRecords),
-                    loaded => { accounts = result = loaded; }, panelCurrent);
+                    loaded => { accounts = result = loaded; }, panelCurrent, { prepareServices: false });
                 if (!accepted) throw new Error('Account refresh was superseded. Reopen the account list to refresh.');
                 return result;
             },
@@ -91,9 +91,11 @@ function kvstoreAccountsPanel() {
 
     function publishAccounts() {
         window.CList.accounts = accounts;
-        populatePostOptions(accounts);
-        populateReadAccountList(accounts);
-        updateUIVisibility();
+        if(window.CList.ui?.sessionLifecycle?.refreshAccountControls){
+            window.CList.ui.sessionLifecycle.refreshAccountControls(accounts);
+        }else{
+            populatePostOptions(accounts);populateReadAccountList(accounts);updateUIVisibility();
+        }
     }
 
     function renderAccounts() {
@@ -129,7 +131,7 @@ function kvstoreAccountsPanel() {
     async function reloadAndRender() {
         return reconcileAccountRecords(() => session().then(loadAccountRecords), loaded => {
             accounts = loaded; publishAccounts(); renderAccounts();
-        }, panelCurrent);
+        }, panelCurrent, { prepareServices: false });
     }
 
     function showRefreshFailure(error, completedAction = '') {

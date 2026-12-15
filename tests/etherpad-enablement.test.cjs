@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {menuShellDocument}=require('./helpers/menu-shell-dom.cjs');
 class XmlParser {parseFromString(){return {documentElement:{localName:'opml'},querySelector:()=>null};}}
 const context=vm.createContext({document:menuShellDocument(),DOMParser:XmlParser,structuredClone,URL,URLSearchParams,AbortSignal,Blob,FormData,console:{error(){}},window:{CList:{state:{},config:{},ui:{},readers:{},defaults:{LOCALRSS:'https://public.invalid'}},addEventListener(){}}});
-const files=['utilities','feature-plan','feature-loader','app-startup','service-catalog','service-preferences-state','service-preferences-workflow','account-state','session-lifecycle-workflow','session-lifecycle','service-preferences','service-preferences-view','editor-state','editor-switch'];
+const files=['session-source','utilities','feature-plan','feature-loader','app-startup','service-catalog','service-preferences-state','service-preferences-workflow','account-state','session-lifecycle-workflow','session-lifecycle','service-preferences','service-preferences-view','editor-state','editor-switch'];
 context.editorHandlers={};
 for(const name of files)vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),context);
 for(const name of ['startup-foundation','service-settings','discord-loading'])vm.runInContext(fs.readFileSync('tests/helpers/'+name+'-fixture.js','utf8'),context);
@@ -17,11 +17,11 @@ test.after(()=>console.log('Etherpad enablement shared assertions:',count));
 test('all256 account profiles retain order; guest entry remains common and eight-file runtime loads explicitly',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups),all=Array.from(plan.scripts);
  const types=['Mastodon','Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad'],counts=[9,5,9,3,6,10,13,8];
- assert.equal(all.length,389);assert.equal(plan.foundation.scripts.length,15);
+ assert.equal(all.length,386);assert.equal(plan.foundation.scripts.length,8);
  for(let mask=0;mask<256;mask++){
   const enabled=['gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate',...types.filter((_type,i)=>mask&(1<<i))],omitted=new Set(groups.filter(g=>g.onDemand||(g.accountType&&!enabled.includes(g.accountType))).flatMap(g=>g.scripts));
   assert.deepEqual(Array.from(plan.forAccountTypes(enabled).scripts),all.filter(url=>!omitted.has(url)));
-  assert.equal(plan.forAccountTypes(enabled).scripts.length,198+counts.reduce((n,c,i)=>n+(mask&(1<<i)?c:0),0));
+  assert.equal(plan.forAccountTypes(enabled).scripts.length,189+counts.reduce((n,c,i)=>n+(mask&(1<<i)?c:0),0));
  }
  const none=Array.from(plan.forAccountTypes([]).scripts);
  assert.ok(none.some(url=>url.startsWith('js/services/etherpad/etherpad_entry.js')));assert.ok(!none.some(url=>url.startsWith('js/services/etherpad/etherpad.js')));

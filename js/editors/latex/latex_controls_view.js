@@ -41,3 +41,24 @@ function createLatexControlsView(menu) {
         },
     };
 }
+
+function createLatexReaderView(container) {
+    const doc = container.ownerDocument || document, root = doc.createElement('section');
+    const source = doc.createElement('pre'); source.style.whiteSpace = 'pre-wrap'; source.setAttribute('aria-label','Read-only shared LaTeX source');
+    const notice = doc.createElement('p'); notice.textContent = 'Optional PDF export sends this source to texcompile.mooc.ca using your CList sign-in. Reading the shared source does not require sign-in.';
+    const render = doc.createElement('button'); render.className = 'btn btn-small'; render.textContent = 'Export PDF'; render.title = 'Generate an optional PDF export of the current source';
+    const status = doc.createElement('p'); status.className = 'feed-status-message'; status.setAttribute('aria-live','polite');
+    const feedback = doc.createElement('p'); feedback.className = 'error-message';
+    const download = doc.createElement('a'); download.textContent = 'Download PDF'; download.className = 'btn btn-small'; download.download = 'shared-document.pdf'; download.hidden = true;
+    root.append(source,notice,render,download,status,feedback); container.appendChild(root);
+    const current = () => root.isConnected && root.parentNode === container;
+    return { current,
+        bind: actions => { render.onclick = () => { if (current()) return actions.render(); }; },
+        source: text => { if (current()) source.textContent = text; },
+        freshness: text => { if (current()) status.textContent = text; },
+        busy: value => { if (current()) { render.disabled = value; if (value) feedback.textContent = ''; } },
+        pdf: url => { if (current()) { download.href = url; download.hidden = false; } },
+        error: error => { if (current()) feedback.textContent = error.message || String(error); },
+        destroy() { render.onclick = null; download.removeAttribute('href'); root.remove(); }
+    };
+}

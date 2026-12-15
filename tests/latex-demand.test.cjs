@@ -7,7 +7,7 @@ let count=0;for(const [name,run] of vm.runInContext('latexDemandCases',context))
 test.after(()=>console.log('LaTeX demand shared assertions:',count));
 test('production omits LaTeX scripts, retains explicit Collab dependency and late registration preserves native handler contracts',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups),latex=groups.find(group=>group.id==='latex');
- assert.equal(latex.onDemand,true);assert.equal(plan.scripts.length,389);assert.equal(plan.forAccountTypes([]).scripts.length,174);assert.equal(plan.forAccountTypes(null).scripts.length,261);
+ assert.equal(latex.onDemand,true);assert.equal(plan.scripts.length,386);assert.equal(plan.forAccountTypes([]).scripts.length,165);assert.equal(plan.forAccountTypes(null).scripts.length,252);
  const common=new Set(plan.forAccountTypes([]).scripts);assert.ok(latex.scripts.every(url=>!common.has(url)));
  assert.ok(groups.find(group=>group.id==='collab-core').scripts.every(url=>!common.has(url)));
  assert.deepEqual(latex.scripts.map(url=>url.split('?')[0]),Array.from(context.latexDemandDefinitions().find(group=>group.id==='latex').scripts));

@@ -109,3 +109,20 @@ test('progress and destination updates reduce to plain state without credentials
     assert.equal(operation.destinations[0].status, 'published'); assert.equal(operation.primaryUrl, result.primaryUrl);
     assert.equal(JSON.stringify(operation).includes('secret'), false);
 });
+
+
+test('announcement shortening preserves complete invitation proof at every destination',async()=>{
+ const f=fixture(),link='https://collab.test/share/id#key=complete-proof',calls=[];
+ f.request.requiredLink=link;f.request.content='Long introduction '.repeat(20)+link;
+ f.dependencies.publishers.Full={publish:async()=> 'https://post.test/other'};
+ f.dependencies.publishers.Short={publish:async(_,title,content)=>{calls.push(content);return 'https://short.test/post';}};
+ const outcome=await f.ctx.runPublishingWorkflow(f.request,f.dependencies);
+ assert.equal(outcome.destinations[1].status,'published');assert.ok(calls[0].includes(link));assert.ok(!calls[0].includes('https://post.test/other'));assert.ok(calls[0].length<=80);
+});
+test('missing or oversized invitation link fails before publishing',async()=>{
+ for(const content of ['link removed','long']){
+  const f=fixture();let writes=0;f.request.selectedAccountKeys=['short'];f.request.requiredLink=content==='long'?'https://collab.test/'+ 'x'.repeat(100):'https://collab.test/share/id#key=proof';f.request.content=content==='long'?f.request.requiredLink:content;
+  f.dependencies.publishers.Short={publish:async()=>{writes++;return 'unexpected';}};
+  const outcome=await f.ctx.runPublishingWorkflow(f.request,f.dependencies);assert.equal(writes,0);assert.equal(outcome.destinations[0].status,'failed');
+ }
+});

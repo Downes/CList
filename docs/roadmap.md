@@ -1,5 +1,86 @@
 # CList roadmap
 
+## Collab hosted editors reported deployed (2026-12-15)
+
+Claude reports standalone Slides and LaTeX source editing implemented and deployed;
+public capabilities independently advertise both. See [report review](ai/document-sharing-hosted-editors-report-review-2026-12-15.md).
+User confirms the hosted Share editing-link workflow;targeted policy/enforcement
+checks remain separately evidenced. Server changes reported committed/pushed. contentRevision
+metadata/export freshness and future DID-group grants remain separate follow-ups.
+Older hosted-tool entries below are historical,not current implementation status.
+
+
+## Startup efficiency phase closed locally (2026-12-15)
+
+Implementation and local validation through FS46/closing FS47 are complete.
+[Closing report](ai/startup-phase-close-2026-12-15.md):2435 Node tests and3 Python
+launcher tests pass;user browser/normal checks confirmed. Mount the updated site and
+verify production compression separately,then collect actual phone/5G results.
+Use those results to choose further optimizations;no further rollout in this phase.
+Deferred Load blank fresh-document behavior remains a separate functional follow-up.
+
+
+## Future OpenChart support (2026-12-15)
+
+Requested future support for [OpenChart](https://openchart.steamfield.io/), for
+charts, tables and maps defined by JSON specifications. Scope and integration
+approach remain to be planned; no implementation or new dependency added now.
+
+
+## Optional Markdown save after HTML editing (2026-12-14)
+
+Requested for later:when a document started as `.md` and was converted to HTML for
+editing (including an applicable Collab workflow),offer conversion back to Markdown
+on Save. Keep HTML saving available;make conversion explicit and preserve the source
+file unless an overwrite is explicitly chosen. Plan fidelity/unsupported formatting,
+original source provenance and editor/export routing before implementation. Separate
+from collaborative plain-text Markdown editing. Not implemented in current startup work.
+
+
+## Collaborative Markdown source editing (2026-12-14)
+
+Requested for later:collaboratively edit Markdown `.md` as plain-text source,
+preserving Markdown syntax rather than converting it to rich-text HTML. Reuse
+shared-document identity/invitations and service-owned lifecycle;review editor and
+server format support before implementation. Separate from the current explicit
+Markdown-to-HTML conversion into HTML/Collab. Not implemented in this slice.
+
+
+## Priority: fast guest-first startup (2026-12-13)
+
+Approved [AI plan and FS01–FS09 progress map](ai/fast-startup-plan.md), tracked
+independently of Collab SH work. FS01 source audit and user observational probe are
+ready;47 existing startup/pane/inventory Node checks pass. Cold/mobile timing is
+pending and no application startup behavior has changed. Prioritize HTML/shell CSS,
+working pane buttons, cheap session check, default Read, guest login or signed-in
+accounts, then foreground-priority background loading. Follow incremental gates.
+
+## Collab hosted tools — reader deployment reported; editing underway (2026-12-13)
+
+User requested future instructions for Claude to finish standalone server reading:
+Slides as a read-only presentation, LaTeX as live read-only source. PDF is strictly
+optional export. Reuse invitation contract/enforcement, including passive revoke/
+expiry checks; preserve server uncommitted work. CList reading for richtext, Slides
+and LaTeX and reading-link copying are already user-confirmed. Prepare the server
+implementation/test request at a later agreed step; nothing sent or deployed yet.
+
+## Shared-document follow-ups (2026-12-11)
+
+Invitation owner controls, rich-text reading, editing connections, Chat creation,
+account announcement composition and explicit public-stream publication are
+implemented. User confirmed public reading-link publication/inspection. Current
+workflow:[Sharing collaborative documents](document-sharing.md). Progress/evidence:
+[AI sharing map](ai/document-sharing-plan.md). The earlier deferred-sharing entry
+below is historical; its original symptoms are not current acceptance criteria.
+
+Remaining:Slides/LaTeX hosted tools; editing/Chat/Post invitation-holder forwarding;
+format-aware owner document opening; local-draft promotion/body/reference preservation
+and provider-sync coverage; public announcement retraction and wider DID/pagination
+support. Server invitation enforcement and remaining live workflow evidence are
+tracked separately from client mocks. Public links can be revoked for document
+access, but distributed announcement copies cannot be withdrawn.
+
+
 ## Collab document identification and empty records (2026-12-10)
 
 User wants recognizable saved titles and a way to tell what server documents
@@ -94,3 +175,35 @@ routing and provider selection remain unchanged.
   write replay. Do not silently switch providers or forward data to another server.
 - Any future access control must have a clearly defined scope. The experimental
   “Web relay” switch was removed at the user's request; it is not a current feature.
+
+
+Collab server handoff addition (2026-12-12):include explicit recorded format in
+authorized document-list rows so CList can show matching icons without per-row
+requests. Client preserves it now; absent/unknown legacy formats remain neutral.
+Do not infer or silently assign formats from IDs. Rich titles/previews/empty status
+remain part of the separate list-metadata follow-up.
+
+
+Collab format-list metadata request prepared for immediate Claude work (2026-12-12):
+[implementation/test/deployment handoff](ai/document-sharing-list-metadata-server-request.md).
+Owner list formats and safe legacy classification are scoped together. Hosted viewers
+remain a separate pending request. Deployment/user icon confirmation not yet received.
+
+
+Hosted viewer request/package prepared (2026-12-12):
+[Claude implementation and test request](ai/document-sharing-hosted-readers-server-request.md).
+Local handoff ZIP:outputs/collab-hosted-reader-handoff-2026-12-12.zip. Includes tested
+Slides renderer assets/source. Coordinate with active list-metadata server work;
+no deployment or hosted-viewer completion reported yet.
+
+
+2026-12-13 update:Claude reports hosted Slides/LaTeX source readers and list-format
+metadata deployed; agent confirmed public health/capabilities, not user documents.
+User has asked Claude directly to scope/implement hosted editing. See
+[report review](ai/document-sharing-hosted-readers-report-review-2026-12-13.md).
+User external-reader/icon checks and editing report remain outstanding; historical
+"handoff pending" notes below predate this update.
+
+2026-12-13 user confirmation:live document format icons display correctly and a
+standalone reading link works. Unknown icon changed to question mark; Slides to
+presentation board. Hosted editing report remains pending from Claude.

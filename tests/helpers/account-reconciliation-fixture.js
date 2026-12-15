@@ -9,6 +9,17 @@ function reconciliationFixture(){
     return {C,rows,install:accounts=>{C.accounts=accounts;},setToken:value=>{token=value;}};
 }
 const accountReconciliationCases=[
+    ['presentation-only reconciliation skips services but retains session guards',async check=>{
+        for(const stale of [false,true]){
+            const f=reconciliationFixture(),gate=reconciliationGate();let preparations=0;
+            f.C.startup={ensureAccountTypes:async()=>{preparations++;return true;}};
+            const run=reconcileAccountRecords(()=>gate.promise,f.install,()=>true,{prepareServices:false});
+            await reconciliationFlush();if(stale)f.setToken('replacement');gate.resolve(f.rows);
+            check(await run===!stale,'Presentation installation respects captured session');
+            check(preparations===0,'Presentation does not prepare service code');
+            check(stale?f.C.accounts.length===0:accountRegistryCurrent(),'Registry ownership preserved');
+        }
+    }],
     ['registration readiness precedes detached installation',async check=>{
         const f=reconciliationFixture(),gate=reconciliationGate();let installs=0;
         f.C.startup={ensureGroups:()=>gate.promise};const run=reconcileAccountRecords(async()=>f.rows,accounts=>{installs++;f.install(accounts);});

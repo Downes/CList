@@ -114,6 +114,7 @@
         return connectionPreparation ||= createLatexConnectionPreparation({
             capture: captureLatexConnectionTarget, current: currentLatexConnectionTarget,
             server: getCollabWsUrl, load: loadDeps,
+            prepareDocument: target => typeof prepareCollabOwnedDocument === 'function' ? prepareCollabOwnedDocument({...target,title:typeof target.titleValue === 'string' && target.titleValue.trim() ? target.titleValue.trim() : localPartOf(target.docId)}, 'latex') : null,
             expand: name => expandDocId(name, { namespace: 'latex' }),
             state: value => { window.CList.state.latexConnection = value },
         })
@@ -138,6 +139,7 @@
     // --- Connect to a collaborative document ---
 
     let resourceLifecycle = null
+    let invitationForwarding = null
     function latexResources() {
         return resourceLifecycle ||= createLatexResourceLifecycle({
             current: currentLatexResourceTarget, visible: () => currentEditor === 'latex',
@@ -146,6 +148,7 @@
             schedule: (callback, delay) => setTimeout(callback, delay), clear: timer => clearTimeout(timer),
             log: error => console.error('[LaTeX cleanup]', error),
             install: resource => {
+                invitationForwarding = null
                 controlsController?.invalidate()
                 cmView = resource?.editor || null
                 hocuspocusProvider = resource?.provider || null
@@ -156,8 +159,8 @@
             },
         })
     }
-    async function connectToDoc(docId, mode = 'edit', overrideWsUrl = null, current = null) {
-        const prepared = await latexPreparation().prepare({ docId, mode, wsUrl: overrideWsUrl, current })
+    async function connectToDoc(docId, mode = 'edit', overrideWsUrl = null, current = null, authorization = undefined) {
+        const prepared = await latexPreparation().prepare({ docId, mode, wsUrl: overrideWsUrl, current, authorization })
         prepared.color = '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0')
         return latexResources().start(prepared)
     }
@@ -231,7 +234,7 @@
         requiresAccount: false,
         visible:         () => typeof isRegistered === 'function' && isRegistered(),
 
-        initialize: async () => {
+        initialize: async (_account, options = {}) => {
             currentEditor = 'latex'
             injectStyles()
 
@@ -304,7 +307,7 @@
             if (currentDocId) {
                 // Re-activating after switching away — restore display title
                 setDocTitle(localPartOf(currentDocId))
-            } else if (!cmView) {
+            } else if (!cmView && !options.openingExistingDocument) {
                 // Fresh open — generate a slug and connect immediately.
                 const slug = generateDocSlug()
                 setDocTitle(slug)
@@ -313,7 +316,7 @@
                     await connectToDoc(target.docId, 'edit', null, target.current)
                 } catch (e) {
                     console.error('Failed to start LaTeX document:', e)
-                    if (e.code !== 'ExpiredCollabPreparation') showErrorModal('Could not start editor — check your network connection.', { title: 'Editor failed to start' })
+                    if (e.code !== 'ExpiredCollabPreparation') showErrorModal('Could not start editor: ' + (e.message || 'Unknown error.'), { title: 'Editor failed to start' })
                     return false
                 }
             }
@@ -321,13 +324,22 @@
             loadPredefinedContent('latex')
         },
 
-        getContent: () => { const source = captureControlSource(); return controlSourceCurrent(source, false, false) ? source.text : '' },
+        getContent: () => { if(!cmView || !resourceLifecycle?.owned())return ''; const source = captureControlSource(); return controlSourceCurrent(source, false, false) ? source.text : '' },
 
         // Which document (if any) this handler is currently connected to — used by
         // editors.js's editor-switch state park/restore to recognize "still the same
         // live document" and resync references from the Y.Map instead of restoring a
         // stale local snapshot. null when not connected (e.g. local-only, pre-title).
-        getSharing: () => {if(!resourceLifecycle?.owned()||!currentDocId||!currentWsUrl)return null;const source=captureControlSource();return {docId:source.docId,server:source.wsUrl,title:source.title,current:()=>controlSourceCurrent(source,false,false)};},
+        openSharedDocument: async (target, current = () => true, invitationLink = null) => {
+            if (!current()) return false
+            const resource = await connectToDoc(target.docId, target.mode, target.wsUrl, current, target.authorization)
+            if (!resource || !current()) return false
+            currentDocTitle = target.title || ''
+            setDocTitle(currentDocTitle || localPartOf(target.docId))
+            invitationForwarding = invitationLink ? createEditorInvitationForwarding(target,invitationLink,()=>resourceLifecycle?.snapshot() === resource && resourceLifecycle.owned()) : null
+            return true
+        },
+        getSharing: () => {if(invitationForwarding?.current())return invitationForwarding;if(resourceLifecycle?.snapshot()?.target?.authentication === 'invitation')return null;if(!resourceLifecycle?.owned()||!currentDocId||!currentWsUrl)return null;const source=captureControlSource();return {docId:source.docId,server:source.wsUrl,title:source.title,format:'latex',current:()=>controlSourceCurrent(source,false,false)};},
         getDocId: () => resourceLifecycle?.owned() ? currentDocId : null,
 
         // Rebuild the shared global reference list from this document's own clist_refs

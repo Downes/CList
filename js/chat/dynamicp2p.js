@@ -151,6 +151,8 @@ function _shareTitleFromReference(ref) { return prepareP2pItemShare(ref, '', '')
  * Returns true if at least one connection was open, false if no peers are connected.
  */
 window.sendCollabInvite = function(invite) { return getP2pShare().invite(invite); };
+/** @returns {CListChatInvitationReceipt} Local card and peer dispatch are independent. */
+window.sendCollabInviteReceipt = function(invite) { return getP2pShare().inviteReceipt(invite); };
 
 /**
  * Render a collab invite as a card in the chat panel.

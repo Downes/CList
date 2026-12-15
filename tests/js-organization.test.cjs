@@ -27,7 +27,7 @@ function localTarget(owner, url) {
     return file.startsWith('/') ? path.join(root, file.slice(1)) : path.resolve(root, path.dirname(owner), file);
 }
 
-test('all 410 owned scripts retain their filenames in the documented service/feature directories', () => {
+test('410 moved scripts retain their filenames; shared session-source is explicitly additive', () => {
     const entries = Object.entries(moves);
     assert.equal(entries.length, 410);
     assert.equal(new Set(entries.map(([, file]) => file)).size, 410);
@@ -37,23 +37,47 @@ test('all 410 owned scripts retain their filenames in the documented service/fea
         assert.ok(fs.statSync(path.join(root, destination)).isFile(), destination);
         assert.ok(!fs.existsSync(path.join(root, original)), 'retired flat path: ' + original);
     }
-    assert.deepEqual(ownedScripts().sort(), entries.map(([, file]) => file).sort());
+    assert.deepEqual(ownedScripts().sort(), [...entries.map(([, file]) => file),'js/core/session-source.js','js/core/script-loading.js','js/core/core-loading.js','js/core/core-loading-view.js'].sort());
     assert.deepEqual(fs.readdirSync(path.join(root, 'js')).filter(file => file.endsWith('.js')), []);
 });
 
-test('directory organization preserves every loading group, dependency, flag, script order and version', () => {
+test('directory policy preserves approved startup splits and FS30 reader prerequisites', () => {
     // Immutable pre-move policy snapshot deliberately keeps the original flat paths.
-    assert.deepEqual(manifest, before.map(group => ({...group, scripts: group.scripts.map(movedUrl)})));
+    const pathsOnly = groups => groups.map(group => ({...group, scripts: group.scripts.map(url => url.split('?')[0])}));
+    const expected=before.map(group=>({...group,scripts:group.scripts.map(movedUrl)}));
+    const authIndex=expected.findIndex(group=>group.id==='auth-onboarding'),auth=expected[authIndex];
+    assert.equal(auth.scripts.length,9);
+    expected.splice(authIndex,1,
+        {id:'auth-form',requires:[],scripts:[]},
+        {id:'auth-credentials',onDemand:true,requires:['auth-form','storage-account-data'],scripts:auth.scripts.slice(3,6)},
+        {id:'auth-post-login',onDemand:true,requires:['account-management'],scripts:auth.scripts.slice(6)},
+        {id:'auth-onboarding',onDemand:true,requires:['auth-form','auth-credentials','auth-post-login'],scripts:[]});
+    // FS30 keeps shared references but defers the editor framework from reader menus.
+    expected.find(group=>group.id==='reader-menus').requires=['references'];
+    const formats=expected.find(group=>group.id==='collections').scripts.shift();
+    assert.ok(formats.startsWith('js/collections/collection-formats.js'));
+    expected.find(group=>group.id==='local-pages-files').scripts.unshift(formats);
+    // FS41 keeps only catalog/storage early; deferred tools retain their relative order.
+    const storageIndex=expected.findIndex(group=>group.id==='storage-account-data');
+    const [storage]=expected.splice(storageIndex,1);expected.splice(1,0,storage);
+    for(const id of ['external-libraries','account-transfer','references'])delete expected.find(group=>group.id===id).foundation;
+    expected.find(group=>group.id==='mastodon-core').requires.push('navigation','translation-entry');
+    expected.find(group=>group.id==='bluesky').requires.push('navigation','translation-entry');
+    const early=[];for(const id of ['annotation-shared','annotation-context','navigation','translation-entry']){
+        const at=expected.findIndex(group=>group.id===id);early.push(expected.splice(at,1)[0]);
+    }
+    expected.splice(expected.findIndex(group=>group.id==='mastodon-core'),0,...early);
+    assert.deepEqual(pathsOnly(manifest), pathsOnly(expected));
     const context = vm.createContext({});
     vm.runInContext(read('js/core/feature-plan.js'), context);
     const plan = context.createFeaturePlan(manifest);
-    assert.equal(plan.scripts.length, 389);
-    assert.equal(plan.foundation.scripts.length, 15);
-    assert.equal(plan.forAccountTypes([]).scripts.length, 174);
-    assert.equal(plan.forAccountTypes(null).scripts.length, 261);
+    assert.equal(plan.scripts.length, 386);
+    assert.equal(plan.foundation.scripts.length, 8);
+    assert.equal(plan.forAccountTypes([]).scripts.length, 165);
+    assert.equal(plan.forAccountTypes(null).scripts.length, 252);
     const demand = manifest.filter(group => group.onDemand);
-    assert.equal(demand.length, 20);
-    assert.equal(demand.reduce((sum, group) => sum + group.scripts.length, 0), 128);
+    assert.equal(demand.length, 23);
+    assert.equal(demand.reduce((sum, group) => sum + group.scripts.length, 0), 134);
 });
 
 test('main and standalone HTML entry pages reference existing local scripts', () => {
@@ -82,7 +106,7 @@ test('moved source imports and JSDoc references resolve from their new file loca
             references++;
         }
     }
-    assert.equal(imports, 4, 'Collab, LaTeX, Slides mount and Slides recovery imports');
+    assert.equal(imports, 5, 'Collab, Slides reader, LaTeX, Slides mount and Slides recovery imports');
     assert.ok(references > 0, 'shared JSDoc references inspected');
 });
 

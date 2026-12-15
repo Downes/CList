@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>FS13 staged core downloads</title>
+<style>body{font:16px system-ui;margin:24px}pre{white-space:pre-wrap}</style>
+<h1>Staged core downloads</h1>
+<p>Shared loader checks plus real local test-script downloads held behind a paint gate. No login, storage or service writes. This fixture checks ordering and request gating, not network speed.</p>
+<pre id="result">Checking…</pre>
+<script>window.CList={state:{lookaheadEffects:[]},ui:{}};</script>
+<script src="../js/core/feature-plan.js?v=2026-12-13.13"></script>
+<script src="../js/core/feature-loader.js?v=2026-12-14.31"></script>
+<script src="../js/core/script-loading.js?v=2026-12-13.13"></script>
+<script src="../js/core/core-loading.js?v=2026-12-14.28"></script>
+<script src="../js/core/app-startup.js?v=2026-12-14.33"></script>
+<script src="helpers/core-loading-fixture.js?v=2026-12-14.33"></script>
+<script>
+(async()=>{
+ let count=0;const result=document.getElementById('result'),check=(ok,label)=>{if(!ok)throw Error(label);count++;};
+ try{
+  for(const[name,run]of coreLoadingCases)await run((ok,label)=>check(ok,name+': '+label));
+  const hinted=[],gate=coreLoadingGate(),marks=[],urls=['first','second','third'].map(name=>'helpers/lookahead-'+name+'.js?v=2026-12-13.13');
+  const native=createCoreBootstrap({scripts:()=>urls,paint:()=>gate.promise,loadScript:loadStartupScript,preloadScript:url=>{const release=preloadStartupScript(url);if(release)hinted.push(url);return release;},
+   mark:name=>marks.push(name),complete(){},view:{loading(){},failure(error){throw error;}}});
+  const running=native.start();await coreLoadingFlush();
+  const tags=()=>[...document.querySelectorAll('script[src]')].filter(node=>urls.some(url=>node.src===new URL(url,location.href).href));
+  check(tags().length===0,'No late script insertion before paint gate');
+  check(!performance.getEntriesByType('resource').some(entry=>urls.some(url=>entry.name===new URL(url,location.href).href)),'No late resource download before paint gate');
+  check(CList.state.lookaheadEffects.length===0,'No late effects before paint gate');
+  check(hinted.length===0,'No preload before core paint opportunity');
+  gate.resolve();check(await running===true,'Native staged core finishes');
+  check(CList.state.lookaheadEffects.join(',')==='first,second,third','Native execution order');
+  check(CList.state.lookaheadEffects.length===3,'Each native effect appears once');
+  check(marks.join(',')==='corePaintGateStart,corePaintGateReady,coreDownloadStart,coreDownloadReady','Native download stage marks');
+  check(await native.start()===true&&tags().length===3,'Completed core never inserts scripts again');
+  const supports=document.createElement('link').relList?.supports?.('preload');
+  check(!supports||hinted.length===2,'Supported native lookahead covers only next two scripts');
+  check(![...document.querySelectorAll('link[rel="preload"]')].some(node=>urls.some(url=>node.href===new URL(url,location.href).href)),'Native hints released after acceptance');
+  result.textContent='PASS: '+count+' checks';
+ }catch(error){result.textContent='FAIL: '+error.message+'\n'+error.stack;}
+})();
+</script>

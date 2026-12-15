@@ -591,3 +591,31 @@ do not close newer panels. Pending service prompts survive destination-list
 rebuilds so their explicit Overwrite/Cancel controls can still settle the request. The controller does not automatically repeat writes.
 Service export/account/content capture and service-specific forms remain in each
 saver module; this boundary does not cancel their internal asynchronous work.
+
+
+## Sharing a collaborative document through Post
+
+In a document's Share panel, choose the reading or editing link and Post. CList opens
+an announcement draft above the document, then uses the normal account picker and
+Publish controls. Cancel restores the document. The announcement does not inherit
+its private tags, references, reply targets or local saved-page identity.
+
+Long announcements retain the entire invitation link. If the link itself is too
+long for a destination, that destination reports a failure without posting a broken
+link. Destination results remain separate. Partial results keep the announcement
+open; review them before another action. CList does not automatically repeat posts.
+
+
+## Publish a document invitation to your public stream
+
+Choose Public stream beside the selected reading or editing invitation in Share.
+Pick a CListBin destination, enter a message and choose Publish publicly. Anyone
+reading the public stream can obtain that invitation; this is not followers-only.
+The existing public pages outbox also retains its earlier published page entries.
+For a first stream, use Me -> Update DID to advertise the outbox to followers.
+
+Publication and saving discovery settings have separate results. Check published
+stream reads the result without posting again. If offered, Save stream settings
+repairs metadata without another upload. Update existing stream rebuilds known
+catalog resources from the saved source and cannot create replacements. Revoking
+the invitation stops its document access; it does not remove public announcements.

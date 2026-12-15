@@ -18,12 +18,26 @@ function createCollabConnectionPreparation(deps) {
             pending++; state();
             try {
                 assertCurrent();
+                const authorization = options.authorization === undefined ? undefined : options.authorization && { ...options.authorization };
+                if (authorization !== undefined && (!authorization || authorization.kind !== 'invitation' ||
+                    !['read','edit'].includes(authorization.role) || typeof authorization.token !== 'string' ||
+                    !authorization.token.startsWith('clist-invite-v1:') || options.local))
+                    throw Error('Invalid document invitation authorization.');
+                const mode = options.mode || (authorization?.role === 'read' ? 'read' : 'edit');
+                if (!['read','edit'].includes(mode) || (authorization?.role === 'read' && mode === 'edit'))
+                    throw Error('This document invitation does not allow editing.');
                 const wsUrl = options.local ? null : (options.wsUrl || await deps.server()); assertCurrent();
                 const modules = await deps.load(); assertCurrent();
-                operation.phase = 'ready';
-                return { ...snapshot, local: !!options.local, docId: options.docId, mode: options.mode || 'edit', wsUrl, modules,
-                    token: snapshot.token || 'anonymous', username: snapshot.username && snapshot.username !== 'none' ? snapshot.username : 'Anonymous',
+                const target = { ...snapshot, local: !!options.local, docId: options.docId, mode, wsUrl, modules,
+                    authentication: authorization ? 'invitation' : 'account', accountToken: snapshot.token || 'anonymous',
+                    token: authorization ? authorization.token : snapshot.token || 'anonymous',
+                    username: snapshot.username && snapshot.username !== 'none' ? snapshot.username : 'Anonymous',
                     assertCurrent };
+                if (!target.local && !authorization && deps.prepareDocument) {
+                    target.document = await deps.prepareDocument(target, options); assertCurrent();
+                }
+                operation.phase = 'ready';
+                return target;
             } catch (error) { operation.phase = 'error'; throw error; }
             finally { pending--; state(); }
         }
