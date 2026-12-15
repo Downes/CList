@@ -1,5 +1,15 @@
 # CList roadmap
 
+## Collab hosted editors reported deployed (2026-12-15)
+
+Claude reports standalone Slides and LaTeX source editing implemented and deployed;
+public capabilities independently advertise both. See [report review](ai/document-sharing-hosted-editors-report-review-2026-12-15.md).
+User confirms the hosted Share editing-link workflow;targeted policy/enforcement
+checks remain separately evidenced. Server changes reported committed/pushed. contentRevision
+metadata/export freshness and future DID-group grants remain separate follow-ups.
+Older hosted-tool entries below are historical,not current implementation status.
+
+
 ## Startup efficiency phase closed locally (2026-12-15)
 
 Implementation and local validation through FS46/closing FS47 are complete.

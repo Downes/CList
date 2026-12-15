@@ -1,5 +1,13 @@
 # Shared documents: AI implementation plan and progress
 
+Current review2026-12-15:[hosted editor report review](document-sharing-hosted-editors-report-review-2026-12-15.md).
+Claude reports Slides/LaTeX editing deployed with105 server tests and isolated browser
+checks. Independent public health/capabilities confirm advertised all-format support;
+user confirms the hosted Share editing-link workflow;targeted policy/enforcement
+checks retain separate evidence. No CList runtime change needed
+from report review. Startup phase is closed separately;do not reopen its optimization.
+
+
 Updated2026-12-12. The adopted contract, server handoff and incremental client
 implementation are recorded below. User confirmed invitation opening, Chat workflows,
 announcement Cancel, Following and public reading-link publication/stream inspection.
@@ -55,7 +63,7 @@ Initial follower retrieval on opening/refresh; background polling/push is separa
 | SH03 | deployed; capabilities/API confirmed; passive-reader timer fix reported deployed;API states5-second bound;protocol test report not supplied | Server-enforced role-bound invitations, expiry/revocation/active sessions, hosted-editor policy and versioned legacy isolation; typed grant boundary ready for future DID groups, group support explicitly disabled now. |
 | SH02a | client preparation complete:42 focused Node pass;user browser PASS21 | Explicit formats, detached descriptor, private syntactic invitation parse and Web Crypto proof. Server protocol/Share behavior not activated. |
 | SH03a | complete:31 focused Node pass;user browser PASS36 | Validate/publicly read actual server capability shape; explicit404 legacy only, no credential forwarding or error/schema downgrade. Exact API handoff received;owner/invitation integration recorded below. |
-| SH04 | partial:CList readers confirmed; hosted readers reported deployed/tested; user hosted check pending; Claude implementing editing | Type-aware CList read/edit dispatch and hosted equivalents; read goes to reader/presenter/rendered output, never an editable connection. |
+| SH04 | CList and hosted Share editing-link workflow user confirmed;105 server checks reported;public capabilities confirmed;targeted policy/concurrency evidence separate | Type-aware CList read/edit dispatch and hosted equivalents; read goes to reader/presenter/rendered output, never an editable connection. |
 | SH05 | owner v1 panel user browser/normal confirmed; toolbar correction confirmed | Unified Share interface:document/access/link/announcement choices, active Chat captured centrally, explicit preparation of local-only documents. Settings checks never invoke Post. |
 | SH05a | complete:74 focused Node pass; user PASS:33 and Share confirmed | Retain local CRDT/body/references through first Share; staged editor handoff and source ownership, guarded new owner metadata. |
 | SH06 | complete:user PASS2 fixtures and main/pop-out Open in CList confirmed | Actionable document cards in main/pop-out Chat, consistent across editors; truthful sent/not-sent results and provider capability boundaries. |
@@ -1237,3 +1245,22 @@ Reload Load -> Collab documents to check appearance. Optional affected fixture:
 https://localhost:51888/tests/collab-document-icons.browser.html?v=2026-12-13.2
 Expected PASS:8 checks. Final visual preference confirmation pending; no full-suite
 rerun for icon-only change. Hosted editing remains Claude's independent task.
+
+## Hosted editor completion review — 2026-12-15
+
+Reviewed Claude's2026-12-13 report against adopted contract;see linked review above.
+Reuse/roles/availability distinction align. Public GET health/capabilities confirmed
+all3 hosted editors without touching documents. Existing client capability handling
+needs no code change. Server tests/browser observations remain maintainer evidence;
+no agent browser runs or production writes. contentRevision,groups,service resource
+limits and server Git checkpoint remain distinct follow-ups. User production smoke
+for Slides/LaTeX edit links,two-way updates,read-only links and hosted policy pending.
+
+## Hosted Share workflow accepted — 2026-12-15
+
+User confirms people outside CList can use the Share editing invitation in the
+hosted editor. User reports server changes committed/pushed. Basic hosted editing
+integration accepted; no additional client code required. Specific policy toggles,
+revocation/expiry and exhaustive concurrency are not newly claimed user tests.
+Client report-review/progress updates included in requested push;server repository
+commit is separate. Other deferred sharing work remains recorded above.
