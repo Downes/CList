@@ -6,6 +6,9 @@ AI coding tools must begin each coding session with
 [CList first principles for AI](ai/first-principles.md), the compact design context
 derived from the [full article](first-principles-for-learning.md).
 
+Future integrations must follow [Service loading guidance for AI](ai/service-loading.md)
+to preserve startup optimization; see also [Adding a service](adding-a-service.md).
+
 Account-aware JavaScript loading is planned in the
 [AI implementation plan and progress map](ai/selective-loading-plan.md).
 Current startup behaviour remains documented in [Startup sequence](startup.md).

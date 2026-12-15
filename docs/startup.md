@@ -1,5 +1,7 @@
 # Startup sequence
 
+For new services and loading changes, follow [Service loading guidance for AI](ai/service-loading.md). It defines group tagging, dependency audits, scoped reader opt-in and validation requirements.
+
 ## Startup efficiency phase closed locally — 2026-12-15
 
 User directed closure rather than further optimization. Closing Node regression:

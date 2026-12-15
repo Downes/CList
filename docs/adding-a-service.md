@@ -1,5 +1,13 @@
 # Adding a Service to CList
 
+## Current loading requirements
+
+Read [Service loading guidance for AI](ai/service-loading.md) before integration.
+It is the current policy for preserving guest-first startup, account discovery,
+account-aware groups and audited reader opt-ins. Older dated checkpoint notes below
+are historical; their eager-loading instructions and counts are not current guidance.
+
+
 ## S09f9e Annotate service control - user validation pending (2026-12-08)
 
 Implemented the approved complete native Annotate policy using existing shared service
@@ -149,8 +157,10 @@ The `window.CList` namespace is declared in an inline `<script>` in `index.html`
 Feature scripts are listed in the grouped `app-feature-scripts` JSON manifest in
 `index.html`. Add modules to a group's `scripts` array and declare registration
 prerequisites in `requires`. Preserve all-groups ordering; avoid making optional
-action cross-calls unconditional dependencies. S03 still requests every group after
-shell/session paint. `interface.js` remains last in the shell list. See [Startup sequence](startup.md).
+action cross-calls unconditional dependencies. Account-dependent groups declare
+`accountType`; optional account-independent tools use `onDemand`. Idle guest startup
+does not load the full feature manifest. `interface.js` remains last in the core shell
+list. See [Startup sequence](startup.md) and the loading guidance linked above.
 
 Account recognition is now independent of runtime schemas. Add a type/label/icon
 descriptor to `js/core/service-catalog.js` for a built-in integration. Trusted extensions
@@ -159,13 +169,14 @@ account discovery; duplicate registrations throw. Schema-only custom integration
 must add this metadata registration. Reader-only keys/search providers are not
 automatically account types. Catalogue metadata does not enable a service or
 provide its runtime handler; schemas, hooks and existing registry dispatch remain
-the execution/form contracts. S03 retains eager loading of every existing module.
+the execution/form contracts. Catalog `readerGroup` is an audited opt-in for scoped
+reader readiness, not a field read from stored accounts.
 
 ---
 
 ## File layout
 
-Start with `js/myservice.js`; subdivide larger services using `service_feature.js`, such as `mastodon_publish.js`. Keep registration scoped to the relevant service. Existing modules use both IIFE registrations and direct registry assignments; reuse the surrounding module's pattern.
+Start with `js/services/myservice/myservice.js`; subdivide larger services using `service_feature.js`, such as `mastodon_publish.js`. Keep registration scoped to the relevant service. Existing modules use both IIFE registrations and direct registry assignments; reuse the surrounding module's pattern.
 
 ```javascript
 // 1. Account schema
@@ -563,22 +574,19 @@ platform publisher, or replace destination permission checks. See
 
 ## 6. Wiring it up
 
-### Add the script tag to `index.html`
+### Declare manifest groups in `index.html`
 
-Add your `<script>` tag in the appropriate group — social services go in the "Social Media" block, publishing targets after "Posts":
-
-```html
-<script src="js/myservice.js" defer></script>
-```
-
-`interface.js` (the last script) must remain last.
+Add service URLs to `app-feature-scripts` JSON, with `accountType` and real `requires`
+dependencies. Keep optional service code out of eager script tags and `app-core-scripts`.
+Split setup/reader responsibilities where appropriate; use the shared loader and
+registry dispatch. See the [loading guide](ai/service-loading.md) for group examples,
+partial-reader opt-in, ordering and validation requirements.
 
 ### Version-busting
 
-Add `?v=N` when you want to force a cache refresh for already-deployed users:
-```html
-<script src="js/myservice.js?v=2" defer></script>
-```
+Version URLs in the manifest, for example
+`js/services/myservice/myservice.js?v=2026-12-15.1`. Update direct standalone/test
+references when affected. No second eager script tag should request the same module.
 
 ---
 
@@ -689,16 +697,18 @@ Discord delegates to `context.getAccountFlow('Discord').manageChannels(...)`.
 LocalRSS passes `context.root` to its existing OPML control. Generic code should
 not add service-name branches for these operations.
 
-Load the service account script with `defer` after its main service script in
-`index.html`. Registration must complete before account panels are opened.
+List the service account module after its required modules in its account-tagged
+manifest group. Existing account action readiness prepares forms/factories before use;
+saved account listing must not wait for every service implementation.
 Blogger and WordPress keep their factories in their existing small modules.
 The new account modules do not replace service schemas, publishers, or readers.
 
 Run `node --test tests/account-flows.test.cjs tests/account-state.test.cjs tests/account-panel.test.cjs` after changing these interfaces.
 
 
-The deferred core loading order is `account-state.js`, `account-form.js`,
-`account-panel.js`, then `kvstore.js`. The panel's existing global entry point
+Account data operations live in the storage-account-data group; form/panel code is
+in account-management. `kvstore.js` is core and tolerates initially absent feature
+registrations. Follow the actual manifest rather than the historical flat order. The panel's existing global entry point
 `kvstoreAccountsPanel()` is retained. The single Back navigation listener in
 `kvstore.js` uses the current panel context; panel creation does not install
 additional global listeners.

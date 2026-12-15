@@ -11,6 +11,12 @@ At the start of every coding session, before planning or changing code, read
 [CList first principles for AI](docs/ai/first-principles.md). Preserve this design
 intent; distinguish principles from implemented guarantees.
 
+Before integrating a new service or changing feature loading, read
+[Service loading guidance for AI](docs/ai/service-loading.md). Keep service code out
+of eager/core/foundation startup; use the existing manifest, catalog and guarded
+readiness paths. Partial-reader opt-in requires an audited dependency closure and
+tests with unrelated runtime unavailable.
+
 For account-aware script loading, follow the incremental
 [plan and progress map](docs/ai/selective-loading-plan.md).
 
