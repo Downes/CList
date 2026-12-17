@@ -53,3 +53,13 @@ test('existing DID panel mounts extracted reads and retains checkbox/write compa
  const root=f.ctx.createDidManagementPanel();await new Promise(resolve=>setImmediate(resolve));assert.match(root.querySelector('#did-status').textContent,/did:web:/);
  assert.equal(root.querySelector('#did-btn').textContent,'Regenerate Key');assert.equal(root.querySelector('#public-accounts-section').style.display,'');assert.equal(root.querySelector('#account-list').querySelector('input').dataset.key,'account');assert.equal(typeof root.querySelector('#did-update-btn').onclick,'function');
 });
+
+test('View DID document persists independently of update feedback and clears for missing/local identity',()=>{
+ const f=fixture(),root=f.ctx.createDidManagementView();vm.runInContext(read('did-update-view'),f.ctx);
+ const view=f.CList.ui.didIdentity;view.status(root,{kind:'published',id:'did:web:fixture',url:'https://store.invalid/users/alice/did.json',alsoKnownAs:[]});
+ const links=root.querySelector('#did-document-links'),link=links.querySelector('a');assert.equal(link.href,'https://store.invalid/users/alice/did.json');assert.equal(links.hidden,false);assert.equal(root.querySelector('#did-status').querySelector('a'),null);
+ f.CList.ui.didUpdate.result(root,{published:true,entries:[{saved:true}],warnings:[]});assert.equal(links.querySelector('a'),link);assert.match(root.querySelector('#did-status').textContent,/published/);
+ f.CList.ui.didUpdate.error(root,Error('fixture rejected'));assert.equal(links.querySelector('a'),link);assert.equal(links.hidden,false);
+ view.status(root,{kind:'missing',local:false});assert.equal(links.hidden,true);assert.equal(links.querySelector('a'),null);
+ view.status(root,{kind:'local',didKey:'did:key:fixture'});assert.equal(links.hidden,true);assert.equal(links.querySelector('a'),null);
+});

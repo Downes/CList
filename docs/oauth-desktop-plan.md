@@ -204,3 +204,11 @@ The plan is efficient. Specific notes:
 ---
 
 *Recorded 2026-05-11. Status: implemented. The frontend modules are `js/accounts/oauth-config.js`, `js/accounts/oauth-client.js`, and `js/accounts/oauth-strategies.js`, and the launcher is `launcher.py`. The sections above record the original design; the code is the reference for current behavior.*
+
+## ORCID direct identity flow - 2026-12-15
+
+ORCID association is browser-only and requires no launcher/proxyp token exchange,
+environment secret or new server route. Experimental ORCID launcher code was removed.
+The desktop launcher serves the same static callback as hosted CList. Public client
+configuration and registered callback URIs remain provider requirements.
+See docs/ai/orcid-association-scope.md for the current plan.

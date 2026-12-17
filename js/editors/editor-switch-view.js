@@ -74,6 +74,8 @@ window.CList.ui.editorSwitch = {
     prepare(handler, editorType) {
         const root = window.CList.ui.view.writePaneContent;
         if (!root) throw new Error('Write pane not found — please reload the page.');
+        const integratedToolbar=root.classList.contains('editor-integrated-toolbar');
+        root.classList.toggle('editor-integrated-toolbar',handler.integratedToolbar===true);
         const chrome = ['write-tags', 'write-title-row', 'write-format', 'editor-menu']
             .map(id => document.getElementById(id)).filter(Boolean)
             .map(element => ({ element, display: element.style.display, value: element.value,
@@ -96,6 +98,7 @@ window.CList.ui.editorSwitch = {
         const previous = Array.from(root.children).map(child => [child, child.style.display]);
         for (const [child] of previous) child.style.display = 'none';
         return () => {
+            root.classList.toggle('editor-integrated-toolbar',integratedToolbar);
             for (const child of root.children) child.style.display = 'none';
             for (const [child, display] of previous) child.style.display = display;
             for (const { element, display, value, nodes } of chrome) {

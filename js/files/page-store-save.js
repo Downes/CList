@@ -71,6 +71,7 @@ function saveLocalPage() {
                 if (typeof handler?.getContent !== 'function') throw Error('This editor cannot provide content for a local save.');
                 const captured = {page,handler,store,owner:owner(),docId:handler.getDocId?.() || null,
                     read:handler.getContent.bind(handler),write:store.save.bind(store)};
+                if(typeof handler.getNativeContent==='function')captured.read=async()=>{const native=await handler.getNativeContent();if(typeof native?.type!=='string'||typeof native.value!=='string')throw Error('Invalid native editor snapshot.');captured.request.contentType=native.type;return native.value;};
                 /** @type {CListNativePageSaveRequest} */
                 captured.request = {id:page?.kind === 'local-page' ? page.id : undefined,
                     revision:page?.kind === 'local-page' ? page.revision : undefined,

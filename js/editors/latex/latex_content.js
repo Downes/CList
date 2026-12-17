@@ -11,7 +11,7 @@ function createLatexContentController(deps) {
             assert(); if (source.mode === 'read' || source.editor.state.readOnly) throw new Error('This LaTeX document is read-only.');
             const { change, reference } = prepare(source);
             assert();
-            if (change?.insert) { source.editor.dispatch({ changes: change, selection: { anchor: change.from + change.insert.length } }); inserted = true; }
+            if (change && (change.insert || change.to > change.from)) { source.editor.dispatch({ changes: change, selection: { anchor: change.from + change.insert.length } }); inserted = true; }
             if (!deps.current(source)) return false;
             if (reference) {
                 deps.push(reference); if (!deps.current(source)) return false;
@@ -35,6 +35,10 @@ function createLatexContentController(deps) {
                 return { change: { from: range.from, to: range.to, insert }, reference: captured };
             });
         },
+        replace(value) { return action(source=>{
+            if(typeof value!=='string')throw Error('LaTeX source must be text.');
+            return {change:{from:0,to:source.editor.state.doc.toString().length,insert:value}};
+        }); },
         bibliography() { return action(source => {
             const block = latexBibliography(deps.references()); if (!block) throw new Error('No references to insert yet.');
             return { change: latexBibliographyChange(source.editor.state.doc.toString(), source.editor.state.selection.main, block) };

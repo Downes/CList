@@ -63,7 +63,7 @@ window.CList.ui.collectionBrowser = {
             wrapper.appendChild(row); view.root.appendChild(wrapper);
         }
         if (model.load) {
-            const back = document.createElement('button'); back.className = 'btn btn-secondary'; back.textContent = 'Back'; back.onclick = actions.back;
+            const back = document.createElement('button'); back.className = 'btn btn-secondary'; back.textContent = '← Back'; back.onclick = actions.back;
             view.root.appendChild(back);
         } else {
             view.imports = document.createElement('div'); view.root.appendChild(view.imports);
@@ -78,7 +78,7 @@ window.CList.ui.collectionBrowser = {
             const button = document.createElement('button'); button.className = 'clist-action-btn' + extra; button.title = label;
             button.innerHTML = `<span class="material-icons md-18 md-light">${symbol}</span>`; button.onclick = callback; container.appendChild(button); return button;
         };
-        icon(left, 'Back to collections', 'arrow_back', actions.back);
+        const back = document.createElement('button'); back.className = 'btn-small btn-interior'; back.textContent = '← Back'; back.onclick = actions.back; left.appendChild(back);
         const count = document.createElement('span'); count.className = 'saved-collection-count';
         count.textContent = `${col.items.length} item${col.items.length === 1 ? '' : 's'}`; left.appendChild(count);
         const title = document.createElement('h3'); title.className = 'collection-detail-title'; title.textContent = col.name || col.title;

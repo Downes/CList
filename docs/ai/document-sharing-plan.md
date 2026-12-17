@@ -1,5 +1,9 @@
 # Shared documents: AI implementation plan and progress
 
+Multi-file LaTeX is a new, separate [LP implementation plan](latex-project-plan.md).
+Its project-model/compiler/hosted-editor changes are planned,not part of the confirmed
+single-source hosted-editing implementation described here.
+
 Current review2026-12-15:[hosted editor report review](document-sharing-hosted-editors-report-review-2026-12-15.md).
 Claude reports Slides/LaTeX editing deployed with105 server tests and isolated browser
 checks. Independent public health/capabilities confirm advertised all-format support;

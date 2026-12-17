@@ -44,6 +44,7 @@ import shutil
 import socket
 import argparse
 import time
+import tempfile
 
 
 # ---------------------------------------------------------------------------
@@ -53,7 +54,11 @@ import time
 def parse_args():
     parser = argparse.ArgumentParser(description='CList desktop launcher')
     parser.add_argument('--kvstore', default=None, help='kvstore base URL')
+    parser.add_argument('--check-local-hostname', action='store_true', help='check offline hostname mapping without making changes')
+    parser.add_argument('--setup-local-hostname', action='store_true', help='one-time offline localhost.mooc.ca hosts setup (requests administrator permission)')
+    parser.add_argument('--setup-local-hostname-worker', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--check-localrss', action='store_true', help='check bundled dependencies without starting services')
+    parser.add_argument('--host', choices=('localhost', 'localhost.mooc.ca'), default='localhost', help='local browser hostname (ORCID: localhost.mooc.ca)')
     parser.add_argument('--port', type=int, default=None, help='override the fixed port')
     return parser.parse_args()
 
@@ -68,6 +73,7 @@ def get_base_dir():
 # Fixed port so localStorage (login state, tour flag, etc.) persists across restarts.
 # Power users can override with --port.
 DEFAULT_PORT = 51888
+TLS_NAMES = ('localhost', 'localhost.mooc.ca', '127.0.0.1', '::1')
 
 
 def is_clist_running(base_url):
@@ -317,18 +323,55 @@ def setup_tls(certs_dir):
     if system == 'Windows':
         _install_ca_firefox_windows(mkcert)
 
-    # Generate the cert for localhost / 127.0.0.1.
-    result = subprocess.run([
-        mkcert,
-        '-cert-file', certfile,
-        '-key-file',  keyfile,
-        'localhost', '127.0.0.1',
-    ], capture_output=True)
-
-    if result.returncode != 0 or not os.path.exists(certfile):
-        return None
-
+    # Stage and validate before touching an existing certificate/key pair.
+    with tempfile.TemporaryDirectory(prefix='clist-tls-', dir=certs_dir) as staged:
+        next_cert = os.path.join(staged, 'localhost.pem')
+        next_key = os.path.join(staged, 'localhost-key.pem')
+        result = subprocess.run([
+            mkcert, '-cert-file', next_cert, '-key-file', next_key, *TLS_NAMES,
+        ], capture_output=True)
+        if result.returncode != 0 or not certificate_covers(next_cert, next_key):
+            return None
+        backups = []
+        try:
+            for destination in (certfile, keyfile):
+                backup = destination + '.previous'
+                exists = os.path.exists(destination)
+                if exists:
+                    shutil.copy2(destination, backup)
+                backups.append((destination, backup, exists))
+            os.replace(next_cert, certfile)
+            os.replace(next_key, keyfile)
+        except OSError:
+            for destination, backup, existed in backups:
+                if existed:
+                    shutil.copy2(backup, destination)
+                elif os.path.exists(destination):
+                    os.remove(destination)
+            raise
     return certfile, keyfile
+
+
+def certificate_covers(certfile, keyfile, hosts=('localhost', 'localhost.mooc.ca')):
+    """Inspect SAN/expiry and load the pair without contacting a server or CA.
+
+    CPython's bundled SSL decoder avoids a new certificate parsing dependency.
+    Trust is still checked by the browser; this is not a trust-store validation.
+    """
+    try:
+        cert = ssl._ssl._test_decode_cert(certfile)
+        names = {value for kind, value in cert.get('subjectAltName', ()) if kind == 'DNS'}
+        if not set(hosts).issubset(names):
+            return False
+        now = time.time()
+        if ssl.cert_time_to_seconds(cert['notAfter']) <= now + 86400:
+            return False
+        if ssl.cert_time_to_seconds(cert['notBefore']) > now:
+            return False
+        ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(certfile, keyfile)
+        return True
+    except (OSError, ValueError, KeyError, ssl.SSLError):
+        return False
 
 
 def get_or_create_certs():
@@ -340,10 +383,20 @@ def get_or_create_certs():
     certfile  = os.path.join(certs_dir, 'localhost.pem')
     keyfile   = os.path.join(certs_dir, 'localhost-key.pem')
 
-    if os.path.exists(certfile) and os.path.exists(keyfile):
+    if certificate_covers(certfile, keyfile):
         return certfile, keyfile
-
-    return setup_tls(certs_dir)
+    try:
+        result = setup_tls(certs_dir)
+        if result:
+            return result
+    except OSError as error:
+        print(f'Could not update the local CList certificate: {error}', file=sys.stderr)
+    # Keep an existing usable localhost installation running after an upgrade failure.
+    if certificate_covers(certfile, keyfile, ('localhost',)):
+        print('Certificate update unavailable. localhost.mooc.ca requires a new certificate; '
+              'the existing localhost certificate is retained.', file=sys.stderr)
+        return certfile, keyfile
+    return None
 
 
 def print_linux_tls_instructions():
@@ -354,7 +407,7 @@ def print_linux_tls_instructions():
     print('To enable HTTPS and unlock providers that require it (e.g. WordPress):')
     print('  1. Install mkcert: https://github.com/FiloSottile/mkcert#installation')
     print('  2. mkcert -install')
-    print(f'  3. mkcert -cert-file "{certfile}" -key-file "{keyfile}" localhost 127.0.0.1')
+    print(f'  3. mkcert -cert-file "{certfile}" -key-file "{keyfile}" localhost localhost.mooc.ca 127.0.0.1 ::1')
     print('  4. Relaunch CList.')
 
 
@@ -469,7 +522,7 @@ class CListHandler(http.server.SimpleHTTPRequestHandler):
         else:
             self.send_error(404, 'Not found')
 
-    def do_DELETE(self):
+    def _route_proxy_request(self):
         path = self.path.split('?')[0]
         if path.startswith(KVSTORE_PREFIX + '/') or path == KVSTORE_PREFIX:
             self._handle_kvstore_proxy()
@@ -478,25 +531,23 @@ class CListHandler(http.server.SimpleHTTPRequestHandler):
         else:
             self.send_error(404, 'Not found')
 
-    def do_OPTIONS(self):
-        path = self.path.split('?')[0]
-        if path.startswith(KVSTORE_PREFIX + '/') or path == KVSTORE_PREFIX:
-            self._handle_kvstore_proxy()
-        elif path.startswith(PROXY_PREFIX + '/') or path == PROXY_PREFIX:
-            self._handle_generic_proxy()
-        else:
-            self.send_error(404, 'Not found')
+    # Both proxy transports already forward self.command and the captured body.
+    # HTTPServer dispatch needs each supported verb registered explicitly.
+    do_PUT = _route_proxy_request
+    do_PATCH = _route_proxy_request
+    do_DELETE = _route_proxy_request
+    do_OPTIONS = _route_proxy_request
 
     def _serve_runtime_config(self):
         """Return a JS snippet that sets window._launcherConfig and installs a kvstore fetch proxy."""
-        proxy_base = json.dumps(BASE_URL + KVSTORE_PREFIX)
+        proxy_path = json.dumps(KVSTORE_PREFIX)
         js = (
             f'window._launcherConfig = {{'
             f' kvstoreUrl: {json.dumps(KVSTORE_URL)},'
             f' port: {PORT},'
             # proxyBase: generic same-origin relay for any remote service (e.g. a
             # LocalRSS account's serviceUrl) -- see js/services/localrss/localrss.js and PROXY_PREFIX.
-            f' proxyBase: {json.dumps(BASE_URL + PROXY_PREFIX)}'
+            f' proxyBase: window.location.origin + {json.dumps(PROXY_PREFIX)}'
             f' }};\n'
             # Monkey-patch window.fetch to intercept kvstore calls and route them through
             # the local proxy, avoiding CORS restrictions without touching any call sites.
@@ -511,8 +562,8 @@ class CListHandler(http.server.SimpleHTTPRequestHandler):
             #    logic grows, extract it into js/launcher-proxy.js and have runtime-config.js
             #    activate it by checking window._launcherConfig.
             '(function(){\n'
-            f'  var _proxy={proxy_base};\n'
-            '  var _real=window.fetch;\n'
+            f'  var _proxy=window.location.origin+{proxy_path};\n'
+            '  var _real=window.fetch.bind(window);\n'
             '  window.fetch=function fetchWithKvstoreProxy(input,init){\n'
             '    try{\n'
             '      var url=typeof input==="string"?input:(input instanceof Request?input.url:String(input));\n'
@@ -745,8 +796,29 @@ def wait_for_server(url, timeout=5.0):
     return False
 
 
+def desktop_base_url(certs, host, port):
+    """Never open the ORCID hostname with an invalid/missing certificate."""
+    if certs:
+        if not certificate_covers(*certs, (host,)):
+            raise RuntimeError('The local certificate does not cover ' + host +
+                               '. Retry certificate setup or launch with --host localhost.')
+        return f'https://{host}:{port}'
+    if host != 'localhost':
+        raise RuntimeError('localhost.mooc.ca requires a trusted local certificate. '
+                           'Certificate setup failed; HTTPS has not been downgraded.')
+    return f'http://localhost:{port}'
+
+
 def main():
     global BASE_URL
+
+    if args.setup_local_hostname or args.setup_local_hostname_worker:
+        from desktop_hosts import run_setup
+        raise SystemExit(run_setup(worker=args.setup_local_hostname_worker))
+
+    if args.check_local_hostname:
+        from desktop_hosts import mapping_status, system_hosts_path
+        raise SystemExit(0 if mapping_status(system_hosts_path().read_bytes()) else 1)
 
     if args.check_localrss:
         from localrss_bundle import check_localrss_bundle
@@ -755,12 +827,11 @@ def main():
 
     # Determine TLS availability and set BASE_URL accordingly.
     certs = get_or_create_certs()
+    BASE_URL = desktop_base_url(certs, args.host, PORT)
     if certs:
         certfile, keyfile = certs
-        BASE_URL = f'https://localhost:{PORT}'
     else:
         certfile = keyfile = None
-        BASE_URL = f'http://localhost:{PORT}'
         if platform.system() == 'Linux':
             print_linux_tls_instructions()
 

@@ -10,6 +10,76 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['Dropbox'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your Dropbox account",
+                "text": "Create a Dropbox account, or use your existing account.",
+                "links": [
+                    {
+                        "label": "Create a Dropbox account",
+                        "url": "https://www.dropbox.com/register"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "In the Dropbox App Console, create a Scoped Access app. Enable files.content.read and files.content.write, submit the permissions, and register {appOrigin}/callback.html as a redirect URI. Copy the App Key, return to Account, enter the label and save folder, then Authorize with Dropbox. CList does not ask for an app secret.",
+                "links": [
+                    {
+                        "label": "Open Dropbox App Console",
+                        "url": "https://www.dropbox.com/developers/apps"
+                    },
+                    {
+                        "label": "Dropbox authorization guide",
+                        "url": "https://docs.dropboxapi.com/dropbox-api/docs/get-started/authorization"
+                    },
+                    {
+                        "label": "Full CList Dropbox setup instructions",
+                        "url": "https://github.com/Downes/CList/wiki/B8-%E2%80%90-Add-Dropbox-to-CList"
+                    }
+                ],
+                "steps": [
+                    {
+                        "text": "Open the Dropbox App Console and create a Scoped Access app. Choose App folder or Full Dropbox access to match where you want to save files.",
+                        "links": [
+                            {
+                                "label": "Open Dropbox app settings",
+                                "url": "https://www.dropbox.com/developers/apps"
+                            }
+                        ]
+                    },
+                    {
+                        "text": "Enable files.content.write and files.content.read in Permissions, then Submit."
+                    },
+                    {
+                        "text": "Under Settings → OAuth 2, add {appOrigin}/callback.html to Redirect URIs."
+                    },
+                    {
+                        "text": "Copy the App Key into Account. Enter a label and save folder, then choose Authorize with Dropbox. Do not enter an app secret."
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Label", "text": "A local label identifying this Dropbox account."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "App Key", "text": "The public app key from your Dropbox application settings."},
+            {"label": "Save folder", "text": "The Dropbox folder used for saved files."},
+            {"label": "Access Token", "text": "The stored Dropbox authorization. Re-authorize to reconnect; the app key and save folder remain separate settings."},
+        ],
+        create: [
+            {"label": "Authorize with Dropbox", "text": "Use the app key and registered callback to connect to Dropbox. Choose the save folder for files."},
+            {"label": "Add Account", "text": "Save the new Dropbox settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this Dropbox account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New Dropbox Account", "text": "Create another Dropbox account while keeping this form available."},
+        ],
+    },
     type:  'Dropbox',
     kvKey: { label: 'Label', placeholder: 'My Dropbox' },
     fields: [

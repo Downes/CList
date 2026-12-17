@@ -37,7 +37,7 @@ test('410 moved scripts retain their filenames; shared session-source is explici
         assert.ok(fs.statSync(path.join(root, destination)).isFile(), destination);
         assert.ok(!fs.existsSync(path.join(root, original)), 'retired flat path: ' + original);
     }
-    assert.deepEqual(ownedScripts().sort(), [...entries.map(([, file]) => file),'js/core/session-source.js','js/core/script-loading.js','js/core/core-loading.js','js/core/core-loading-view.js'].sort());
+    assert.deepEqual(ownedScripts().sort(), [...entries.map(([, file]) => file),'js/core/session-source.js','js/core/script-loading.js','js/core/core-loading.js','js/core/core-loading-view.js','js/editors/shared/collaborative-part-selection.js','js/editors/shared/latex-project-contract.js','js/editors/shared/latex-project-yjs.js','js/editors/shared/keyed-part-list.js','js/editors/shared/latex-project-operations.js','js/editors/shared/latex-project-controller.js','js/editors/shared/latex-project-view.js','js/services/orcid/orcid_association_workflow.js','js/services/orcid/orcid_profile.js','js/services/orcid/orcid_association_view.js','js/services/orcid/orcid_association.js','js/services/orcid/orcid_account.js','js/services/orcid/orcid_openid.js','js/services/orcid/orcid_callback.js','js/services/proxyp/proxyp_account.js'].sort());
     assert.deepEqual(fs.readdirSync(path.join(root, 'js')).filter(file => file.endsWith('.js')), []);
 });
 
@@ -67,17 +67,19 @@ test('directory policy preserves approved startup splits and FS30 reader prerequ
         const at=expected.findIndex(group=>group.id===id);early.push(expected.splice(at,1)[0]);
     }
     expected.splice(expected.findIndex(group=>group.id==='mastodon-core'),0,...early);
+    expected.splice(expected.findIndex(group=>group.id==='migration'),0,{id:'orcid-account',accountType:'ORCID',requires:['storage-account-data'],scripts:['js/services/orcid/orcid_account.js']},{id:'orcid-openid',onDemand:true,requires:['orcid-account'],scripts:['js/services/orcid/orcid_openid.js']},{id:'orcid',onDemand:true,requires:['identity','orcid-account'],scripts:['js/services/orcid/orcid_association_workflow.js','js/services/orcid/orcid_profile.js','js/services/orcid/orcid_association_view.js','js/services/orcid/orcid_association.js']});
+    expected.splice(expected.findIndex(group=>group.id==='personal-options'),0,{id:'proxyp-account',accountType:'Proxyp',requires:[],scripts:['js/services/proxyp/proxyp_account.js']});
     assert.deepEqual(pathsOnly(manifest), pathsOnly(expected));
     const context = vm.createContext({});
     vm.runInContext(read('js/core/feature-plan.js'), context);
     const plan = context.createFeaturePlan(manifest);
-    assert.equal(plan.scripts.length, 386);
+    assert.equal(plan.scripts.length, 393);
     assert.equal(plan.foundation.scripts.length, 8);
     assert.equal(plan.forAccountTypes([]).scripts.length, 165);
-    assert.equal(plan.forAccountTypes(null).scripts.length, 252);
+    assert.equal(plan.forAccountTypes(null).scripts.length, 254);
     const demand = manifest.filter(group => group.onDemand);
-    assert.equal(demand.length, 23);
-    assert.equal(demand.reduce((sum, group) => sum + group.scripts.length, 0), 134);
+    assert.equal(demand.length, 25);
+    assert.equal(demand.reduce((sum, group) => sum + group.scripts.length, 0), 139);
 });
 
 test('main and standalone HTML entry pages reference existing local scripts', () => {
@@ -106,7 +108,7 @@ test('moved source imports and JSDoc references resolve from their new file loca
             references++;
         }
     }
-    assert.equal(imports, 5, 'Collab, Slides reader, LaTeX, Slides mount and Slides recovery imports');
+    assert.equal(imports, 7, 'Collab/LaTeX project integration, Slides reader, Slides mount and recovery imports');
     assert.ok(references > 0, 'shared JSDoc references inspected');
 });
 

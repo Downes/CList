@@ -12,9 +12,9 @@ async function runManagementDemandChecks(check){
     const optional=groups.filter(group=>ids.includes(group.id)),files=new Set(optional.flatMap(group=>group.scripts));
     check(optional.length===3&&optional.every(group=>group.onDemand),'all three management groups demand-only');
     check(optional.reduce((sum,group)=>sum+group.scripts.length,0)===32,'32 management scripts deferred');
-    check(plan.scripts.length===386&&plan.foundation.scripts.length===8,'total and foundation retained');
-    check(plan.forAccountTypes([]).scripts.length===165&&plan.forAccountTypes(null).scripts.length===252,'common and all-account selections reduced');
-    check(groups.filter(group=>group.onDemand).length===23&&groups.filter(group=>group.onDemand).reduce((sum,group)=>sum+group.scripts.length,0)===134,'23 groups and134 demand scripts');
+    check(plan.scripts.length===393&&plan.foundation.scripts.length===8,'total and foundation retained');
+    check(plan.forAccountTypes([]).scripts.length===165&&plan.forAccountTypes(null).scripts.length===254,'common and all-account selections reduced');
+    check(groups.filter(group=>group.onDemand).length===25&&groups.filter(group=>group.onDemand).reduce((sum,group)=>sum+group.scripts.length,0)===139,'25 groups and139 demand scripts');
     for(const types of [[],null,['Mastodon'],['Collab','Calendar']]){
         check(!plan.forAccountTypes(types).scripts.some(url=>files.has(url)),'normal account profile omits management implementations');
     }

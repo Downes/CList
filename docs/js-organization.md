@@ -1,5 +1,11 @@
 # JavaScript directory organization
 
+`js/editors/shared/` contains small reusable collaborative-editor ES modules.
+The first,collaborative-part-selection.js,is imported into Slides' build;it is not a
+classic startup script. Folder package.json declares ES module format without runtime
+dependencies. Existing410 moved filenames remain;owned JS inventory is now426.
+
+
 CList JavaScript is grouped by service or application feature. All 410 formerly
 flat owned files retain their filenames. Model/data operations, controllers and
 views stay together within their feature; their responsibilities and execution
@@ -116,3 +122,9 @@ Full Node suite:2109 tests passed, zero failures/skips (2026-12-11). Includes
 filename/mapping coverage, exact pre-move loading policy/order/version equivalence,
 standalone script references, relative imports/JSDoc and inline fixture syntax.
 User confirmed PASS:18 combined browser fixtures and all normal CList checks (2026-12-11). Directory reorganization is complete. This is separate from automated Node evidence and does not assert untested live writes. Static asset checks alone do not establish browser execution or live-service functionality.
+
+ORCID has a thin account-aware schema and four on-demand dashboard modules under
+services/orcid: public transport, profile parsing/exports, view and controller.
+Identity-only OpenID adds one separately on-demand module and one callback-only
+adapter, both in services/orcid. The shared callback page serves ORCID and existing
+services; core/account startup closures are unchanged.

@@ -11,6 +11,51 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['Etherpad'] = {
+    accountHelp: {
+        onboarding: {
+            "instance": {"label": "Instance or server URL", "placeholder": "https://your-server.example", "suggestions": []},
+            "create": {
+                "label": "1. Create or access your Etherpad account",
+                "text": "Choose an Etherpad server’s website address. Many servers allow guest pads without personal accounts; private servers may require access from their operator. This adapter’s configured API account is distinct from simply opening a public pad.",
+                "links": [
+                    {
+                        "label": "Open Etherpad server",
+                        "path": ""
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Ask the operator for the Etherpad API endpoint and a compatible proxy URL, then enter them in Account with a title and editor permission. Do not assume the server’s private administrative API key belongs in CList’s Proxy Server URL field. Use the server documentation to confirm the API address and access policy.",
+                "links": [
+                    {
+                        "label": "Open Etherpad server information",
+                        "path": ""
+                    },
+                    {
+                        "label": "Etherpad API documentation",
+                        "url": "https://docs.etherpad.org/api/"
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Etherpad API URL", "text": "The Etherpad API endpoint used to create and load pads."},
+            {"label": "Title", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "Proxy Server URL", "text": "The proxy URL used by the Etherpad integration."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new Etherpad settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this Etherpad account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New Etherpad Account", "text": "Create another Etherpad account while keeping this form available."},
+        ],
+    },
     type: 'Etherpad',
     instanceFromKey: true,
     kvKey: { label: 'Etherpad API URL', placeholder: 'https://etherpad.example.com/api/1.2.15' },

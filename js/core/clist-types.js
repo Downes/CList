@@ -161,13 +161,16 @@
  * @typedef {Object.<string, *> & {kind: string, id?: string, pageKey?: string,
  * service?: string, accountInstance?: string, serviceId?: string, url?: string,
  * title?: string, mimeType?: string, collectionKey?: string, format?: string,
- * revision?: number, references?: CListReference[]}} CListWebPageSource
+ * revision?: number, references?: CListReference[], authorDid?: string|null,
+ * creatorOrcid?: string, creatorDid?: string|null}} CListWebPageSource
  */
 
 /**
  * @typedef {Object} CListWebPageRequest
  * @property {string} title
  * @property {string} content Captured viewable editor output.
+ * @property {string} [creatorOrcid] Explicitly chosen canonical public creator URI; additive to authorDid.
+ * @property {string|null} [creatorDid] DID paired with this ORCID credit; retained original creator on republish.
  * @property {string} mimeType
  * @property {CListWebPageSource|null} page Captured before awaiting the editor.
  * @property {string|null} authorDid
@@ -188,6 +191,8 @@
  * @property {string} publishedAt
  * @property {string|null} authorDid
  * @property {string} [serviceId]
+ * @property {string} [creatorOrcid] Optional public ORCID attribution from an explicit standalone HTML publication.
+ * @property {string|null} [creatorDid] Original DID paired with this supplemental ORCID credit, independent of current publisher/authorDid.
  * @property {string} [derivedFrom]
  */
 
@@ -210,7 +215,7 @@
  * @property {CListAccountData} account Transient account properties, outside operation state.
  * @property {function(): string} createId
  * @property {function(): string} now
- * @property {function(string, string, string, string): string} embedIdentity
+ * @property {function(string, string, string, string, Object=): string} embedIdentity
  * @property {function(CListPublishedPageRecord): Promise<string>} saveRecord
  * @property {function(string, string, Object): Promise<{id: string, pageKey: string, forked: boolean}>} touchRecord
  * @property {function(string, Object): Promise<void>} recordLocalPublication
@@ -242,12 +247,29 @@
  */
 
 /**
+ * @typedef {{label:string,text:string}} CListAccountHelpItem
+ */
+
+/**
+ * Service-owned help metadata. No account values or credentials.
+ * @typedef {{label:string,url?:string,path?:string}} CListAccountGuideLink Exactly one of an absolute url or instance-relative path.
+ */
+
+/** @typedef {{label:string,text:string,links:CListAccountGuideLink[],steps?:{text:string,links?:CListAccountGuideLink[]}[]}} CListAccountGuideStage */
+/** @typedef {{create:CListAccountGuideStage,connect:CListAccountGuideStage,instance?:{label:string,placeholder:string,suggestions?:{label:string,value:string}[]}}} CListAccountOnboarding */
+
+/**
+ * @typedef {{fields:CListAccountHelpItem[],create:CListAccountHelpItem[],edit:CListAccountHelpItem[],onboarding?:CListAccountOnboarding}} CListAccountHelp
+ */
+
+/**
  * @typedef {Object} CListAccountSchema
  * @property {string} type
+ * @property {CListAccountHelp} [accountHelp] Service-owned modal field and action explanations.
  * @property {boolean} [instanceFromKey]
  * @property {{label: string, placeholder?: string, default?: string}} kvKey
  * @property {Array<{key: string, label: string, editable?: boolean,
- * inputType?: string, placeholder?: string, default?: string}>} fields
+ * inputType?: string, placeholder?: string, default?: string|boolean}>} fields
  */
 
 /**
@@ -274,6 +296,7 @@
  * @property {string} key
  * @property {CListAccountData} data Detached initial account properties.
  * @property {function(): boolean} isDirty
+ * @property {function(): boolean} isCurrent Captured form generation, visible form and original login lifetime.
  * @property {function(): void} close
  * @property {function(string): (CListAccountFlow|null)} getAccountFlow
  * @property {function(CListAccountData): void} updateAccount Synchronize service-side changes into the form and panel data.
@@ -285,6 +308,7 @@
  * @typedef {Object} CListAccountHooks
  * @property {function(CListAccountData): (CListAccountData|Promise<CListAccountData>)} [prepareSave]
  * @property {function(CListAccountFormContext): void} [decorateForm]
+ * @property {function(CListAccountData): string} [didAlias] Pure canonical public identity URL; service-owned validation, no network or credentials.
  * @property {function(CListAccountSaveRequest, CListAccountReauthorizationOptions=): (void|Promise<void>)} [reauthorize]
  */
 
@@ -356,7 +380,7 @@
  * @typedef {Object.<string, *> & {type?: string, instance?: string,
  * title?: string, permissions?: string, id?: string, serviceUrl?: string,
  * database?: string, collectionSlug?: string, collectionId?: string,
- * collectionItems?: string}} CListAccountData
+ * collectionItems?: string, includeCreator?: boolean}} CListAccountData
  */
 
 /**
@@ -709,7 +733,7 @@
  * Optional editor local-file export, separate from publication/native getContent.
  * Incoming Markdown uses this string representation shape with text/markdown;
  * shared loading explicitly converts it before delivering HTML to HTML/Collab.
- * @typedef {{type: string, value: string}} CListEditorFileContent
+ * @typedef {{type: string, value: string, name?:string}} CListEditorFileContent
  */
 
 /**
@@ -1058,9 +1082,9 @@
 /** @typedef {{id:string,documentId:string,role:('read'|'edit'),subject:{type:'link'},createdAt:number,expiresAt:(number|null),revokedAt:(number|null),operationId:string}} CListCollabV1Invitation Validated nonsecret grant metadata. Groups are reserved by CListSharedGrantSubject but are not accepted by the current server transport. */
 /** @typedef {{contractVersion:1,document:CListCollabV1Document,role:('read'|'edit'),wsUrl:string,hostedEditingEnabled:boolean}} CListCollabV1Resolution Private validated invitation result; contains neither invitation proof nor owner credentials. */
 /** @typedef {{server:string,docId:string,token:string}} CListCollabV1OwnerTarget Private captured owner endpoint, opaque document ID and Bearer token; never presentation state or invitation authorization. */
-/** @typedef {{assertCurrent:function():void,restBase:function(string):string,fetch:typeof fetch,signal?:AbortSignal}} CListCollabV1TransportDependencies Explicit captured transport dependencies; ownership checks do not cancel writes already dispatched. */
+/** @typedef {{assertCurrent:function():void,restBase:function(string):string,fetch:typeof fetch,signal?:AbortSignal,validateLatexProject?:function(*):CListLatexProjectSnapshot}} CListCollabV1TransportDependencies Explicit captured transport dependencies; ownership checks do not cancel writes already dispatched. */
 /** @typedef {{type:'link'}|{type:'group',groupId:string}} CListSharedGrantSubject Intended grant subject; group variant reserved and unsupported until explicitly implemented. DID strings alone never establish membership. */
-/** @typedef {{contractVersion:(0|1),formats:string[],invitation:{supported:boolean,roles:('read'|'edit')[]},groupGrants:boolean,hostedEditingPolicy:boolean,revocationExpiry:boolean,hostedReaders:string[],hostedEditors:string[]}} CListCollabSharingCapabilities Validated descriptive server capabilities only; version0 is an explicit404 legacy endpoint, never document access authority. */
+/** @typedef {{contractVersion:(0|1),formats:string[],invitation:{supported:boolean,roles:('read'|'edit')[]},groupGrants:boolean,hostedEditingPolicy:boolean,revocationExpiry:boolean,hostedReaders:string[],hostedEditors:string[],latexProjectVersions?:number[]}} CListCollabSharingCapabilities Validated descriptive server capabilities only; version0 is an explicit404 legacy endpoint, never document access authority. */
 
 /** @typedef {{partial?:boolean}} CListFeatureReadinessOptions Partial means an audited explicit group closure without the common-runtime barrier. No session authorization. */
 /** @typedef {function((string[]|null)=, function():boolean=, CListFeatureReadinessOptions=):Promise<boolean>} CListEnsureFeatureGroups Guarded code readiness only; false for an obsolete caller. null follows current configured account types. Errors propagate to the caller view. */
@@ -1129,3 +1153,25 @@
 /** @typedef {{id:string,title:string,format?:(string|null)}} CListCollabDocumentListEntry Descriptive list metadata only; missing/unknown format stays neutral and selected owner metadata is rechecked before opening. */
 
 /** @typedef {function(('credentials'|'setup'), function():boolean=):Promise<boolean>} CListEnsureAuthReady Code preparation only; credentials can precede foundation completion, setup waits runtime. Caller owns authentication and captured session authorization. */
+
+/** @typedef {{activeId:(string|null),selectedIds:string[],anchorId:(string|null)}} CListPartSelection Local collaborative-editor part selection only; stable IDs, never content/credentials/shared active state. */
+
+/** @typedef {{id:string,path:string,source:string,removed?:boolean}} CListLatexProjectFile Source snapshot with stable identity; no Yjs/DOM or credentials. */
+/** @typedef {{schemaVersion:1,mainFileId:string,files:CListLatexProjectFile[]}} CListLatexProjectSnapshot Captured supported fields; removal is distinct from erasure. */
+/** @typedef {{projectVersion:1,mainFile:string,files:{path:string,source:string}[]}} CListLatexCompileSnapshot Captured request data; compiler validates independently. */
+
+/** @typedef {{key:string,title:string,uri:(string|null),sourceValue:string}} CListOrcidAccountChoice Captured self-declared ORCID account; null URI means settings need correction. */
+
+/**
+ * Optional direct entry and continuation for the existing generic account panel.
+ * @typedef {Object} CListAccountPanelOptions
+ * @property {string} [initialAccountKey] Open this saved account directly after initial read.
+ * @property {boolean} [separateModal] Open a nested account form in its own modal while retaining the parent.
+ * @property {boolean} [formOnly] Show the selected editing form without the account list.
+ * @property {string} [initialType] Open this type's ordinary create flow after initial read.
+ * @property {function():boolean} [isCurrent] Caller session lifetime, independent of a retired source panel.
+ * @property {function(CListAccountSaveRequest):(void|Promise<void>)} [onSaved] Accepted save and successful refresh only.
+ * @property {function():(void|Promise<void>)} [onCancel] Return after the existing draft-close decision.
+ */
+
+/** @typedef {{format:'clist-latex-project-v1',title:string,project:CListLatexProjectSnapshot,references:CListReference[]}} CListLatexProjectFile Native portable backup, including removed files; excludes credentials, provider identity and invitation authority. */

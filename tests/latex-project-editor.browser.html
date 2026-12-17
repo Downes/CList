@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>LaTeX project controls preview</title>
+<link rel="stylesheet" href="../css/interface.css">
+<style>
+body{overflow:auto;padding:1rem}#host{max-width:1000px}.latex-project nav,.latex-project>div{margin-bottom:.5rem}.latex-project nav button{margin:.25rem}.latex-project input,.latex-project select{max-width:100%;margin:.25rem}.latex-project-editor{border:1px solid #888}.cm-editor{height:350px}.cm-scroller{overflow:auto}
+</style>
+<h1>LaTeX project controls preview</h1>
+<p>Local project only: no server connection, account access, compilation or saved-document changes. Select files, type, create a filename ending in .tex, rename it, and choose the main file. Removing the main file requires a replacement. Renaming does not rewrite LaTeX inclusion commands.</p>
+<pre id="result" role="status">Loading…</pre><div id="host"></div>
+<script type="module">
+import {Y,EditorState,EditorView,lineNumbers,yCollab} from '../js/vendor/latex-editor-bundle.js';
+import {seedDefaultProject} from '../js/editors/shared/latex-project-contract.js';
+import {createLatexProjectDocument} from '../js/editors/shared/latex-project-yjs.js';
+import {createLatexProjectController} from '../js/editors/shared/latex-project-controller.js';
+import {createLatexProjectView} from '../js/editors/shared/latex-project-view.js';
+let controller,doc;
+try{
+ let checks=0;const check=(condition,message)=>{if(!condition)throw Error(message);checks++;};
+ const seed=seedDefaultProject();seed.files.push({id:'chapter',path:'chapter.tex',source:'A shared chapter.',removed:false});
+ doc=createLatexProjectDocument(Y,seed);
+ controller=createLatexProjectController({document:doc,Y,view:createLatexProjectView(document.getElementById('host')),
+  createBinding:({element,text,readOnly})=>new EditorView({parent:element,state:EditorState.create({doc:text.toString(),extensions:[lineNumbers(),EditorView.editable.of(!readOnly),EditorState.readOnly.of(readOnly),yCollab(text,null)]})})});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ check(controller.activeFileId==='main','Main initially selected');
+ const original=controller.activeBinding;controller.rename('main','book.tex');
+ check(controller.activeBinding===original,'Rename retains source binding');
+ controller.select('chapter');await new Promise(resolve=>setTimeout(resolve,0));
+ check(controller.activeFileId==='chapter','Named source selection');
+ check(controller.compileSnapshot().mainFile==='book.tex','Compile main is independent of selection');
+ check(document.querySelectorAll('.cm-editor').length===1,'One source editor mounted');
+ controller.select('main');
+ document.getElementById('result').textContent='PASS: '+checks+' checks. Try the file controls and typing below.';
+}catch(error){console.error(error);document.getElementById('result').textContent='FAIL: '+error.stack;}
+window.addEventListener('pagehide',()=>{try{controller?.destroy();}finally{doc?.destroy();}},{once:true});
+</script>

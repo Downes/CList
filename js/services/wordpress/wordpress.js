@@ -12,6 +12,74 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['WordPress'] = {
+    accountHelp: {
+        onboarding: {
+            "instance": {
+                "label": "Instance or server URL",
+                "placeholder": "https://your-server.example",
+                "suggestions": []
+            },
+            "create": {
+                "label": "1. Create or access your WordPress account",
+                "text": "Enter your WordPress site address. Register on that site if it permits registration, or ask its administrator to create a user with publishing access.",
+                "links": [
+                    {
+                        "label": "Open site registration",
+                        "path": "wp-login.php?action=register"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Return to Account, enter the same site URL and choose Authorize. CList opens WordPress’s application-password authorization page; sign in and approve it. For manual credentials, open Users → Profile and create an Application Password; use that credential, your WordPress username and blog title in CList. A general WordPress.com account does not automatically grant access to another site.",
+                "links": [
+                    {
+                        "label": "Open WordPress profile",
+                        "path": "wp-admin/profile.php"
+                    },
+                    {
+                        "label": "WordPress application-password help",
+                        "url": "https://wordpress.org/documentation/article/users-your-profile-screen/"
+                    }
+                ],
+                "steps": [
+                    {
+                        "text": "Return to Account and enter your WordPress installation URL, including a subdirectory if WordPress is installed in one."
+                    },
+                    {
+                        "text": "Choose Authorize with WordPress. WordPress will ask you to approve an application password and return you to CList."
+                    },
+                    {
+                        "text": "If entering a credential manually, use Users → Profile on your site to create an Application Password. Copy it into the account credential field along with the matching WordPress username.",
+                        "links": [
+                            {
+                                "label": "Open WordPress profile",
+                                "path": "wp-admin/profile.php"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Username", "text": "The username identifying your WordPress account."},
+            {"label": "Blog Title", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "API Key", "text": "The WordPress API credential used by this integration."},
+            {"label": "Make public", "text": "Include this account as an Also Known As link in your public DID document. This does not publish its credentials."},
+        ],
+        create: [
+            {"label": "Site URL / Authorize", "text": "Enter your WordPress site URL and follow the authorization flow for that site."},
+            {"label": "Add Account", "text": "Save the new WordPress settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this WordPress account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New WordPress Account", "text": "Create another WordPress account while keeping this form available."},
+        ],
+    },
     type: 'WordPress',
     instanceFromKey: true,
     kvKey: { label: 'Username', placeholder: 'you@your-wordpress.site' },

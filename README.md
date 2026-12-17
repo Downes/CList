@@ -153,6 +153,63 @@ Copyright Stephen Downes 2025
 Licensed under Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 
+## Desktop certificates and ORCID local hostname
+
+Every new Windows/macOS certificate includes `localhost`, `localhost.mooc.ca`,
+`127.0.0.1` and `::1`. Existing certificates are checked for both DNS names, expiry
+and a matching private key; old certificates are upgraded automatically using the
+bundled mkcert. Generation is staged and validated first. Previous files are kept
+as `.previous`; failed installation restores them. A usable older localhost pair
+is retained with feedback if regeneration is unavailable. Linux manual TLS setup
+instructions include the same names; automatic trust installation remains unchanged.
+
+Launch ORCID testing with `python launcher.py --host localhost.mooc.ca` (or the same
+option on the packaged executable). The default remains `localhost` to preserve
+existing browser storage, sessions and service origin settings. Both addresses
+reach the same loopback-only server. Runtime proxy URLs follow the page origin,
+so login and local service relays stay same-origin under either hostname. The ORCID callback is
+`https://localhost.mooc.ca:51888/redirect.html`; a port override changes it. The
+launcher refuses that hostname if the certificate is missing or invalid rather
+than silently falling back to HTTP. New hostname means separate browser storage;
+log in again as needed. External service CORS allowlists may also need that origin.
+
+These source changes apply to future rebuilt downloads; previously distributed
+executables need updating. No new Python runtime package is required for TLS.
+
+### Offline local hostname
+
+Run the updated downloaded executable once with `--setup-local-hostname`:
+
+```powershell
+.\CList.exe --setup-local-hostname
+# LocalRSS edition: .\CList-LocalRSS.exe --setup-local-hostname
+```
+
+For a source install use `python launcher.py --setup-local-hostname`. macOS/Linux
+use the same flag on their executable. Windows requests UAC authorization; macOS
+requests administrator authorization; Linux uses pkexec (or run this setup command
+with sudo). Only the setup worker runs with elevated rights, then exits without
+starting CList or its servers. Ordinary startup never edits the hosts file.
+
+Setup installs `127.0.0.1 localhost.mooc.ca`, backing up the original hosts file
+beside it before appending. It preserves existing bytes/permissions and skips an
+already correct mapping; conflicting addresses are reported without replacement.
+A failed append attempts rollback. Windows refreshes the local resolver cache.
+Use `--check-local-hostname` for a read-only check (exit0 means mapping present).
+
+Then launch `CList.exe --host localhost.mooc.ca` or open
+`https://localhost.mooc.ca:51888/` on the running local server. That name no longer
+needs external DNS. The local certificate covers both hostnames; ordinary localhost
+remains available. The launcher listens on IPv4, so setup does not add an IPv6 entry.
+Do not restore the complete backup during uninstall if newer unrelated entries
+have been added; remove only the line marked `# CList offline hostname`.
+
+This fixes name resolution, not network services: ORCID sign-in and remote storage
+still need connectivity. Test the local interface and local storage/editors after
+disconnecting external networking. The one-time setup and read-only checks have
+been exercised on Windows; macOS/Linux administrator dialogs need native validation.
+Previously downloaded executables need the rebuilt version for these options.
+
 ### LocalRSS desktop bundle checks
 
 The optional `-WithLocalRSS` / `--with-localrss` build scripts install

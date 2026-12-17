@@ -66,7 +66,7 @@ export function createPresenterWindow({ renderSlide, navigate, jump, present, en
   function report(error) { console.error('Presenter view failed:', error); feedback.textContent = error.message }
   function button(label, control, action) {
     const button = page.createElement('button')
-    button.className = 'btn-small'
+    button.className = 'btn-small btn-interior'
     button.textContent = label
     button.title = label
     button.dataset.control = control

@@ -149,15 +149,7 @@
     background: #fafafa;
 }
 #addKvForm { width: 100%; }
-#addKvForm label {
-    margin-bottom: 0;
-    display: block;
-    font-variant: small-caps;
-    font-weight: 400;
-    font-size: 0.8rem;
-    line-height: 0.8rem;
-    color: #555;
-}
+
 #addKvForm input {
     display: block;
     margin-top: 2px;

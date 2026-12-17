@@ -16,7 +16,7 @@ test('LaTeX reading view displays literal source and read-only PDF controls',()=
 
 test('actual shared LaTeX glue loads registration only, and optional export uses compiler sign-in, not invitation proof',async()=>{
  const source=fs.readFileSync('js/services/collab/collab.js','utf8');const start=source.indexOf('loadLatex: async '),end=source.indexOf('        loadSlides:',start);
- const code=source.slice(start+'loadLatex: '.length,end).trim().replace(/,$/,'');let session={token:''},valid=true;const calls=[];
+ const code=source.slice(start+'loadLatex: '.length,end).trim().replace(/,$/,'').replace(/await import\([^)]*\)/, '({createLatexProjectReader:()=>null})');let session={token:''},valid=true;const calls=[];
  const ctx=vm.createContext({window:{CList:{startup:{ensureGroups:async groups=>{calls.push(['groups',...groups]);return true}}}},createLatexReaderController:(deps,view)=>({deps,view}),createLatexReaderView:()=>({}),readerSession:()=>session,compileLatexSource:async(request,deps)=>{calls.push(['compile',request]);return{type:'application/pdf'}},URL,fetch:()=>{},console});
  const load=vm.runInContext('('+code+')',ctx),factory=await load(()=>valid);assert.equal(calls[0].join(),'groups,latex');
  const reader=factory.createReader({}, {document:{getText:key=>{assert.equal(key,'latex-source');return{}}},current:()=>valid});
@@ -42,10 +42,10 @@ test('actual LaTeX startup catch shows underlying error and keeps expired prepar
 });
 
 test('actual LaTeX owner adapter sends captured title text instead of the title DOM element',async()=>{
- const source=fs.readFileSync('js/editors/latex/latex.js','utf8'),line=source.split('\n').find(line=>line.includes('prepareDocument: target =>'));
+ const source=fs.readFileSync('js/editors/latex/latex.js','utf8'),line=source.split('\n').find(line=>line.includes('prepareDocument: (target,options) =>'));
  const code=line.trim().slice('prepareDocument: '.length).replace(/,$/,'');const sent=[];
  const ctx=vm.createContext({prepareCollabOwnedDocument:(target,format)=>{sent.push({target,format});return Promise.resolve({id:target.docId})},localPartOf:id=>id.split('/').at(-1)});
- const prepare=vm.runInContext('('+code+')',ctx),element={textContent:'later display text'},target={docId:'owner/latex/fresh-document',title:element,titleValue:' Captured title ',assertCurrent:()=>{}};
- await prepare(target);assert.equal(sent[0].target.title,'Captured title');assert.equal(sent[0].format,'latex');assert.equal(target.title,element);assert.equal(sent[0].target.assertCurrent,target.assertCurrent);
- await prepare({...target,titleValue:''});assert.equal(sent[1].target.title,'fresh-document');
+ const prepare=vm.runInContext('('+code+')',ctx),element={textContent:'later display text'},target={docId:'owner/latex/fresh-document',title:element,titleValue:' Captured title ',modules:{seedDefaultProject:()=>({schemaVersion:1}),validateLatexProject:value=>value},assertCurrent:()=>{}};
+ await prepare(target,{});assert.equal(sent[0].target.title,'Captured title');assert.equal(sent[0].format,'latex');assert.equal(target.title,element);assert.equal(sent[0].target.assertCurrent,target.assertCurrent);
+ await prepare({...target,titleValue:''},{});assert.equal(sent[1].target.title,'fresh-document');
 });

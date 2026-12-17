@@ -8,7 +8,7 @@
 //  This software is provided "AS IS," and you, its user, assume all risks when using it.
 //
 //  Rides on the same collab.mooc.ca Hocuspocus server as collab.js (it only stores
-//  opaque Yjs binary state) — a Y.Text bound to CodeMirror 6 instead of collab.js's
+//  opaque Yjs binary state) — shared named Y.Text sources bound to CodeMirror 6 instead of collab.js's
 //  Y.XmlFragment/TipTap. Doc IDs are namespaced with a "latex/" segment so a LaTeX
 //  document never collides with a same-named rich-text document in the server's
 //  documents table. Compiling to PDF is handled by a separate microservice
@@ -79,7 +79,7 @@
 
     async function loadDeps() {
         if (deps) return deps
-        const bundle = await import('../../vendor/latex-editor-bundle.js')
+        const [bundle,project] = await Promise.all([import('../../vendor/latex-editor-bundle.js'),import('./latex_project_binding.mjs?v=2026-12-17.18')])
         deps = {
             EditorState:           bundle.EditorState,
             EditorView:            bundle.EditorView,
@@ -95,6 +95,14 @@
             yUndoManagerKeymap:    bundle.yUndoManagerKeymap,
             HocuspocusProvider:    bundle.HocuspocusProvider,
             Y:                     bundle.Y,
+            mountLatexProjectEditor: project.mountLatexProjectEditor,
+            seedDefaultProject: project.seedDefaultProject,
+            buildCompileSnapshot: project.buildCompileSnapshot,
+            validateLatexProject: project.validateLatexProject,
+            createLatexProjectDocument: project.createLatexProjectDocument,
+            parseLatexProjectFile: project.parseLatexProjectFile,
+            latexProjectFileOutput: project.latexProjectFileOutput,
+            LATEX_PROJECT_MIME: project.LATEX_PROJECT_MIME,
         }
         return deps
     }
@@ -114,7 +122,7 @@
         return connectionPreparation ||= createLatexConnectionPreparation({
             capture: captureLatexConnectionTarget, current: currentLatexConnectionTarget,
             server: getCollabWsUrl, load: loadDeps,
-            prepareDocument: target => typeof prepareCollabOwnedDocument === 'function' ? prepareCollabOwnedDocument({...target,title:typeof target.titleValue === 'string' && target.titleValue.trim() ? target.titleValue.trim() : localPartOf(target.docId)}, 'latex') : null,
+            prepareDocument: (target,options) => typeof prepareCollabOwnedDocument === 'function' ? prepareCollabOwnedDocument({...target,title:typeof target.titleValue === 'string' && target.titleValue.trim() ? target.titleValue.trim() : localPartOf(target.docId)}, 'latex', {seed:options.seed||target.modules.seedDefaultProject(),localDraft:options.localDraft,validateLatexProject:target.modules.validateLatexProject}) : null,
             expand: name => expandDocId(name, { namespace: 'latex' }),
             state: value => { window.CList.state.latexConnection = value },
         })
@@ -147,6 +155,8 @@
             clearReferences: () => setReferences([]), pushReference: reference => pushReference(reference),
             schedule: (callback, delay) => setTimeout(callback, delay), clear: timer => clearTimeout(timer),
             log: error => console.error('[LaTeX cleanup]', error),
+            contentChanged: () => controlsController?.invalidate(),
+            nativeChanged: scheduleProjectDraft, references:()=>structuredClone(getReferences()),
             install: resource => {
                 invitationForwarding = null
                 controlsController?.invalidate()
@@ -162,7 +172,9 @@
     async function connectToDoc(docId, mode = 'edit', overrideWsUrl = null, current = null, authorization = undefined) {
         const prepared = await latexPreparation().prepare({ docId, mode, wsUrl: overrideWsUrl, current, authorization })
         prepared.color = '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0')
-        return latexResources().start(prepared)
+        const resource=latexResources().start(prepared)
+        await resource.ready
+        return resource
     }
 
     async function connectFromInput() {
@@ -194,6 +206,7 @@
         const storeUrl = window.CList.config.flaskSiteUrl
         return { editor: cmView, map: sharedRefs, docId: currentDocId, wsUrl: currentWsUrl,
             title: currentDocTitle || localPartOf(currentDocId), text: cmView.state.doc.toString(),
+            activeFileId: cmView.activeFileId, project: cmView.projectSnapshot?.(), compileSignature: cmView.compileSignature?.(),
             mode: resourceLifecycle.snapshot()?.target.mode || 'edit', fetch,
             storeUrl, token: getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN), epoch: window.CList.state.authEpoch }
     }
@@ -201,13 +214,13 @@
         return (!visible || currentEditor === 'latex') && resourceLifecycle?.owned() && source.editor === cmView
             && source.docId === currentDocId && source.storeUrl === window.CList.config.flaskSiteUrl
             && source.epoch === window.CList.state.authEpoch && source.token === getSiteSpecificCookie(source.storeUrl, window.CList.keys.ACCESS_TOKEN)
-            && (!text || source.text === source.editor.state.doc.toString())
+            && (!text || (source.project ? source.compileSignature === source.editor.compileSignature?.() : source.text === source.editor.state.doc.toString()))
     }
     function latexControls() {
         return controlsController ||= createLatexControlsController({
             capture: captureControlSource, current: controlSourceCurrent,
             state: value => { window.CList.state.latexControls = value },
-            compile: source => compileLatexSource({ url: COMPILE_URL, token: source.token, source: source.text }, { fetch: source.fetch }),
+            compile: source => compileLatexSource({ url: COMPILE_URL, token: source.token, source: source.text, project: source.project ? deps.buildCompileSnapshot(source.project) : undefined }, { fetch: source.fetch }),
             url: blob => URL.createObjectURL(blob), revoke: url => URL.revokeObjectURL(url),
             link: (source, mode) => getRealtimeDocShareLink(source.wsUrl, source.docId, mode),
             copy: (link, isCurrent) => copyToClipboard(link, { successMsg: 'Link copied.', failMsg: 'Could not copy link — select it and copy manually.', isCurrent }),
@@ -216,7 +229,7 @@
     }
     function latexContent() {
         return contentController ||= createLatexContentController({
-            capture: captureControlSource, current: source => controlSourceCurrent(source),
+            capture: captureControlSource, current: source => controlSourceCurrent(source) && source.activeFileId === cmView.activeFileId,
             resolve: id => document.getElementById(id)?.reference,
             plaintext: cleanHTMLContent, displayName: referenceDisplayName,
             references: getReferences, replace: setReferences, push: pushReference,
@@ -225,12 +238,71 @@
         })
     }
 
+    let draftTimer=null
+    /** @returns {CListEditorFileContent} Detached whole-project native representation. */
+    function nativeFile(){
+        if(!cmView||!resourceLifecycle?.owned())throw Error('Open a LaTeX document first.')
+        const project=cmView.projectSnapshot?.()
+        if(!project)return {type:'text/plain',value:cmView.state.doc.toString(),name:(localPartOf(currentDocId)||'document')+'.tex'}
+        const references=[];sharedRefs?.forEach(json=>references.push(JSON.parse(json)))
+        const title=currentEditor==='latex'?(window.CList.ui.view.writeTitle?.textContent||currentDocTitle||localPartOf(currentDocId)):(currentDocTitle||localPartOf(currentDocId))
+        return deps.latexProjectFileOutput(project,title,references)
+    }
+    function scheduleProjectDraft(){
+        if(draftTimer!==null)clearTimeout(draftTimer)
+        const resource=resourceLifecycle?.snapshot()
+        if(!resource?.editor?.projectSnapshot)return
+        draftTimer=setTimeout(()=>{draftTimer=null;if(resourceLifecycle?.snapshot()!==resource||!resourceLifecycle.owned())return
+            try{const file=nativeFile(),saved=deps.parseLatexProjectFile(file.value);saveDraft('latex',file.value,saved.references)}
+            catch(error){console.error('[LaTeX draft]',error);resource.view.error('draft',error)}
+        },500)
+    }
+    async function openProject(content,context={}){
+        const current=latexPreparation().intent(),original=resourceLifecycle?.snapshot()||null,originalForwarding=invitationForwarding,originalFile=original?.editor?nativeFile().value:null
+        await loadDeps()
+        const file=deps.parseLatexProjectFile(content.value)
+        const owned=()=>current()&&(!context.current||context.current())&&(resourceLifecycle?.snapshot()||null)===original&&(!original||nativeFile().value===originalFile)
+        if(!owned())return false
+        const target=await latexPreparation().prepare({local:true,docId:'local-latex-'+crypto.randomUUID(),current:owned})
+        target.seed=file.project;target.references=file.references;target.acceptCurrent=()=>current()&&(!context.current||context.current())
+        const resource=latexResources().start(target);try{await resource.ready}catch(error){if(resourceLifecycle?.snapshot()===original)invitationForwarding=originalForwarding;throw error}
+        currentDocTitle=file.title;setDocTitle(file.title);scheduleProjectDraft();return true
+    }
+    async function prepareProjectShare(){
+        const local=resourceLifecycle?.snapshot()
+        if(!local?.target.local)return true
+        const snapshot=nativeFile(),project=deps.parseLatexProjectFile(snapshot.value),before=snapshot.value
+        const panelCurrent=latexPreparation().intent();let committing=false
+        const current=()=>panelCurrent()&&(committing||(resourceLifecycle?.snapshot()===local&&nativeFile().value===before))
+        local.shareName ||= generateDocSlug()
+        const named={docId:await expandDocId(local.shareName,{namespace:'latex'})}
+        if(!current())return false
+        const target=await latexPreparation().prepare({docId:named.docId,current,seed:project.project,localDraft:local})
+        if(!current())return false
+        target.references=project.references;target.acceptCurrent=current;committing=true
+        const resource=latexResources().start(target);await resource.ready
+        currentDocTitle=project.title;setDocTitle(project.title);return true
+    }
+    async function exportSource(){
+        const source=captureControlSource(),file=source.project?.files.find(file=>file.id===source.activeFileId&&!file.removed)
+        const path=file?.path||(localPartOf(source.docId)||'document')+'.tex',value=file?.source??source.text
+        const current=()=>controlSourceCurrent(source,false)
+        if(window.CList.startup?.ensureGroups&&!await window.CList.startup.ensureGroups(['local-pages-files'],current))return false
+        if(!current())return false
+        const result=await _writeLocalFile(value,null,path,()=>{if(!current())throw Error('The LaTeX export source changed.')})
+        if(current()&&result?.status!=='cancelled')showStatusMessage('LaTeX source exported.')
+        return result
+    }
+
     // --- editorHandlers entry ---
 
     const latexHandler = {
         label:           'LaTeX',
         icon:            'functions',
-        contentTypes:    ['text/plain'],
+        contentTypes:    ['text/plain','application/vnd.clist.latex-project+json'],
+        nativeContentType:'application/vnd.clist.latex-project+json',
+        contentScope:'active-part', setContent:value=>latexContent().replace(value),
+        getNativeContent:nativeFile, getFileContent:nativeFile, openDocument:openProject,
         requiresAccount: false,
         visible:         () => typeof isRegistered === 'function' && isRegistered(),
 
@@ -264,6 +336,7 @@
                     compile: () => latexControls().compile(), bibliography: () => latexContent().bibliography(),
                     connect: connectFromInput,
                     share: async () => {
+                        if(!await prepareProjectShare())return false
                         if (!currentDocId && !await connectFromInput()) return false
                         if (!view.current() || view !== controlsView) return false
                         return typeof openEditorSharing==='function'?openEditorSharing(editorHandlers.latex.getSharing()):latexControls().share()
@@ -279,6 +352,7 @@
                     if (currentEditor !== 'latex') return
                     const el = document.getElementById('latex-doc-id')
                     if (el) el.value = writeTitle.textContent.trim()
+                    currentDocTitle=writeTitle.textContent.trim();scheduleProjectDraft()
                 })
                 writeTitle.dataset.latexWired = '1'
             }
@@ -292,6 +366,7 @@
                 latexDiv.dataset.wired = '1'
             }
 
+            const hadResource=!!resourceLifecycle?.snapshot(),hadPending=!!pendingContent
             const activationCurrent = latexPreparation().intent()
             try {
                 await loadDeps()
@@ -321,7 +396,8 @@
                 }
             }
 
-            loadPredefinedContent('latex')
+            await loadPredefinedContent('latex')
+            if(!hadResource&&!hadPending&&!options.openingExistingDocument)await offerDraftRestore('latex',deps.LATEX_PROJECT_MIME)
         },
 
         getContent: () => { if(!cmView || !resourceLifecycle?.owned())return ''; const source = captureControlSource(); return controlSourceCurrent(source, false, false) ? source.text : '' },
@@ -339,7 +415,7 @@
             invitationForwarding = invitationLink ? createEditorInvitationForwarding(target,invitationLink,()=>resourceLifecycle?.snapshot() === resource && resourceLifecycle.owned()) : null
             return true
         },
-        getSharing: () => {if(invitationForwarding?.current())return invitationForwarding;if(resourceLifecycle?.snapshot()?.target?.authentication === 'invitation')return null;if(!resourceLifecycle?.owned()||!currentDocId||!currentWsUrl)return null;const source=captureControlSource();return {docId:source.docId,server:source.wsUrl,title:source.title,format:'latex',current:()=>controlSourceCurrent(source,false,false)};},
+        getSharing: () => {if(resourceLifecycle?.snapshot()?.target.local)return null;if(invitationForwarding?.current())return invitationForwarding;if(resourceLifecycle?.snapshot()?.target?.authentication === 'invitation')return null;if(!resourceLifecycle?.owned()||!currentDocId||!currentWsUrl)return null;const source=captureControlSource();return {docId:source.docId,server:source.wsUrl,title:source.title,format:'latex',current:()=>controlSourceCurrent(source,false,false)};},
         getDocId: () => resourceLifecycle?.owned() ? currentDocId : null,
 
         // Rebuild the shared global reference list from this document's own clist_refs
@@ -348,11 +424,13 @@
         // in the background (observe() above is gated to skip the global list) while
         // this editor isn't the one on screen.
         resyncReferences: () => latexContent().resync(),
-        loadContent: (content, itemId) => latexContent().insert(content, null, itemId),
+        loadContent: (content, itemId) => content.type==='application/vnd.clist.latex-project+json'?openProject(content):latexContent().insert(content, null, itemId),
         insertLink: ({ content, reference }) => latexContent().insert(content, reference, null, true),
         insertLinkVia: ({ content, reference }) => latexContent().insert(content, reference, null, true),
     }
 
+    window.CList.savers ||= []
+    window.CList.savers.push({label:'Export selected LaTeX source (.tex)',icon:'download',requiresLogin:false,requiresAccount:false,visible:()=>currentEditor==='latex'&&!!cmView,save:async()=>{try{return await exportSource()}catch(error){console.error('[LaTeX export]',error);controlsView?.error(error);return {keepOpen:true}}}})
     if (typeof editorHandlers !== 'undefined') {
         editorHandlers.latex = latexHandler
     } else {

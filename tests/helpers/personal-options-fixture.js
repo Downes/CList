@@ -34,19 +34,11 @@ function personalOptionsFixture(initial = {}) {
 }
 const personalOptionsPayload = () => ({ clistLocalAccountExport: 1, username: '<b>Source</b>', authHashDigest: 'digest', kv: [] });
 const personalOptionsCases = [
-    ['Services stays mounted above account migration in the real Options panel', async check => {
+    ['Services opens on demand and returns to the Options menu', async check => {
         const f = personalOptionsFixture(); await oauthAccountFlush();
-        const headings = Array.from(f.root.querySelectorAll('h3')).map(node => node.textContent);
-        check(headings.includes('Services') && headings.indexOf('Services') < headings.indexOf('Migrate Account Data'), 'Services precedes migration');
-        const services = f.root.querySelector('#options-services');
-        check(services && !services.textContent.includes('Web relay:') && Array.from(services.querySelectorAll('button')).filter(node => node.textContent.includes(':')).length === servicePreferenceTypes().length, 'Only audited account service controls are mounted');
-        f.dispose();
-    }],
-    ['real panel renders host literally and initializes both toggles without storage writes', async check => {
-        const f = personalOptionsFixture();
-        check(f.button('current-location').textContent === window.location.host && f.writes.length === 0, 'literal host/no initialization writes');
-        check(f.button('dark-mode-toggle').getAttribute('aria-pressed') === 'false' && f.button('webmention-toggle').textContent === 'WebMention: Off', 'initial state and accessible toggle');
-        f.click('back-btn'); check(f.back === 1, 'Back routed'); f.dispose();
+        check(!f.root.querySelector('#options-services'),'Services are not mounted in the first Options view');
+        await f.click('services-btn');await oauthAccountFlush();
+        check(!!f.root.querySelector('#options-services'),'Services mount after explicit selection');f.dispose();
     }],
     ['dark mode persists before display and synchronizes existing TinyMCE content styles', async check => {
         const f = personalOptionsFixture(), head = document.createElement('div');
@@ -59,7 +51,7 @@ const personalOptionsCases = [
     ['storage failure preserves visible/runtime preferences and supports explicit retry', async check => {
         const f = personalOptionsFixture(); f.behavior.set = () => { throw new Error('Storage denied'); };
         await f.click('dark-mode-toggle'); check(!document.documentElement.classList.contains('dark-mode') && f.text().includes('could not be saved'), 'no unpersisted theme change');
-        await f.click('webmention-toggle'); check(!isWebmentionEnabled() && f.button('webmention-toggle').textContent === 'WebMention: Off', 'WebMention runtime unchanged after failed save');
+        await f.click('webmention-toggle'); check(!isWebmentionEnabled() && f.button('webmention-toggle').getAttribute('aria-pressed') === 'false', 'WebMention runtime unchanged after failed save');
         f.behavior.set = null; await f.click('webmention-toggle'); check(isWebmentionEnabled() && f.records.get('clist_webmention_enabled') === 'true', 'existing WebMention helper and format retained'); f.dispose();
     }],
     ['partial editor display failure has display-only retry without rewriting preference', async check => {

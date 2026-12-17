@@ -52,6 +52,8 @@ test('production manifest retains S01 order plus catalogue and preference founda
     };
     moveGroupBefore('storage-account-data','js/core/external-libraries.js');
     for(const id of ['annotation-shared','annotation-context','navigation','translation-entry'])moveGroupBefore(id,'js/services/mastodon/mastodon.js');
+    expected.splice(expected.indexOf('js/accounts/personal-options-workflow.js'),0,'js/services/proxyp/proxyp_account.js');
+    expected.splice(expected.indexOf('js/migration/migration-preparation-workflow.js'),0,...['orcid_account','orcid_openid','orcid_association_workflow','orcid_profile','orcid_association_view','orcid_association'].map(name=>'js/services/orcid/'+name+'.js'));
     assert.deepEqual(flattened.map(url=>url.split('?')[0]),expected);
     assert.ok(flattened.every(url=>fs.existsSync(url.split('?')[0])));
     assert.ok(html.indexOf('src="js/core/feature-plan.js') < html.indexOf('src="js/core/feature-loader.js'));

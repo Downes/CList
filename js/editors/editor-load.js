@@ -168,6 +168,13 @@ async function selectEditorRepresentation(operation, key, choices) {
     if (!handler) throw new Error('No local editor is available for this content type.');
     operation.content = structuredClone(selected); operation.key = key; operation.handler = handler;
     editorLoadPhase(operation, 'reviewing', key);
+    if(selected.type===handler.nativeContentType&&typeof handler.openDocument==='function')return reviewNativeEditorDocument(operation);
+    // A part-oriented editor must expose the selected source before reviewing a plain file.
+    // Otherwise queued first-use content would be silently appended to its main-file template.
+    if(handler.contentScope==='active-part'&&selected.type==='text/plain'&&currentEditor!==key){
+        const initialized=await initializeEditor(key,null);
+        if(!currentEditorLoad(operation)||initialized===false)return;
+    }
     let existing = '';
     if (typeof handler.getContent === 'function') {
         try { existing = await handler.getContent(); }
@@ -187,7 +194,23 @@ async function selectEditorRepresentation(operation, key, choices) {
         replace: editorLoadCallback(operation, 'reviewing', () => applyEditorLoad(operation, 'replace')),
         insert: editorLoadCallback(operation, 'reviewing', () => applyEditorLoad(operation, 'insert')),
         cancel: () => cancelEditorLoad(operation, true),
-    });
+    },{scope:handler.contentScope});
+}
+// Native documents open as separate resources; never flatten or insert them into a live source.
+async function reviewNativeEditorDocument(operation){
+    const {handler,key,content}=operation;
+    const open=async()=>{
+        if(!currentEditorLoad(operation))return;
+        if(currentEditor!==key){const success=await initializeEditor(key,null,{openingExistingDocument:true});if(!currentEditorLoad(operation)||success===false)return;}
+        const accepted=await handler.openDocument(content,{current:()=>currentEditorLoad(operation)});
+        if(!currentEditorLoad(operation))return;
+        if(accepted===false){editorLoadPhase(operation,'cancelled');return;}
+        setLoadedPage(operation.page);setReferences(operation.page?.references||[]);
+        window.CList.ui.editorLoad.finished();window.CList.ui.editorLoad.removeModal();editorLoadPhase(operation,'complete',key);
+    };
+    operation.reviewOwner=currentEditor;
+    return window.CList.ui.editorLoad.reviewDocument(operation.renderTarget,
+        editorLoadCallback(operation,'reviewing',open),()=>cancelEditorLoad(operation,true));
 }
 async function applyEditorLoad(operation, mode) {
     if (!currentEditorLoad(operation)) return;
@@ -199,12 +222,12 @@ async function applyEditorLoad(operation, mode) {
         if (initialized === false) { editorLoadPhase(operation, 'failed', key, 'Editor initialization failed.'); return; }
     }
     else if (mode === 'new') {
-        clearDraft(key); window.clearWriteTags?.();
+        if(!(handler.contentScope==='active-part'&&content.type==='text/plain')){clearDraft(key);window.clearWriteTags?.();}
         await handler.setContent(''); await handler.loadContent(content);
     } else if (mode === 'replace') await handler.setContent(content.value);
     else await handler.loadContent(content);
     if (!currentEditorLoad(operation)) return;
-    if (mode === 'insert') (page?.references || []).forEach(reference => pushReference(reference));
+    if (mode === 'insert' || (handler.contentScope==='active-part'&&content.type==='text/plain')) (page?.references || []).forEach(reference => pushReference(reference));
     else { setLoadedPage(page); setReferences(page?.references || []); }
     window.CList.ui.editorLoad.finished();
     window.CList.ui.editorLoad.removeModal();

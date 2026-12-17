@@ -5,9 +5,9 @@ function createLatexControlsView(menu) {
     const input = document.createElement('input'); input.id = 'latex-doc-id'; input.type = 'hidden'; picker.appendChild(input);
     const controls = {};
     for (const [id, label, title] of [['latex-invite-btn', 'Share', 'Share this document'], ['latex-insert-bib-btn', 'Insert bibliography', 'Insert bibliography from references'], ['latex-compile-btn', 'Compile', 'Compile to PDF']]) {
-        const node = document.createElement('button'); node.id = id; node.className = 'btn-small'; node.textContent = label; node.title = title; picker.appendChild(node); controls[id] = node;
+        const node = document.createElement('button'); node.id = id; node.className = 'btn-small btn-interior'; node.textContent = label; node.title = title; picker.appendChild(node); controls[id] = node;
     }
-    const download = document.createElement('a'); download.id = 'latex-download-link'; download.className = 'btn-small'; download.textContent = 'Download PDF'; download.title = 'Download compiled PDF'; download.target = '_blank'; download.rel = 'noopener noreferrer'; download.style.display = 'none'; picker.appendChild(download);
+    const download = document.createElement('a'); download.id = 'latex-download-link'; download.className = 'btn-small btn-interior'; download.textContent = 'Download PDF'; download.title = 'Download compiled PDF'; download.target = '_blank'; download.rel = 'noopener noreferrer'; download.style.display = 'none'; picker.appendChild(download);
     const who = document.createElement('div'); who.id = 'latex-who'; root.appendChild(who);
     const status = document.createElement('div'); status.id = 'latex-status'; root.appendChild(status);
     const actionStatus = document.createElement('div'); actionStatus.id = 'latex-action-status'; root.appendChild(actionStatus);
@@ -31,7 +31,7 @@ function createLatexControlsView(menu) {
             const card = document.createElement('div'), heading = document.createElement('h3'); heading.textContent = 'Share “' + title + '”'; card.appendChild(heading);
             links.forEach(link => {
                 const row = document.createElement('div'), label = document.createElement('p'), code = document.createElement('code'), button = document.createElement('button');
-                label.textContent = link.label; code.textContent = link.url; button.className = 'btn-small'; button.textContent = 'Copy'; row.appendChild(label); row.appendChild(code); row.appendChild(button); card.appendChild(row);
+                label.textContent = link.label; code.textContent = link.url; button.className = 'btn-small btn-interior'; button.textContent = 'Copy'; row.appendChild(label); row.appendChild(code); row.appendChild(button); card.appendChild(row);
                 const owned = () => current() && sourceCurrent() && card.isConnected && button.parentNode === row && row.parentNode === card;
                 button.onclick = () => { if (!owned() || button.disabled) return; button.disabled = true;
                     try { return Promise.resolve(copy(link.url, owned)).catch(problem => { if (owned()) error(problem); }).finally(() => { if (owned()) button.disabled = false; }); }
@@ -42,15 +42,15 @@ function createLatexControlsView(menu) {
     };
 }
 
-function createLatexReaderView(container) {
+function createLatexReaderView(container, {showSource=true} = {}) {
     const doc = container.ownerDocument || document, root = doc.createElement('section');
     const source = doc.createElement('pre'); source.style.whiteSpace = 'pre-wrap'; source.setAttribute('aria-label','Read-only shared LaTeX source');
     const notice = doc.createElement('p'); notice.textContent = 'Optional PDF export sends this source to texcompile.mooc.ca using your CList sign-in. Reading the shared source does not require sign-in.';
-    const render = doc.createElement('button'); render.className = 'btn btn-small'; render.textContent = 'Export PDF'; render.title = 'Generate an optional PDF export of the current source';
+    const render = doc.createElement('button'); render.className = 'btn-small btn-interior'; render.textContent = 'Export PDF'; render.title = 'Generate an optional PDF export of the current source';
     const status = doc.createElement('p'); status.className = 'feed-status-message'; status.setAttribute('aria-live','polite');
     const feedback = doc.createElement('p'); feedback.className = 'error-message';
-    const download = doc.createElement('a'); download.textContent = 'Download PDF'; download.className = 'btn btn-small'; download.download = 'shared-document.pdf'; download.hidden = true;
-    root.append(source,notice,render,download,status,feedback); container.appendChild(root);
+    const download = doc.createElement('a'); download.textContent = 'Download PDF'; download.className = 'btn-small btn-interior'; download.download = 'shared-document.pdf'; download.hidden = true;
+    if(showSource)root.appendChild(source);root.append(notice,render,download,status,feedback); container.appendChild(root);
     const current = () => root.isConnected && root.parentNode === container;
     return { current,
         bind: actions => { render.onclick = () => { if (current()) return actions.render(); }; },

@@ -10,6 +10,53 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['Discord'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your Discord account",
+                "text": "Register on Discord, then join the server and channel you want to use.",
+                "links": [
+                    {
+                        "label": "Create a Discord account",
+                        "url": "https://discord.com/register"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Return to Account and select a channel offered by the configured CList Discord service. Channel administration uses the bot token from the Discord Developer Portal; only enter one when administering that service. Ordinary channel selection does not require creating your own bot. The developer portal Bot page supplies a token for an application you administer.",
+                "links": [
+                    {
+                        "label": "Open Discord",
+                        "url": "https://discord.com/app"
+                    },
+                    {
+                        "label": "Discord Developer Portal",
+                        "url": "https://discord.com/developers/applications"
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Account label", "text": "A local label identifying this saved Discord channel account."},
+            {"label": "Title", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "Channel", "text": "The Discord channel ID used by this account."},
+            {"label": "Bot Token (admin only)", "text": "The Discord credential used for API requests. Keep it private; use the eye control to reveal hidden text."},
+        ],
+        create: [
+            {"label": "Select Channels", "text": "Select the channels you want available in CList."},
+            {"label": "Manage channels (admin)", "text": "Use the bot token only when administering channel access."},
+            {"label": "Add Account", "text": "Save the new Discord settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this Discord account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New Discord Account", "text": "Create another Discord account while keeping this form available."},
+        ],
+    },
     type: 'Discord',
     instanceFromKey: false,
     kvKey: { label: 'Account label', placeholder: 'e.g. my-discord' },

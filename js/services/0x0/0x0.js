@@ -3,6 +3,45 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['0x0'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your 0x0 account",
+                "text": "The standard 0x0 upload service does not require a personal account. Choose an endpoint and read its usage and retention rules; other operators may impose their own access conditions.",
+                "links": [
+                    {
+                        "label": "Read 0x0 service information",
+                        "url": "https://0x0.st/"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Return to Account, enter a local label, retain the storage permission and save. No username or API token is required by this CList adapter. The label is a CList setting, not registration with the remote service.",
+                "links": [
+                    {
+                        "label": "0x0 service usage",
+                        "url": "https://0x0.st/"
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Label", "text": "The saved name used to identify this 0x0 upload account."},
+            {"label": "Label", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new 0x0 settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this 0x0 account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New 0x0 Account", "text": "Create another 0x0 account while keeping this form available."},
+        ],
+    },
     type: '0x0',
     instanceFromKey: true,
     kvKey: { label: 'Label', placeholder: 'My 0x0' },

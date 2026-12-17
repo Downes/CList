@@ -17,6 +17,7 @@ certs/
 
 # PyInstaller build output
 CList.spec
+CList-LocalRSS.spec
 build/
 dist/
 
@@ -37,6 +38,12 @@ tools/*
 
 # Temp files
 *tmp_clist_diff*
+
+# Independent server-app checkouts for inspection; each keeps its own Git history.
+/srv/apps/
+
+# Local test logs, generated executables and machine-local TLS diagnostics.
+/outputs/
 
 # Extension build artifacts (zip packages are published via web, not git)
 *.zip

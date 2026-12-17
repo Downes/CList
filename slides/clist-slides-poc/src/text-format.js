@@ -40,7 +40,7 @@ export function mountTextFormat(root, apply) {
   }
   controls['font-family'].setAttribute('aria-label','Font'); controls['font-size'].setAttribute('aria-label','Font size'); controls['font-size'].step='0.5'; controls['text-colour'].setAttribute('aria-label','Text colour')
   for(const [direction,icon,label] of [[-1,'keyboard_arrow_down','Decrease font size'],[1,'keyboard_arrow_up','Increase font size']]){
-    const button=document.createElement('button');button.className='clist-action-btn btn-small';button.title=label;button.setAttribute('aria-label',label);button.dataset.control=direction<0?'font-smaller':'font-larger'
+    const button=document.createElement('button');button.className='clist-action-btn btn-small btn-interior';button.title=label;button.setAttribute('aria-label',label);button.dataset.control=direction<0?'font-smaller':'font-larger'
     const span=document.createElement('span');span.className='material-icons md-18 md-light';span.textContent=icon;button.append(span)
     button.addEventListener('click',()=>{if(!disposed&&!group.hidden&&!button.disabled)apply('fontSize',Math.max(8,Math.min(200,Number(controls['font-size'].value)+direction)))})
     group.insertBefore(button,controls['text-colour']);controls[button.dataset.control]=button
@@ -48,7 +48,7 @@ export function mountTextFormat(root, apply) {
   const highlight=document.createElement('input');highlight.type='color';highlight.value='#ffff00';highlight.dataset.control='highlight-colour';highlight.title='Highlighting colour';highlight.setAttribute('aria-label','Highlighting colour')
   highlight.addEventListener('input',()=>{if(!disposed&&!group.hidden&&!highlight.disabled)apply('highlightColour',highlight.value)})
   group.append(highlight);controls['highlight-colour']=highlight
-  const clear=document.createElement('button');clear.className='btn-small btn-secondary';clear.textContent='No highlight';clear.title='Remove highlighting';clear.dataset.control='clear-highlight'
+  const clear=document.createElement('button');clear.className='btn-small btn-interior btn-secondary';clear.textContent='No highlight';clear.title='Remove highlighting';clear.dataset.control='clear-highlight'
   clear.addEventListener('click',()=>{if(!disposed&&!group.hidden&&!clear.disabled)apply('highlightColour',null)});group.append(clear);controls['clear-highlight']=clear
 
   for(const name of ['bold','italic','edit-link','remove-link','ordered-list','bullet-list']) {

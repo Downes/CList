@@ -125,7 +125,7 @@ test('blank eligibility, template Back and page/publication UI use explicit mode
     f.ctx.editorHandlers.hidden={label:'Hidden',initialize(){},visible:()=>false};
     f.ctx.playLoadBlank();assert.equal(f.root.querySelector('#load-options').textContent.includes('Account'),false);
     assert.equal(f.root.querySelector('#load-options').textContent.includes('Hidden'),false);
-    await f.ctx.window.CList.loaders.find(loader=>loader.label==='Load template').load();await f.button('Back').onclick();
+    await f.ctx.window.CList.loaders.find(loader=>loader.label==='Load template').load();await f.button('← Back').onclick();
     assert.equal(f.ctx.window.CList.state.editorControls.phase,'sources');
     f.ctx.setLoadedPage({kind:'file',title:'A.xml',documentTitle:'Exact title',serviceExtension:{keep:true}});
     assert.equal(f.root.querySelector('#write-title').textContent,'Exact title');assert.equal(f.root.querySelector('#republish-button').style.display,'none');

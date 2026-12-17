@@ -10,7 +10,7 @@ const gistEnablementCases=[
     ['shared switch filters bin accounts without removing stored data',async check=>{
         const f=await serviceSettingsFixture(),guard=f.C.serviceAccess.capture('Gist');
         f.C.accounts.push({key:'bin',value:JSON.stringify({type:'Gist',permissions:'b',id:'secret'})});
-        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.textContent.startsWith('Gist:')).length===1,'One Gist switch');
+        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.title==='Enable Gist'||node.title==='Disable Gist').length===1,'One Gist switch');
         await f.click('Gist');check(f.saved().disabledTypes.includes('Gist')&&!guard.current(),'Encrypted policy and old lifetime');
         check(!findAccountByPermission('b')&&f.C.accounts.length===2,'Disabled destination hidden, account retained');
         await f.click('Gist');check(!!findAccountByPermission('b')&&!guard.current(),'Fresh enabled destination');f.dispose();

@@ -1,5 +1,10 @@
 // Existing shared startup/account/readiness algorithms; delivery and service effects mocked.
 function accountLoadingFixture(serviceType,types=[],guest=false) {
+    if(document.body){
+        document.getElementById ||= id=>document.body.querySelector('#'+id);
+        globalThis.showModal=(content,options)=>{const modal=document.createElement('div');modal.id='generic-modal';modal.appendChild(content);document.body.appendChild(modal);};
+        globalThis.showStackedModal=globalThis.showModal;
+    }
     const id=serviceType.toLowerCase(),file=id+'.js';
     const f=foundationFixture({guest,groups:[
         {id:'catalog',foundation:true,requires:[],scripts:['catalog.js']},

@@ -16,7 +16,7 @@ async function annotateEnabledFixture(){
 const annotateEnablementCases=[
  ['shared setting filters configured discovered and peer sources while preserving saved accounts',async check=>{
    const f=await annotateEnabledFixture(),old=f.C.serviceAccess.capture('Annotate'),saved=JSON.stringify(f.C.accounts);
-   check(f.button('Annotate').textContent==='Annotate: Enabled','One shared native control');
+   check(f.button('Annotate').getAttribute('aria-pressed')==='true','One shared native control');
    check((await _allAnnotationAccounts()).length===4,'Configured/federated/peer and independent provider initially available');
    await f.click('Annotate');
    check(!old.current()&&f.saved().disabledTypes.includes('Annotate'),'Shared encrypted policy disabled');

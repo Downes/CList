@@ -6,7 +6,7 @@ export function createSlideReader(container, { document: doc, Y, catalogs, onErr
   const root = targetDocument.createElement('div'); root.className = 'clist-slides shared-slide-reader'
   const controls = targetDocument.createElement('nav'); controls.setAttribute('aria-label', 'Slides')
   const previous = targetDocument.createElement('button'), next = targetDocument.createElement('button')
-  previous.className = next.className = 'btn btn-small'
+  previous.className = next.className = 'btn btn-small btn-interior'
   previous.textContent = 'Previous'; next.textContent = 'Next'
   const position = targetDocument.createElement('span'), surface = targetDocument.createElement('div')
   position.setAttribute('aria-live', 'polite')

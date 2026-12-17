@@ -50,7 +50,12 @@ function normalizeCollabSharingCapabilities(body) {
         if (typeof body[field] !== 'boolean') return invalid();
     const hostedReaders = list(body.hostedReaders), hostedEditors = list(body.hostedEditors);
     if ([...hostedReaders,...hostedEditors].some(format => !formats.includes(format))) return invalid();
-    return {contractVersion:1, formats, invitation:{supported:invitation.supported,roles},
+    let latexProjectVersions;
+    if(body.latexProjectVersions!==undefined){
+        if(!Array.isArray(body.latexProjectVersions)||body.latexProjectVersions.length>64||body.latexProjectVersions.some(value=>!Number.isSafeInteger(value)||value<1)||new Set(body.latexProjectVersions).size!==body.latexProjectVersions.length)return invalid();
+        latexProjectVersions=body.latexProjectVersions.slice();
+    }
+    return {...(latexProjectVersions ? {latexProjectVersions} : {}),contractVersion:1, formats, invitation:{supported:invitation.supported,roles},
         groupGrants:body.groupGrants,hostedEditingPolicy:body.hostedEditingPolicy,
         revocationExpiry:body.revocationExpiry,hostedReaders,hostedEditors};
 }
@@ -185,6 +190,10 @@ async function createCollabV1Document(target, payload, receipt, deps) {
     if (payload.title !== undefined) { if (typeof payload.title !== 'string') throw collabV1Error('Invalid document title.','CollabV1InputError'); captured.title=payload.title; }
     if (payload.hostedEditingEnabled !== undefined) { if (typeof payload.hostedEditingEnabled !== 'boolean') throw collabV1Error('Invalid hosted editor setting.','CollabV1InputError'); captured.hostedEditingEnabled=payload.hostedEditingEnabled; }
     if (payload.expiresAt !== undefined) { if (!collabV1Time(payload.expiresAt)) throw collabV1Error('Invalid document expiry.','CollabV1InputError'); captured.expiresAt=payload.expiresAt; }
+    if(payload.seed!==undefined){
+        if(captured.format!=='latex'||typeof deps.validateLatexProject!=='function')throw collabV1Error('A validated LaTeX project seed is required.','CollabV1InputError');
+        captured.seed=deps.validateLatexProject(payload.seed);
+    }
     const body = await collabV1Request(owner.base+'/api/v1/documents',
         {method:'POST',headers:{...collabV1OwnerHeaders(owner),'Content-Type':'application/json'},body:JSON.stringify(captured)},deps,receipt);
     const result = normalizeCollabV1Document(body,owner.docId);

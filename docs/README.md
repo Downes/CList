@@ -20,6 +20,10 @@ The [S01 findings and baseline protocol](selective-loading.md) and
 Future service requests and confirmed letter categories are tracked in the
 [Planned services support list](planned-services.md).
 See [Sharing collaborative documents](document-sharing.md) for the current user workflow.
+Multi-file LaTeX development follows the [incremental project plan](ai/latex-project-plan.md),
+including [Claude’s initial server audit/contract request](ai/latex-project-claude-request.md).
+[Common collaborative editor functions](collaborative-editor-functions.md) records
+existing patterns and verified shared APIs as they are extracted for reuse.
 Collaborative document sharing follows the [AI plan and progress map](ai/document-sharing-plan.md),
 with the [adopted contract](ai/document-sharing-contract.md) and
 [SH03 server implementation request](ai/document-sharing-sh03-server-request.md).
@@ -48,3 +52,8 @@ For the current module boundaries, including calendar and additional editors, se
 [Architecture](architecture.md) and [Editor structure](editors_structure.md).
 Historical plans and dated test counts describe their recorded checkpoints; use
 the latest testing checkpoint for current automated results.
+
+ORCID identity association: [scope/progress](ai/orcid-association-scope.md) and
+[withdrawn server request](ai/orcid-helper-implementation-request.md).
+
+[Connecting ORCID:public client registration and account settings](orcid.md).

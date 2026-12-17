@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>ORCID HTML attribution</title><h1>ORCID HTML attribution</h1><p>Actual serializer/workflow with simulated publication/storage. No public writes.</p><pre id="result">Checking…</pre>
+<script>window.CList={};function escapeHtml(value){return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');}</script>
+<script src="../js/publishing/web-page-records.js?v=2026-12-16.8"></script><script src="../js/publishing/web-page-workflow.js?v=2026-12-16.8"></script>
+<script src="helpers/orcid-webpage-fixture.js?v=2026-12-16.8"></script>
+<script>(async()=>{let n=0;try{await runOrcidWebPageChecks((v,l)=>{if(!v)throw Error(l);n++;});document.getElementById('result').textContent='PASS: '+n+' checks';}catch(e){console.error(e);document.getElementById('result').textContent='FAIL: '+e.stack;}})();</script>

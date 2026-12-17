@@ -17,35 +17,9 @@ jobs:
       - name: Install PyInstaller
         run: pip install pyinstaller
 
-      - name: Download mkcert
-        shell: pwsh
-        run: |
-          $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/FiloSottile/mkcert/releases/latest'
-          $ver = $release.tag_name
-          $url = "https://github.com/FiloSottile/mkcert/releases/download/$ver/mkcert-$ver-windows-amd64.exe"
-          New-Item -ItemType Directory -Force -Path tools | Out-Null
-          Invoke-WebRequest -Uri $url -OutFile tools\mkcert.exe
-
       - name: Build
         shell: pwsh
-        run: python -m PyInstaller
-              --onefile
-              --noconsole
-              --name "CList"
-              --add-data "index.html;."
-              --add-data "about.html;."
-              --add-data "callback.html;."
-              --add-data "redirect.html;."
-              --add-data "chat.html;."
-              --add-data "chat-popup.html;."
-              --add-data "desktop.html;."
-              --add-data "desktop-how-it-works.html;."
-              --add-data "js;js"
-              --add-data "css;css"
-              --add-data "assets;assets"
-              --add-data "images;images"
-              --add-data "tools/mkcert.exe;tools"
-              launcher.py
+        run: .\build-windows.ps1
 
       - uses: actions/upload-artifact@v7
         with:

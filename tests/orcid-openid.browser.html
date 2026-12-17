@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>ORCID OpenID</title><h1>ORCID OpenID</h1><p>Real browser signatures with simulated keys and popup messages. No live sign-in or writes.</p><pre id="result">Checking…</pre>
+<script>window.CList={};</script>
+<script src="../defaults.js?v=2026-12-16.3"></script>
+<script src="../js/services/orcid/orcid_account.js?v=2026-12-16.9"></script><script src="../js/services/orcid/orcid_openid.js?v=2026-12-16.5"></script>
+<script src="helpers/orcid-openid-fixture.js?v=2026-12-16.5"></script>
+<script src="../js/services/orcid/orcid_callback.js?v=2026-12-16.5"></script>
+<script>(async()=>{let n=0;try{await runOrcidOpenIdChecks((v,l)=>{if(!v)throw Error(l);n++;},crypto);document.getElementById('result').textContent='PASS: '+n+' checks';}catch(e){console.error(e);document.getElementById('result').textContent='FAIL: '+e.stack;}})();</script>

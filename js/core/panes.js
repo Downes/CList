@@ -22,10 +22,10 @@ function createPaneController(deps,view){
         toggleLeft(){if(state.leftOpen)controller.close('left');else return controller.open('left');},
         snap(direction){if(disposed)return;change(snapPaneState(state,direction,ratio()));},
         show(surface){if(disposed)return;drag=null;closeHooks(surface==='read'?'left':'right');change({...state,dragging:false,surface,currentPane:surface+'-pane',...(surface==='read'?{leftOpen:false}:{rightOpen:false})});},
-        reveal(surface='write'){
+        reveal(surface='write', {preserveLeft=false}={}){
             if(disposed)return;
-            if(deps.mobile()){drag=null;closeHooks('left');closeHooks('right');change({...state,dragging:false,leftOpen:false,rightOpen:false,surface,currentPane:surface+'-pane'});}
-            else{const hidden=view.measure()[surface==='read'?'readWidth':'writeWidth']<=1;const next=hidden?snapPaneState(state,surface==='read'?'right':'left',ratio()):state;if(surface==='read')closeHooks('left');change({...next,...(surface==='read'?{leftOpen:false}:{}),currentPane:surface+'-pane',surface},hidden);}
+            if(deps.mobile()){drag=null;if(!preserveLeft)closeHooks('left');closeHooks('right');change({...state,dragging:false,leftOpen:preserveLeft?state.leftOpen:false,rightOpen:false,surface,currentPane:surface+'-pane'});}
+            else{const hidden=view.measure()[surface==='read'?'readWidth':'writeWidth']<=1;const next=hidden?snapPaneState(state,surface==='read'?'right':'left',ratio()):state;if(surface==='read'&&!preserveLeft)closeHooks('left');change({...next,...(surface==='read'?{leftOpen:preserveLeft?state.leftOpen:false}:{}),currentPane:surface+'-pane',surface},hidden);}
         },
         beginDrag(){if(disposed||deps.mobile())return;drag={context:deps.context(),key:profile(deps.loggedIn()),changed:false};change({...state,dragging:true},false);},
         drag(clientX){
@@ -73,7 +73,7 @@ function closeRightPane(options={}){return paneController().close('right',option
 function snapPanes(direction){return paneController().snap(direction);}
 function revealEditorPane(){return paneController().reveal();}
 
-function revealReaderPane(){return paneController().reveal('read');}
+function revealReaderPane(options){return paneController().reveal('read',options);}
 
 // Only the main entry opts in. Defer guarantees that pane markup is parsed, while
 // earlier placement makes these controls independent of later account downloads.

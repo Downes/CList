@@ -10,7 +10,7 @@ const grsshopperEnablementCases=[
     ['shared switch filters accounts and expires original guards',async check=>{
         const f=await serviceSettingsFixture(),guard=f.C.serviceAccess.capture('gRSShopper');
         f.C.accounts.push({key:'site',value:JSON.stringify({type:'gRSShopper',title:'Site',permissions:'w'})});
-        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.textContent.startsWith('gRSShopper:')).length===1,'One shared switch');
+        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.title==='Enable gRSShopper'||node.title==='Disable gRSShopper').length===1,'One shared switch');
         await f.click('gRSShopper');
         check(f.saved().disabledTypes.includes('gRSShopper')&&!guard.current(),'Encrypted policy and original capture');
         check(availableServiceAccounts(f.C.accounts).length===1&&f.C.accounts.length===2,'Action filter retains management records');

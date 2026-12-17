@@ -44,11 +44,10 @@ function createMenuShellView(container, { title, popoutTitle, trigger: suppliedT
             const owned = () => content === surface && current();
             const header = doc.createElement('div'); header.className = 'left-pane-overlay-header';
             const heading = doc.createElement('h2'); heading.textContent = title; header.appendChild(heading);
-            const back = iconButton(backTitle, 'arrow_back'); back.onclick = () => { if (owned()) actions.back(); };
-            const close = iconButton('Close pop-out', 'close'); close.onclick = () => { if (owned()) actions.close(); };
-            header.append(back, close); content.append(header, container); trigger.hidden = true;
+            const back = doc.createElement('button'); back.type = 'button'; back.className = 'btn-small btn-interior'; back.textContent = '← Back'; back.title = backTitle; back.onclick = () => { if (owned()) actions.back(); };
+            header.appendChild(back); content.append(header, container); trigger.hidden = true;
             container.classList.add('menu-shell-surface');
-            show(content, { wide: true, hideDefaultClose: true });
+            show(content, { wide: true, title, closeLabel: 'Close pop-out', onClose: () => { if (owned()) actions.close(); } });
             modal = doc.getElementById('generic-modal-stacked');
             if (!modal || !modal.contains(content)) throw Error('Could not display the menu pop-out.');
             modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', title);

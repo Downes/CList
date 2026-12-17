@@ -41,6 +41,8 @@ async function runWebPagePublication(request, mode, dependencies) {
     const serviceUse = dependencies.captureService?.(account.type);
     if (typeof snapshot.content !== 'string' || !snapshot.content.trim()) throw new Error('Nothing to publish - the editor is empty.');
     if (typeof snapshot.mimeType !== 'string' || !snapshot.mimeType) throw new Error('The editor returned an invalid web-page content type.');
+    if(snapshot.creatorOrcid&&(typeof snapshot.creatorOrcid!=='string'||(snapshot.creatorDid!=null&&typeof snapshot.creatorDid!=='string')))throw new Error('Invalid supplemental creator metadata.');
+    if(snapshot.creatorOrcid&&snapshot.mimeType!=='text/html')throw new Error('ORCID creator metadata requires HTML output.');
     if (mode !== 'new' && mode !== 'overwrite') throw new Error('Choose overwrite or a new version before publishing.');
     const overwrite = mode === 'overwrite';
     if (overwrite && !canOverwriteWebPage(snapshot, account)) {
@@ -48,7 +50,7 @@ async function runWebPagePublication(request, mode, dependencies) {
     }
     if (typeof adapter?.[overwrite ? 'update' : 'publish'] !== 'function') throw new Error('Web-page publishing is not available for this destination.');
     const id = overwrite ? (snapshot.page.id || createId()) : createId();
-    const content = embedIdentity(snapshot.content, snapshot.mimeType, snapshot.title, id);
+    const content = embedIdentity(snapshot.content, snapshot.mimeType, snapshot.title, id,{authorDid:Object.prototype.hasOwnProperty.call(snapshot,'creatorDid')?snapshot.creatorDid:snapshot.authorDid,creatorOrcid:snapshot.creatorOrcid});
     await assertSession();
     serviceUse?.assert();
     const published = overwrite
@@ -62,16 +64,16 @@ async function runWebPagePublication(request, mode, dependencies) {
         await assertSession();
         const format = (snapshot.mimeType.split('/')[1] || '').toUpperCase();
         if (overwrite) {
-            const touched = await touchRecord(snapshot.page.pageKey, id, { mimeType: snapshot.mimeType, title: snapshot.title, url });
+            const touched = await touchRecord(snapshot.page.pageKey, id, { mimeType: snapshot.mimeType, title: snapshot.title, url,...(snapshot.creatorOrcid?{creatorOrcid:snapshot.creatorOrcid,creatorDid:Object.prototype.hasOwnProperty.call(snapshot,'creatorDid')?snapshot.creatorDid:snapshot.authorDid}:{}) });
             outcome.forked = touched.forked;
             outcome.loadedPage = { ...snapshot.page, id: touched.id, pageKey: touched.pageKey,
-                title: snapshot.title, url, mimeType: snapshot.mimeType, format };
+                title: snapshot.title, url, mimeType: snapshot.mimeType, format,...(snapshot.creatorOrcid?{creatorOrcid:snapshot.creatorOrcid,creatorDid:Object.prototype.hasOwnProperty.call(snapshot,'creatorDid')?snapshot.creatorDid:snapshot.authorDid}:{}) };
         } else if (snapshot.page?.kind === 'local-page') {
             await recordLocalPublication(snapshot.page.id, { service: snapshot.service, accountId: account.instance || null, url });
             outcome.localPublication = { publicationUrl: url, format };
         } else {
             const record = { id, title: snapshot.title, url, serviceId: published.serviceId, service: snapshot.service,
-                mimeType: snapshot.mimeType, accountInstance: account.instance, publishedAt: now(), authorDid: snapshot.authorDid };
+                mimeType: snapshot.mimeType, accountInstance: account.instance, publishedAt: now(), authorDid: snapshot.authorDid,...(snapshot.creatorOrcid?{creatorOrcid:snapshot.creatorOrcid,creatorDid:Object.prototype.hasOwnProperty.call(snapshot,'creatorDid')?snapshot.creatorDid:snapshot.authorDid}:{}) };
             const pageKey = await saveRecord(record);
             outcome.loadedPage = { ...record, kind: 'page', pageKey, format };
         }

@@ -2462,3 +2462,119 @@ full readiness. Registration includes this optional field only when a nonempty s
 
 FS46 extends audited catalog readerGroup opt-in to Bluesky (bluesky group). The
 same readiness API and captured reader lifetime apply; no account-record fields added.
+
+Local collaborative part selection uses CListPartSelection:activeId,selectedIds and
+anchorId are stable identifiers only. It is not saved/shared project data. The
+DOM-free shared module returns fresh state;format adapters own document/permission
+checks and effects. Slides is the first consumer;LaTeX/HTML adoption remains planned.
+
+## Multi-file LaTeX project (local implementation, server activation pending)
+
+CListLatexProjectSnapshot/File/CompileSnapshot are defined in js/core/clist-types.js.
+Native snapshots retain stable IDs, paths, sources and removal flags; compile
+snapshots select the explicit main file and strip tombstones/IDs. See
+[common collaborative functions](collaborative-editor-functions.md) for version1
+Yjs layout, limits and ownership. Shared references remain project-wide; existing
+save/load/export paths are not yet migrated to this snapshot.
+
+## ORCID account and transient OpenID identity
+
+Standard CListAccountData extensions: type:'ORCID', orcidId:string (grouped number,
+checksum validated when present), clientId:string (optional public APP- client ID),
+title and permissions:''. At least iD or clientId is required; configuration may
+precede sign-in. Normal encrypted account CRUD remains the only persistence path.
+Known clientSecret/access_token/refresh_token/id_token fields are stripped on save;
+unknown extensions survive. No persistent verified status is asserted by these fields.
+
+CListOrcidAccountChoice privately captures key/title/uri/original sourceValue; a
+missing/invalid iD yields uri:null and needs account setup. OpenID verification
+returns only {orcidId}; nonce, JWT, popup, request and session guards remain transient.
+The form fills the iD only if its original view/session/input capture is current;
+the user's explicit Save dispatches normal account persistence. No automatic DID
+AKA or publication metadata writes, separate private association key or access token.
+
+CListAccountFormContext.isCurrent exposes captured form generation, form visibility
+and original login ownership to service decorators. Services also capture their
+input values before awaits; this does not cancel previously dispatched writes.
+
+ORCID client-ID defaults: public CList.defaults.ORCID_CLIENT_IDS hostname map;
+CList.config.orcidClientId is an optional explicit per-instance override, including
+empty to disable autofill. The account form defaults empty/new values from that
+configuration without replacing saved nonempty account values. Neither default
+nor configured public IDs authorize an unregistered callback domain/port.
+
+ORCID redirect uses current origin + /redirect.html, matching user registration.
+That shared page dispatches signed fragments to the same transient OpenID adapter;
+it must not treat them as kvstore query-login credentials. Existing kvstore query
+and other services' callback.html contracts remain unchanged.
+
+ORCID DID opt-in: normal CListAccountData.public boolean remains false unless chosen.
+CListAccountHooks.didAlias(data) is an optional synchronous service-owned validator
+returning the canonical public identity URL. Shared DID read/update workflows
+receive a detached map of these hooks via explicit dependencies, preserve public
+account snapshots/visibility receipts, and add/remove the selected URL in
+alsoKnownAs. No account credentials/client ID/private extension or signed identity
+token is put in the DID payload. Other aliases and services are retained. Missing
+or invalid ORCID iDs are skipped with visible warnings, not public checkboxes.
+No automatic cleanup of prior account URLs after deletion/iD changes is claimed.
+
+## Supplemental ORCID creator attribution on standalone HTML
+
+CListWebPageRequest, CListPublishedPageRecord and extensible CListWebPageSource
+have optional creatorOrcid:string (canonical HTTPS ORCID URL) and
+creatorDid:string|null (DID paired with that public ORCID credit). Existing authorDid
+remains unchanged. Pairing is separate from current publisher so republish can
+retain the original creator. Only the explicit saved ORCID account preference initially adds
+these fields on HTML output; normal posts, collection publication and native exports do not use
+this option. The preference lives in the encrypted ORCID account, not native page records.
+
+ORCID account data has optional includeCreator:boolean, default false. Generic
+schema checkbox fields read/write booleans and use existing public-toggle styling;
+ORCID prepareSave requires a valid iD before enabling this setting. Strict true is
+required; absent/false/legacy nonbooleans do not opt in. Account editing and the
+public DID flag remain independent. No extra KV key or Post UI preference exists.
+
+Post has no ORCID controls or per-click identity argument. Web-page controller
+captures enabled ORCID account JSON and sourceValue before any content/crypto await.
+It applies the preference only to HTML output, fails if multiple accounts are enabled,
+and rejects changed account/session before writing. Original identity pairing is
+retained when republishing existing metadata. Public payload contains only DID and
+ORCID, never client ID, provider token or credentials.
+
+embedIdentity accepts an optional attribution argument. Supplemental CreativeWork
+JSON-LD keeps creatorDid as Person @id and adds creatorOrcid as sameAs; no DID means
+ORCID is its identifier. Existing author markup/content is retained literally;
+JSON < characters are escaped. Existing authorDid/fork logic and metadata receipts
+remain authoritative. No authentication proof is persisted or asserted by this data.
+
+Collab capabilities may include validated `latexProjectVersions:number[]`; absence does not permit new project creation. LaTeX owner creation accepts a detached, canonical validated `CListLatexProjectSnapshot` seed. Credentials/seed bodies remain private captures, never public progress state.
+
+## Native LaTeX project persistence (LP06)
+
+CListLatexProjectFile: {format:'clist-latex-project-v1',title:string,
+project:CListLatexProjectSnapshot,references:CListReference[]}; MIME
+application/vnd.clist.latex-project+json, suggested extension .clatex. Source IDs,
+mainFileId, filenames and removed sources remain in the snapshot. No account,
+provider, invitation or login fields are included. Reference extensions survive.
+Native recovery accepts conflicting active filenames explicitly; source/main/byte/
+file limits still apply. Default validation/compile/server seed remains strict.
+
+CListEditorFileContent gains optional name:string. getFileContent remains the disk
+native hook; optional getNativeContent returns this same typed representation for
+PageStore/draft capture. Stored native PageStore shape is unchanged: content is the
+serialized string and contentType its MIME. Existing ordinary getContent behavior
+remains unchanged. Lightweight recognition does not replace canonical validation.
+Shared loader's optional nativeContentType/openDocument routes whole-document input
+through an explicit review; contentScope:'active-part' limits plain source operations
+to the selected part without reassigning project identity or dropping references.
+
+Account panel direct entry: `CListAccountPanelOptions.initialAccountKey` selects a saved account through the existing guarded edit path; `formOnly` hides the account list after opening that form. Existing session, draft, save and delete operations remain shared.
+
+
+CListAccountSchema.accountHelp optionally holds CListAccountHelp: fields, create and
+edit arrays of CListAccountHelpItem ({label:string,text:string}). All built-in types
+provide these static UI definitions in their schema producers. They are not saved
+account data and do not change encrypted records. Common views render textContent
+and select the appropriate mode; service modules own wording and field semantics.
+
+CListAccountHelp.onboarding optionally carries CListAccountOnboarding: create/connect stages and optional instance input/suggestions. CListAccountGuideLink uses exactly one absolute url or instance-relative path, alongside its label. Stage text supports the {appOrigin} presentation placeholder. Instance selections and resolved documentation links are transient view data, not saved accounts or credential state.

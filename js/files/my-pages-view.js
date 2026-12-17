@@ -6,12 +6,9 @@ window.CList.ui.myPages = {
         root.className = 'published-pages-modal';
         const header = document.createElement('div'); header.className = 'modal-header-row';
         const title = document.createElement('h2'); title.textContent = 'My Pages';
-        const close = document.createElement('button'); close.className = 'clist-action-btn'; close.title = 'Close My Pages';
-        close.innerHTML = '<span class="material-icons md-18 md-light">close</span>';
-        close.onclick = () => { onClose(); root.closest('#generic-modal')?.remove(); };
-        header.append(title, close); root.append(header);
+        header.appendChild(title); root.appendChild(header);
         const body = document.createElement('div'); root.append(body);
-        showModal(root, { wide: true, hideDefaultClose: true });
+        showModal(root, { wide: true, title: 'My Pages', onClose });
         return { root, body };
     },
     message(view, text, error = false) {

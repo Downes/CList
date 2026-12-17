@@ -17,7 +17,13 @@ function createDidIdentityRead(root,{onState}){
         summary('loading');view.message(root,laneName,laneName==='identity'?'Checking…':'Loading…');
         try{
             if(!owner.session.token||!owner.session.username)throw new Error('Not logged in — please log in first.');
-            const deps={assertCurrent(){if(!owned())throw new Error('The identity panel or login changed.');},signal:lane.abort.signal,fetch,
+            const deps={prepareAliases:async types=>{
+                // Thin alias hook only, and only when this account list contains ORCID.
+                if(types.includes('ORCID')&&window.CList.startup?.ensureGroups){
+                    if(!await window.CList.startup.ensureGroups(['orcid-account'],owned,{partial:true})||!owned())throw new Error('ORCID identity tools could not be prepared. Retry the account list.');
+                }
+                return didAccountAliasHandlers(window.CList.accountHooks);
+            },assertCurrent(){if(!owned())throw new Error('The identity panel or login changed.');},signal:lane.abort.signal,fetch,
                 getIdentityKey:()=>window.CList.storage.kv.get(window.CList.keys.DID_IDENTITY_KEY),list:()=>window.CList.storage.kv.list(),
                 getKey:()=>getEncKey(owner.session.storeUrl),decrypt:decryptWithKey,derive:derivePublicKeyJwkAndDidKey};
             if(laneName==='identity'){
@@ -97,6 +103,12 @@ function createDidManagementPanel() {
     const identityProof=bindDidIdentityProof(div);
 
     identityRead.start();
+
+    const orcidButton=div.querySelector('#orcid-open-btn');
+    orcidButton.onclick=async()=>{
+        const ready=await openManagementTools('orcid',div.querySelector('#orcid-tools'),()=>identityRead.isCurrent());
+        if(ready&&identityRead.isCurrent())orcidButton.hidden=true;
+    };
 
 
     const migrationButton = div.querySelector('#migrate-open-btn');

@@ -994,3 +994,60 @@ Saved public URL listing/reads and accepted-delete metadata-only recovery remain
 independent of new credentialed writes. No persisted shape changes. All bin providers
 now have independent account-aware groups. Current381/foundation15/common306;
 32768 profiles checked. See testing for separate Node/user/live evidence.
+
+
+## Account modal content and help ownership
+
+Define account fields and accountHelp metadata in the service's own schema module
+(for example js/services/orcid/orcid_account.js). CListAccountHelp has fields,
+create and edit arrays of {label,text} explanations. Include service-specific setup
+controls and options, not just generic saved fields. Help is static presentation
+metadata: never include entered values, tokens or credentials. Service-specific
+modal actions and views stay in the same service directory.
+
+The common createAccountModalView/account panel owns placement, navigation, draft
+lifetime and nested return behaviour. createAccountHelpView renders the supplied
+strings literally; it does not infer descriptions or dispatch by service type.
+The service module registers help with its schema on its existing loading path;
+do not preload other services to build Help. Proxyp now uses the type-scoped
+proxyp-account group and js/services/proxyp/proxyp_account.js, rather than kvstore.js.
+
+
+### New-account onboarding Help
+
+Each built-in schema now supplies accountHelp.onboarding with create and connect
+stages ({label,text,links}), plus optional instance {label,placeholder,suggestions}.
+Each link has a label and exactly one of url (an absolute web URL) or path (relative
+to the confirmed instance). Suggestions are service-owned {label,value} hints, not
+availability guarantees. Do not infer signup, developer or token routes in shared
+code. If no standard remote registration exists, explain access/operator requirements
+and label the instance-home button accurately. Never invent a registration page.
+
+Stage one explains creating/accessing the remote account; stage two explains where
+to obtain each connection value and which existing CList setup action uses it.
+Keep application registration distinct from a personal service account. Link to
+credential/developer settings where known. Account creation remains on the external
+service: Help does not create accounts, authenticate, fetch pages or submit secrets.
+Text may use {appOrigin} for the current CList origin in callback instructions.
+
+The shared view renders stages before field/action reference text. Instance-based
+links are absent until the user enters/selects a server and chooses Use this instance.
+Editing the address removes old links. Only HTTP/HTTPS addresses without embedded
+credentials are accepted; instance-relative links cannot switch to another origin.
+Help retains its selected instance while switching modal sections. This selection
+prepares documentation links only; it does not overwrite an unfinished account form.
+
+Onboarding stages may supply an ordered steps array of {text,links?}. Use this for service-specific setup sequences, such as Blogger’s seven Google Cloud/dashboard steps. Keep the sequence in the schema module and remove duplicate inline help dropdowns from the service form. {appOrigin} resolves at display time, so instructions use the current hosted/local CList origin.
+
+
+### Consolidating existing setup guidance
+
+Keep remote-registration, credential-generation and developer/callback instructions
+in the service's accountHelp.onboarding. Remove duplicate explanatory dropdowns or
+paragraphs from account entry forms after preserving their steps and reference links.
+Do not remove details sections containing actual manual fields, advanced options or
+administration actions, and do not move runtime errors/recovery messages into static
+Help. Preserve deliberately separate action dialogues: ORCID's dedicated Sign in /
+edit on ORCID retains its requested guidance; ordinary ORCID forms use New Account
+Help for those instructions. No changes to OAuth handlers or registration operations
+are needed just to relocate guidance.

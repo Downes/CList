@@ -134,6 +134,7 @@
 
     editorHandlers.slides = {
         label: 'Slides',
+        integratedToolbar: true,
         icon: 'slideshow',
         contentTypes: [snapshotType, layoutType, powerPointType],
         fileExtension: 'json',
@@ -155,7 +156,7 @@
                 try {
                     if (!mounting) {
                         mounting = (async () => {
-                            const { mountCListSlides } = await import('../../../slides/clist-slides-poc/clist.js?v=2026-12-12.12')
+                            const { mountCListSlides } = await import('../../../slides/clist-slides-poc/clist.js?v=2026-12-17.10')
                             const { createSlideRecovery } = await import('./slides-recovery.js?v=4')
                             const editor = await mountCListSlides(container, { autoConnect: false, onShare: shareSlides, presentationTitle: () => window.CList.ui.view.writeTitle?.textContent.trim() || '', onStatus: message => { showStatusMessage(message);if(typeof notifyEditorSharingChanged==='function')notifyEditorSharingChanged() }, onChange: () => recovery?.changed(), onReferencesChange: refs => { if (currentEditor === 'slides') setReferences(refs) }, onSaveLayout: () => window.CList.savers.find(saver => saver.label === 'Save slide as layout').save(), onRenameSavedLayout: layout => manageLayoutDialog(layout, false), onDeleteSavedLayout: layout => manageLayoutDialog(layout, true) })
                             recovery = createSlideRecovery({ editor, store: window.CList.pageStore, report: showStatusMessage, showError: showErrorModal,

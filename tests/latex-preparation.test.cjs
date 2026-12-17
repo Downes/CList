@@ -22,7 +22,7 @@ test('real LaTeX connection commits captured constructor inputs and expires befo
         findAccountByType: () => ({ parsedValue: { instance: 'wss://selected.invalid' } }),
         setReferences() {}, setTimeout() {}, editorHandlers: {} });
     const source = fs.readFileSync('js/editors/latex/latex.js', 'utf8')
-        .replace("const bundle = await import('../../vendor/latex-editor-bundle.js')", 'const bundle = testModules')
+        .replace(/const \[bundle,project\] = await Promise\.all\(\[.*\]\)/, 'const bundle = testModules, project = {}')
         .replace('editorHandlers.latex = latexHandler', 'editorHandlers.latex = latexHandler; globalThis.testLatexConnect = connectToDoc');
     vm.runInContext(source, context);
     const first = context.testLatexConnect('did:example/latex/old').catch(error => error);

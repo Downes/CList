@@ -27,6 +27,49 @@ window.CList.accountHooks.LOCALRSS = {
 };
 
 window.CList.schemas['LOCALRSS'] = {
+    accountHelp: {
+        onboarding: {
+            "instance": {"label": "Instance or server URL", "placeholder": "https://your-server.example", "suggestions": []},
+            "create": {
+                "label": "1. Create or access your LOCALRSS account",
+                "text": "Choose a LocalRSS service. Open it to check available databases and access rules, or use the bundled local service if installed. Remote deployments may require an existing login or operator provisioning rather than public signup.",
+                "links": [
+                    {
+                        "label": "Open LocalRSS service",
+                        "path": ""
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Obtain the LocalRSS service URL and database name from its operator or your local installation. In Account enter those values, a title and read permission, then save. This form does not create a remote login or database; use the service’s own setup tools when required.",
+                "links": [
+                    {
+                        "label": "Open service/database information",
+                        "path": ""
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Account Name", "text": "The saved name of this LocalRSS feed account."},
+            {"label": "Title", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "LocalRSS Service URL", "text": "The LocalRSS service endpoint hosting this feed collection."},
+            {"label": "Database", "text": "The LocalRSS database used for this feed account."},
+            {"label": "Has audio episodes", "text": "A derived indicator that the feed account mainly contains audio episodes; CList manages this value."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new LOCALRSS settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this LOCALRSS account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New LOCALRSS Account", "text": "Create another LOCALRSS account while keeping this form available."},
+        ],
+    },
     type: 'LOCALRSS',
     instanceFromKey: true,
     kvKey: { label: 'Account Name', placeholder: 'My Feeds' },

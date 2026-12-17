@@ -46,12 +46,23 @@ async function _runStandaloneWebPageAction(republish) {
     const storeUrl = window.CList.config.flaskSiteUrl;
     const token = getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN);
     const authorDid = _currentAuthorDid();
+    const originalUser=window.CList.state.username,originalEpoch=window.CList.state.authEpoch||0;
+    // Private snapshot before content/crypto awaits; the saved ORCID setting owns consent.
+    const creatorCandidates=republish?[]:(window.CList.accounts||[]).flatMap(row=>{const data=parseAccountValue(row);return data?.type==='ORCID'&&data.includeCreator===true?[{key:row.key,value:row.value,data:structuredClone(data)}]:[];});
+    let creatorKey=null,creatorSource=null,creatorData=null;
+    const creatorCurrent=()=>storeUrl===window.CList.config.flaskSiteUrl&&token===getSiteSpecificCookie(storeUrl,window.CList.keys.ACCESS_TOKEN)
+        &&originalUser===window.CList.state.username&&originalEpoch===(window.CList.state.authEpoch||0)
+        &&(!creatorKey||window.CList.accounts?.some(row=>row.key===creatorKey&&row.value===creatorSource));
     state.busy = true; state.status = 'preparing'; state.result = null; delete state.error;
     try {
         serviceUse?.assert();
         view.begin(republish); view.setBusy(true);
         const output = await _getWebPageEditorContent(handler, republish ? page?.mimeType : undefined);
         if (!output.value.trim()) throw new Error('Nothing to publish - the editor is empty.');
+        if(output.type==='text/html'&&creatorCandidates.length){
+            if(creatorCandidates.length>1)throw new Error('More than one ORCID account is enabled for creator credit. Edit ORCID accounts and enable only the one to use.');
+            const candidate=creatorCandidates[0];creatorKey=candidate.key;creatorSource=candidate.value;creatorData=candidate.data;
+        }
         const session = { storeUrl, token, encKey: await getEncKey(storeUrl), authorDid };
         assertAccountSession(session);
         const accounts = await ensureAccountsLoaded();
@@ -68,10 +79,21 @@ async function _runStandaloneWebPageAction(republish) {
             mode = await view.chooseVersion(canOverwriteWebPage(request, account));
             if (mode === 'cancel') { state.status = 'cancelled'; return null; }
         }
+        const retainedCreator=mode==='overwrite'?page?.creatorOrcid:null;
+        if(creatorKey||retainedCreator){
+            if(output.type!=='text/html')throw new Error('The saved ORCID creator credit requires HTML output.');
+            if(!creatorCurrent())throw new Error('The ORCID account or login changed. Reopen Post.');
+            if(window.CList.startup?.ensureGroups&&!await window.CList.startup.ensureGroups(['orcid-account'],creatorCurrent,{partial:true}))throw new Error('ORCID metadata tools could not be prepared.');
+            if(!creatorCurrent())throw new Error('The ORCID account or login changed. Reopen Post.');
+            const normalize=window.CList.accountHooks?.ORCID?.didAlias;
+            if(typeof normalize!=='function')throw new Error('ORCID metadata tools are unavailable. Reload CList.');
+            request.creatorOrcid=normalize(creatorData||{orcidId:retainedCreator});
+            request.creatorDid=creatorKey?authorDid:(Object.prototype.hasOwnProperty.call(page,'creatorDid')?page.creatorDid:page.authorDid||null);
+        }
         state.status = 'publishing';
         const result = await runWebPagePublication(request, mode, {
             adapter, account, captureService: () => serviceUse, createId: () => `urn:uuid:${crypto.randomUUID()}`, now: () => new Date().toISOString(),
-            embedIdentity: _embedWebPageIdentity, assertSession: () => { serviceUse?.assert(); assertAccountSession(session); },
+            embedIdentity: _embedWebPageIdentity, assertSession: () => { serviceUse?.assert(); assertAccountSession(session);if((creatorKey||request.creatorOrcid)&&!creatorCurrent())throw new Error('The ORCID account or login changed.'); },
             saveRecord: record => _saveWebPageRecord(record, session),
             touchRecord: (key, id, extra) => _touchOrForkWebPageRecord(key, id, extra, session),
             recordLocalPublication: (id, publication) => window.CList.pageStore.recordPublication(id, publication),

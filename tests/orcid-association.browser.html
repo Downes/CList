@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>ORCID static integration</title><h1>ORCID static integration</h1><p>Simulated public API; no real account writes or ORCID requests.</p><pre id="result">Checking…</pre>
+<script>window.CList={};</script>
+<script src="../defaults.js?v=2026-12-16.3"></script>
+<script src="../js/services/orcid/orcid_account.js?v=2026-12-16.9"></script>
+<script src="../js/services/orcid/orcid_association_workflow.js?v=2026-12-16.1"></script>
+<script src="../js/services/orcid/orcid_profile.js?v=2026-12-16.1"></script>
+<script src="helpers/orcid-association-fixture.js?v=2026-12-16.1"></script>
+<script>(async()=>{let n=0;try{await runOrcidStaticChecks((v,l)=>{if(!v)throw Error(l);n++;});document.getElementById('result').textContent='PASS: '+n+' checks';}catch(e){document.getElementById('result').textContent='FAIL: '+e.stack;}})();</script>

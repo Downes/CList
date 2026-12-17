@@ -93,7 +93,7 @@ async function openSharedRichtextReader(target, deps) {
         const provider = new HocuspocusProvider({ url: source.wsUrl, name: source.docId, document: op.document,
             token: source.token, parameters: { mode: 'read' },
             onStatus: ({ status }) => { if (current()) op.view.status(status === 'connected' ? 'Synchronizing…' : 'Connecting…'); },
-            onSynced: ({ state } = {}) => { if (current() && state !== false) op.view.status('Read-only shared document'); },
+            onSynced: ({ state } = {}) => { if (current() && state !== false) {op.synced=true;op.view.status('Read-only shared document');if(latex?.waitForSync)Promise.resolve().then(()=>op.mountReader?.()).catch(error=>{console.error('Could not mount shared LaTeX project:',error);if(current())op.view.error(error.message||'Could not open the LaTeX project.');op.dispose();});} },
             onAuthenticationFailed: () => {
                 if (!current()) return;
                 op.view.error('Access to this shared document was refused. The invitation may have expired or been revoked.');
@@ -101,12 +101,16 @@ async function openSharedRichtextReader(target, deps) {
             } });
         if (!current()) { provider.destroy(); op.dispose(); return false; }
         op.provider = provider;
-        const editor = latex ? latex.createReader(op.view.element, { document:op.document,current }) : slides ? slides.createSlideReader(op.view.element, { document: op.document, Y,
+        op.mountReader=()=>{
+            if(!current()||op.editor)return;
+            const editor = latex ? latex.createReader(op.view.element, { document:op.document,current,Y }) : slides ? slides.createSlideReader(op.view.element, { document: op.document, Y,
             onError: text => { if (current()) op.view.error(text); } }) : new Editor({ element: op.view.element, editable: false,
             extensions: [StarterKit.configure({ history: false }), Collaboration.configure({ document: op.document }),
                 Link.configure({ openOnClick: true, validate: href => /^https?:\/\//i.test(href) })] });
         if (!current()) { editor.destroy(); op.dispose(); return false; }
         op.editor = editor;
+        };
+        if(!latex?.waitForSync || op.synced)op.mountReader();
         deps.reveal?.();
         return true;
     } catch (error) {

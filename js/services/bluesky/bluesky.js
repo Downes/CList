@@ -12,6 +12,52 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['Bluesky'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your Bluesky account",
+                "text": "Open Bluesky, choose Create account and finish registration. You can use an existing account instead.",
+                "links": [
+                    {
+                        "label": "Create a Bluesky account",
+                        "url": "https://bsky.app/"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "In Bluesky Settings, open App Passwords and create one for CList. In Account enter your full handle as Username, the app password, a title and maximum post length, then save. The current CList adapter uses bsky.social for handle resolution.",
+                "links": [
+                    {
+                        "label": "Open App Passwords",
+                        "url": "https://bsky.app/settings/app-passwords"
+                    },
+                    {
+                        "label": "Bluesky account help",
+                        "url": "https://bsky.social/about/blog/5-19-2023-user-faq"
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Username", "text": "Your Bluesky handle, such as you.bsky.social."},
+            {"label": "Title", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "App Password", "text": "An app password issued by Bluesky for CList."},
+            {"label": "Maximum Length", "text": "The maximum post length used when preparing content for this service."},
+            {"label": "Make public", "text": "Include this account as an Also Known As link in your public DID document. This does not publish its credentials."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new Bluesky settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this Bluesky account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New Bluesky Account", "text": "Create another Bluesky account while keeping this form available."},
+        ],
+    },
     type: 'Bluesky',
     instanceFromKey: true,
     kvKey: { label: 'Username', placeholder: 'you.bsky.social' },

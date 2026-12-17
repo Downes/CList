@@ -46,3 +46,20 @@ test('a partial update cannot write old choices after the user edits the current
 test('selection preparation/workflow uses explicit dependencies without DOM and protects local mode',async()=>{
  const ctx=vm.createContext({});vm.runInContext(read('did-update-workflow'),ctx);await assert.rejects(ctx.prepareDidAccountUpdate({items:[]},{local:true},{assertCurrent(){}}),/local account/);assert.equal('document' in ctx,false);
 });
+
+test('real Public Accounts checkbox publishes and removes ORCID through existing updater',async()=>{
+ const f=fixture();Object.assign(f.ctx,{URL,location:{origin:'https://localhost.mooc.ca:51888'}});
+ vm.runInContext(fs.readFileSync('js/services/orcid/orcid_account.js','utf8'),f.ctx);
+ const prepared=[];f.CList.startup={ensureGroups:async(ids,current,options)=>{prepared.push(ids.join(','));assert.equal(options.partial,true);return current();}};
+ const uri='https://orcid.org/0000-0002-1825-0097';f.records.set('orcid',JSON.stringify({type:'ORCID',title:'ORCID',orcidId:uri.slice(18),clientId:'APP-fixture-client',public:false,extension:'preserve'}));
+ const panel=await f.open();assert.deepEqual(prepared,['orcid-account']);assert.equal(f.puts.length,0);assert.ok(panel.reader.selection().items.some(i=>i.key==='orcid'&&!i.public));
+ panel.choose('orcid',true);await panel.button.onclick();assert.ok(f.puts.at(-1).body.alsoKnownAs.includes(uri));assert.ok(!JSON.stringify(f.puts.at(-1).body).includes('APP-fixture-client'));assert.equal(JSON.parse(f.records.get('orcid')).extension,'preserve');
+ await panel.reader.accounts();panel.choose('orcid',false);await panel.button.onclick();assert.ok(!f.puts.at(-1).body.alsoKnownAs.includes(uri));assert.ok(f.puts.at(-1).body.alsoKnownAs.includes('https://profile'));
+});
+
+test('successful DID update provides inspection link even before identity read renders',async()=>{
+ const f=fixture(),panel=await f.open();assert.equal(panel.root.querySelector('a'),null);
+ panel.choose('mastodon',true);await panel.button.onclick();
+ const link=panel.root.querySelector('#did-document-links').querySelector('a');assert.equal(link.textContent,'View DID document');assert.equal(link.href,'https://store.invalid/users/alice/did.json');
+ assert.match(panel.root.querySelector('#did-status').textContent,/published/);
+});

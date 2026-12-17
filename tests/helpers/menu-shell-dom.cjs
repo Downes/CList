@@ -11,6 +11,7 @@ function menuShellDocument() {
         node.getClientRects = () => node.isConnected ? [{}] : [];
         return node;
     };
+    doc.createTextNode=text=>{const node=doc.createElement('#text');node.textContent=text;return node;};
     doc.body = doc.createElement('body'); doc.activeElement = doc.body;
     doc.getElementById = id => doc.body.querySelector('#' + id);
     return doc;

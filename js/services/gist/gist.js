@@ -3,6 +3,50 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['Gist'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your Gist account",
+                "text": "Create a GitHub account and verify its email, or sign in with your existing account. Gists use that GitHub account.",
+                "links": [
+                    {
+                        "label": "Create a GitHub account",
+                        "url": "https://github.com/signup"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "In GitHub token settings, create a personal access token suitable for Gists (a classic token with gist scope is supported). Copy the token when it is issued. In Account enter a local label and the token; keep the storage permission and save.",
+                "links": [
+                    {
+                        "label": "Open GitHub token settings",
+                        "url": "https://github.com/settings/tokens"
+                    },
+                    {
+                        "label": "Gist API permissions",
+                        "url": "https://docs.github.com/en/rest/gists/gists"
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Label", "text": "The saved name identifying this GitHub Gist account."},
+            {"label": "Label", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "Personal Access Token", "text": "Your GitHub personal access token with the permissions required for Gists."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new Gist settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this Gist account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New Gist Account", "text": "Create another Gist account while keeping this form available."},
+        ],
+    },
     type: 'Gist',
     instanceFromKey: true,
     kvKey: { label: 'Label', placeholder: 'My GitHub Gists' },

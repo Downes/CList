@@ -1,5 +1,525 @@
 # Testing instructions for AI coding tools
 
+## ORCID phase closing checkpoint — 2026-12-16
+
+User confirmed account fixture PASS17, saved creator preference, no Post repetition
+and correct HTML attribution. Previous user checks cover sign-in/iD fill/save/public
+profile, DID alias (fixture16 + live document), HTML attribution (fixture15 + DID
+priority/existing credits) and offline opening after local hosts setup. Phase closed;
+broader OIDC, hosted admin instance-setting UI and further formats remain roadmap.
+
+Combined regression:209 Node tests passed across ORCID, DID, account/session,
+standalone/collection publication, shared views/workflows, loading and generated
+runtime config.27 Python launcher tests passed;6 LocalRSS Python tests passed.
+Logs:outputs/orcid-close-node.txt,outputs/orcid-close-launcher-python.txt,
+outputs/orcid-close-localrss-python.txt. No additional agent browser/public writes.
+No full-suite or native macOS/Linux validation claim.
+
+Both local Windows executables rebuilt from final working tree. Each frozen
+--check-local-hostname returned0; CList-LocalRSS.exe --check-localrss returned0.
+Archive checks confirmed saved includeCreator preference, absence of Post chooser,
+creator preference controller, public defaults, redirect adapter, persistent DID link
+and PUT/PATCH routes. These are packaging/dependency checks, not clean-install GUI
+or all-feature live checks. Windows CI now calls build-windows.ps1 instead of a
+duplicate older inline command missing defaults.js; hosted CI job not run here.
+Generated outputs ignored by Git (includes logs and machine-local TLS diagnostics).
+No commit, push, public release upload or macOS/Linux rebuild performed.
+
+
+## ORCID creator preference moved to account OI07a — 2026-12-16
+
+User confirmed prior attribution fixture PASS15 and additive DID/ORCID/credits,
+then required choice inside ORCID dialog rather than Post. Added includeCreator
+boolean checkbox to normal ORCID add/edit schema, default false, persisted through
+shared encrypted Save. Generic schema checkbox support uses existing styles and
+reads checked booleans. ORCID normalizer rejects enabled preference without valid iD.
+Removed Post checkbox/dropdown/identity arguments. HTML publication captures enabled
+account/source/session before awaits; non-HTML skips preference. Multiple enabled
+ORCID accounts fail visibly instead of silent selection. Existing published credits,
+original DID pairing and independent public DID flag remain unchanged.
+
+155 focused Node tests passed:
+`node --test tests/orcid-webpage.test.cjs tests/web-page-workflow.test.cjs tests/web-page-publishing.test.cjs tests/publishing-view.test.cjs tests/publishing-controller.test.cjs tests/account-panel.test.cjs tests/account-state.test.cjs tests/account-reauthorization.test.cjs tests/account-readiness.test.cjs tests/collection-entry-publishing.test.cjs tests/collection-publishing.test.cjs tests/publishing-workflow.test.cjs tests/js-organization.test.cjs`
+Includes actual account boolean save/edit/default, existing visibility independence,
+no Post choice, false/missing preference, revocation/stale source before write,
+non-HTML skip, ambiguity, original attribution and existing account/publish safeguards.
+No agent public writes/browser tests. No new feature groups/scripts or KV keys.
+
+User fixture: https://localhost.mooc.ca:51888/tests/orcid-account-setup.browser.html?v=2026-12-16.9
+Expected PASS17. Then reload CList, Accounts → edit ORCID → enable creator checkbox
+and Save. Post should have no ORCID controls. To Web Page on HTML should include
+same additive DID/ORCID block automatically. Disable/save and new HTML should add
+no block; do not expect removal from previously credited source/republished pages.
+Current source available after reload; release executable refresh pending validation.
+
+
+## Optional ORCID creator metadata OI07 — 2026-12-16
+
+User confirmed ORCID DID fixture PASS16, link visible and ORCID in alsoKnownAs.
+User chose standalone HTML To Web Page first, explicitly requiring additive ORCID
+and DID priority. Implemented unchecked chooser near To Web Page, captured original
+account/session, thin-schema canonical validation, additive JSON-LD and original
+creator DID/ORCID tracking. Other credits/content and authorDid retained. Republish
+keeps original pair rather than linking old ORCID to a new publisher. Non-HTML opt-in
+rejected before write; existing receipts/no automatic retry retained. No eager code,
+new feature groups or libraries; social/blog/native/collection paths unchanged.
+
+95 focused Node tests passed:
+`node --test tests/orcid-webpage.test.cjs tests/web-page-workflow.test.cjs tests/web-page-publishing.test.cjs tests/publishing-view.test.cjs tests/publishing-controller.test.cjs tests/collection-entry-publishing.test.cjs tests/collection-publishing.test.cjs tests/publishing-workflow.test.cjs tests/js-organization.test.cjs`
+Coverage: actual serializer/workflow, existing-credit preservation, primary DID,
+ORCID addition, JSON script escaping, selected account/session expiry, source capture,
+original pairing on republish, default-off UI, detached controls, non-HTML rejection,
+metadata failure receipt/no retry, unchanged collection/ordinary publishing tests.
+No agent public writes/browser tests; all transport/storage simulated.
+
+User fixture: https://localhost.mooc.ca:51888/tests/orcid-webpage.browser.html?v=2026-12-16.8
+Expected PASS15. Live: HTML draft → Post → Include my ORCID as a creator → To Web
+Page; View Source of result, find data-clist-creator. Creator @id should remain DID;
+sameAs should contain ORCID; existing credits unchanged. Unchecked adds no new block.
+Republish retains original pair. Source editor remains unchanged. Windows executables
+need a release rebuild after this frontend slice is validated; public downloads unchanged.
+
+
+## Persistent DID inspection link — 2026-12-16
+
+User could not find View DID document after update feedback. Link was inside
+#did-status, which write/result/error views replace. Added separate persistent
+#did-document-links control and shared view renderer. Published read supplies it;
+accepted account update also supplies the captured original document URL, including
+when initial read was cancelled. Missing/local identity clears it. No public writes
+or account/metadata changes by this fix. Source server needs browser reload only.
+
+25 focused Node tests passed:
+`node --test tests/did-identity.test.cjs tests/did-update.test.cjs tests/orcid-did.test.cjs tests/management-demand.test.cjs tests/js-organization.test.cjs`.
+Regressions cover result/error survival, missing/local clearing and successful update
+before initial identity rendering. No agent browser or live DID write. Manual check:
+reload local CList, Me → Identity; View DID document is below the DID status and
+remains after Update DID success/error. Inspect public ORCID URL there. Frontend
+cache versions2026-12-16.7; existing packaged executables need release refresh.
+
+
+## Desktop PUT/PATCH dispatch fix — 2026-12-16
+
+User confirmed ORCID DID fixture PASS16 but live Update DID returned HTTP501.
+Reproduced with real disposable loopback upstream: launcher lacked do_PUT and
+rejected requests before forwarding. Shared proxy route now registers PUT/PATCH/
+DELETE/OPTIONS; existing transports forward original method/body/auth. Non-proxy
+static paths still404; no automatic write retries or live DID publication by agent.
+
+27 Python launcher tests pass (four new real HTTP proxy cases plus prior23): DID
+PUT forwards once with original body/auth; generic PATCH; upstream409 preserved
+without retry; PUT cannot modify static files.13 focused Node tests pass across
+runtime proxy generation, ORCID DID fixture and actual DID controls/workflows.
+Commands: `python -m unittest discover -s tests -p 'launcher_*test.py' -v` and
+`node --test tests/launcher-runtime-config.test.cjs tests/orcid-did.test.cjs tests/did-update.test.cjs`.
+Local source launcher restarted to apply method dispatch. User must reload/open
+Identity, refresh account choices if needed, and explicitly Update DID again.
+Verify canonical ORCID URI in alsoKnownAs; no agent live write. Browser/live retry
+pending. Windows release rebuild follows source fix; public downloads unchanged.
+
+
+## ORCID opt-in DID alias OI06 — 2026-12-16
+
+User confirmed live ORCID sign-in returned iD, saved account and public profile.
+User also confirmed CList opens offline after hosts mapping. These are user/manual
+observations, separate from fixtures/automated tests.
+
+Implemented optional ORCID public checkbox and existing Public Accounts/Update DID
+path. Service-owned accountHooks.didAlias canonicalizes/checksums the iD; shared
+identity read/update code snapshots alias handlers, saves existing public flags,
+adds/removes selected alsoKnownAs URL and retains unrelated metadata. Only thin
+orcid-account group loads when records contain ORCID; no OpenID/dashboard startup
+or extra manifest groups/scripts. Invalid iDs warn/skip, source/session guards and
+existing update receipts/recovery retained. No automatic DID or publishing writes.
+
+76 focused Node tests pass. Command:
+`node --test tests/orcid-did.test.cjs tests/did-update.test.cjs tests/did-identity.test.cjs tests/orcid-openid.test.cjs tests/orcid-association.test.cjs tests/account-panel.test.cjs tests/account-state.test.cjs tests/oauth-callback.test.cjs tests/management-demand.test.cjs tests/js-organization.test.cjs`
+Includes actual checkbox/controller add/remove and shared workflow fixture, private
+field exclusion, malformed iD/session rejection, preserved extensions/other aliases,
+configured-only thin loading and unchanged startup inventory. All publication/storage
+transport simulated; no agent public writes or browser runs.
+
+User fixture: https://localhost.mooc.ca:51888/tests/orcid-did.browser.html?v=2026-12-16.6
+Expected PASS:16 checks. Normal live: Me → Identity → Public Accounts lists saved
+ORCID; choose it then Update DID; View DID document contains canonical ORCID URI
+in alsoKnownAs. Uncheck/update removes that URI and preserves other links. Saving
+an ORCID account alone must not publish. Requires existing hosted DID; local-only
+mode has no public DID. Old URL cleanup after account deletion/iD change is not
+provided: uncheck/update before changing/deleting. Current Windows binaries predate
+this frontend slice; source local test server serves it now. Release rebuild pending.
+
+
+## ORCID registered redirect.html — 2026-12-16
+
+User's registered URI ends /redirect.html; previous request used /callback.html
+and ORCID rejected it. ORCID authorization URL/form instructions now use exact
+origin + /redirect.html. That existing kvstore redirect page conditionally imports
+the same ORCID signed-fragment adapter, then returns without kvstore cookie writes.
+Existing query-based kvstore login unchanged; older callback.html adapter branch
+remains compatible. Other services still use their existing callback.html paths.
+No secret/token persistence, new feature groups or startup scripts.
+
+62 focused Node tests pass, including executed redirect-page branch tests (ORCID
+success/error import routing, failed import cleanup/feedback, kvstore query login
+preservation), existing crypto/claims/source/state and account/callback/loading tests.
+Command: `node --test tests/orcid-redirect.test.cjs tests/account-panel.test.cjs tests/orcid-openid.test.cjs tests/orcid-association.test.cjs tests/account-state.test.cjs tests/oauth-callback.test.cjs tests/management-demand.test.cjs tests/js-organization.test.cjs`
+User retry: reload https://localhost.mooc.ca:51888/, reopen ORCID form, Sign in.
+Expected request redirect_uri=https://localhost.mooc.ca:51888/redirect.html and
+popup returns verified iD for explicit account Save. Actual provider return still
+requires user confirmation. No agent browser tests. Account/OpenID/redirect adapter
+cache versions2026-12-16.5. Both local Windows builds refreshed; archive checks
+confirm redirect adapter and matching form instructions; packaged hostname and
+LocalRSS checks passed. Public downloads not replaced. Browser crypto fixture URL:
+https://localhost.mooc.ca:51888/tests/orcid-openid.browser.html?v=2026-12-16.5 (PASS25).
+
+
+## One-time offline hostname setup — 2026-12-16
+
+launcher.py --setup-local-hostname / packaged equivalent invokes desktop_hosts.py.
+Explicit setup elevates only fixed setup worker, exits before cert/server startup;
+normal startup unchanged. --check-local-hostname is read-only. Fixed hostname/IP,
+original-byte/ACL/inode preservation, exclusive backup, lock, idempotent skip,
+conflict rejection and failed-append rollback. No DNS server/firewall/network-adapter
+settings are changed. Windows refreshes resolver cache; other platforms use OS lookup.
+
+23 Python launcher tests passed (10 hosts operations/elevation/branch tests plus
+read-only check and prior12 TLS/server tests). 3 generated-runtime Node tests passed.
+Commands: `python -m unittest discover -s tests -p 'launcher_*test.py' -v` and
+`node --test tests/launcher-runtime-config.test.cjs`. Hosts mutation tests use files
+under outputs only. Windows actual setup explicitly authorized by user; original
+hosts backup retained beside system hosts. Mapping verified present; cache-only A
+lookup returned127.0.0.1 and local HTTPS responds. This is not a full disconnected
+browser/application test. macOS/Linux elevation UI remains native-platform pending.
+Both Windows executables rebuilt; each frozen --check-local-hostname exited0,
+and frozen LocalRSS dependency check passed. Public downloads not replaced.
+No agent browser tests or changes to network connectivity. User offline test: with
+local launcher running, disconnect external networking and load
+https://localhost.mooc.ca:51888/; test supported local mode/editors. ORCID needs internet.
+
+
+## Desktop alternate-origin login fix — 2026-12-16
+
+User live Firefox report: localhost.mooc.ca page sent login to localhost/kvstore-api,
+causing CORS failure despite200 response. Runtime config now derives both kvstore
+proxy and generic proxyBase from window.location.origin instead of startup BASE_URL;
+native fetch is bound to Window. Remote configured kvstore destination is unchanged.
+Existing Cache-Control:no-store retained. No CORS allowlist expansion.
+
+Tests: 12 Python launcher tests passed; 3 Node generated-runtime tests passed.
+Command: `node --test tests/launcher-runtime-config.test.cjs`
+Python command: `python -m unittest discover -s tests -p 'launcher_*test.py' -v`
+Node executes actual generated launcher JS against localhost, localhost.mooc.ca and
+alternate port, checking login/refresh destination, upstream header, body/method,
+Window binding and unrelated ORCID requests. Requests are simulated, no credentials.
+Live source launcher restarted --host localhost.mooc.ca; HTTPS runtime-config GETs
+returned200/no-store at both names and contained origin-relative proxy code. Both Windows executables rebuilt with this and the Firefox timer fix; packaged
+LocalRSS dependency check passed. Actual user login/ORCID confirmation remains
+pending. No agent browser tests.
+
+User: reload https://localhost.mooc.ca:51888/ and retry ordinary CList login, then
+ORCID. Do not change the remote account server to work around this local URL bug.
+
+
+## ORCID Firefox popup startup fix — 2026-12-16
+
+User's live console identified setTimeout called with a dependency-object receiver
+instead of Window. ORCID account adapter now wraps Window timer/interval/clear/fetch
+calls; public-profile adapter wraps its interval/clear/fetch calls as well. No
+loading groups or account data changes. Cache versions advanced to2026-12-16.4.
+59 focused Node tests pass, including account-form regression with strict Window
+receiver checks for all four timer functions and fetch. Earlier popup transport
+mocks did not enforce browser receivers. Actual Firefox confirmation is pending.
+Command: `node --test tests/account-panel.test.cjs tests/orcid-openid.test.cjs tests/orcid-association.test.cjs tests/account-state.test.cjs tests/oauth-callback.test.cjs tests/management-demand.test.cjs tests/js-organization.test.cjs`
+User retry: reload https://localhost.mooc.ca:51888/ (reported failure stack used
+localhost, which is a different callback origin), open ORCID account form, Sign in.
+Expected popup remains open for ORCID sign-in; successful return fills iD, then
+ordinary Save persists. No agent browser runs. Existing packaged builds predate
+this source fix and need refresh for release after validation.
+
+
+## ORCID public client autofill — 2026-12-16
+
+Configured user-supplied public ID APP-NUH7R6B99S9SWU27 for standard CList/local
+hostnames in defaults.js; optional config.orcidClientId overrides it. Unknown
+hosts get no standard ID; saved nonempty account choices preserved. No new scripts,
+requests or loading groups. Per-domain admin UI/persistence remains roadmap work.
+
+58 focused Node tests passed (same ORCID/account/callback/loading command as below).
+Includes domain/override/explicit-empty behavior and real existing-account form.
+Browser fixture: https://localhost.mooc.ca:51888/tests/orcid-account-setup.browser.html?v=2026-12-16.3
+Expected PASS14. User confirmed prior account11/profile12 only; current browser
+confirmation pending. Live sign-in requires provider registration of full callback.
+
+
+## Windows desktop rebuild — 2026-12-16
+
+Rebuilt local dist/CList.exe and dist/CList-LocalRSS.exe from current working tree.
+Standard build used build-windows.ps1; LocalRSS variant used the same PyInstaller
+asset/collection flags with the existing E: build environment after preflight.
+Packaged CList-LocalRSS.exe --check-localrss exited0. Six localrss_* Python tests
+passed. Archive inspection confirmed both launchers include certificate_covers,
+desktop_base_url, defaults.js, shared callback and ORCID OpenID/callback modules.
+These archive/dependency checks are not a clean-install GUI/TLS or live ORCID test.
+No macOS/Linux rebuild or public GitHub release upload was performed. Existing
+source-launch environment's missing aiohttp is separate from the checked bundle.
+
+
+## Desktop hostname certificates — 2026-12-16
+
+All new Windows/macOS certificates cover localhost, localhost.mooc.ca and loopback
+IPs. Existing missing-SAN/expiring/mismatched pairs trigger staged regeneration;
+keep previous files, rollback replacement failure, retain usable localhost pair
+if upgrade unavailable. Linux manual instructions updated. --host localhost.mooc.ca
+selects ORCID origin; default localhost preserved. Invalid/missing ORCID certificate
+fails clearly without HTTP downgrade. Socket stays bound127.0.0.1.
+
+Command: `python -m unittest discover -s tests -p 'launcher_*test.py' -v`
+Result: 12 Python tests passed: existing real loopback concurrency/gzip checks plus
+mocked provisioning, legacy reuse/upgrade, generation failure, rollback, names/
+expiry/key-pair loading, host allowlist and HTTPS downgrade rejection. Trust store
+installation and frozen executable certificate decoding still need packaged-platform
+verification. No browser tests run by agent. Earlier manual certificate restart
+verified HTTP200 over trusted HTTPS at both hostnames; separate from upgrade tests.
+
+Manual release checks: fresh Windows/macOS install generates matching SANs; upgrade
+an older localhost-only install; confirm existing localhost storage remains available;
+launch --host localhost.mooc.ca and test ORCID's registered callback. Linux manual
+TLS instructions should produce the same SANs. Do not test with personal cert
+replacement unless authorized. Build new downloads before claiming released support.
+
+
+## ORCID identity-only OpenID — 2026-12-16
+
+Supersedes the no-OpenID decision below. Direct signed id_token/openid popup flow,
+shared callback, existing generic account form/save. No secrets/proxy/access token.
+Separate one-script demand group; callback-only adapter. Core8/guest165/account253
+unchanged;total392/demand25 groups139 scripts. Prior static user PASS11/PASS12 noted.
+
+Automated: 56 Node tests passed, covering real RSA signatures, claims/tampering,
+wrong popup/origin/state, duplicate response, expiry/denial/blocked popup/timeout,
+original account/session/form ownership, encrypted save, existing callbacks/loading.
+Transport and popup effects simulated; not a live ORCID sign-in test.
+Command: `node --test tests/orcid-openid.test.cjs tests/orcid-association.test.cjs tests/account-panel.test.cjs tests/account-state.test.cjs tests/oauth-callback.test.cjs tests/management-demand.test.cjs tests/js-organization.test.cjs`
+
+User fixtures:
+- https://localhost:51888/tests/orcid-account-setup.browser.html?v=2026-12-16.2 — expected PASS13.
+- https://localhost:51888/tests/orcid-openid.browser.html?v=2026-12-16.2 — expected PASS25 (real WebCrypto, simulated keys/popup).
+
+Normal/live: ORCID account form displays client ID and exact callback; Sign in or
+Register/connect fills iD after successful provider return, then explicit Save
+persists it. Changed session/form/input rejects late results. Public-profile/manual
+entry and other service callbacks still work. Live test requires registered client
+and callback; localhost port acceptance remains unverified. Agent browser tests not run.
+
+
+## ORCID static accounts — 2026-12-16
+
+Current direction supersedes earlier OAuth/helper/client-ID entries below. ORCID
+uses normal encrypted accounts with orcidId only, direct anonymous public reads,
+ORCID-hosted registration/edit popup and JSON/BibTeX/Markdown exports. No ORCID
+callback, token verification or private association writes remain.
+
+Automated result: 52 Node tests passed, including stale response/popup and normal account/callback/loading checks. User/browser checks pending.
+
+Run: `node --test tests/orcid-association.test.cjs tests/account-panel.test.cjs tests/account-form.test.cjs tests/account-state.test.cjs tests/oauth-callback.test.cjs tests/management-demand.test.cjs tests/js-organization.test.cjs`
+
+User browser fixtures (simulated data/storage):
+- https://localhost:51888/tests/orcid-account-setup.browser.html?v=2026-12-16.1 — PASS: 11 checks.
+- https://localhost:51888/tests/orcid-association.browser.html?v=2026-12-16.1 — PASS: 12 checks.
+
+Normal checks: Add Account ORCID accepts iD/profile URL without developer settings;
+Me → Identity → ORCID reads profile; register/edit popup opens ORCID; closing editor
+refreshes; exports download; changing accounts/session cannot display old results.
+Existing Accounts and other services' callbacks still work. No agent browser tests.
+Live HTTP probe: public record GET with Accept JSON/localhost Origin returned200,
+Access-Control-Allow-Origin:* without credentials; not proof of live popup/UI behavior.
+
+
+## ORCID local account creation O03d - 2026-12-15
+
+Previous user workflow fixture PASS:57 recorded. User found actual account picker
+omitted ORCID despite schema/catalogue registration. Added picker entry. Generic
+account-panel options support initialType/caller guard/save+cancel continuations;
+ORCID setup reuses these to open its form directly and return to connection screen.
+Writes and refresh failures stay distinct;no automatic account creation/write retry.
+
+71 targeted Node tests pass. Log:outputs/orcid-local-account-fix-node.txt.
+New shared browser fixture uses actual account picker/form/save with mocked crypto,
+storage and feedback,not mocked navigation alone. No live provider/account writes.
+https://localhost:51888/tests/orcid-account-setup.browser.html?v=2026-12-15.13
+Expected PASS:11 checks. Normal CList:Add New Account contains ORCID;Open account
+settings enters its form;Save with actual public client ID returns to ORCID after
+successful account refresh. Existing account edit/save behavior retained. No new
+startup groups/scripts. Agent browser tests not run;user confirmation pending.
+
+
+## ORCID user workflow O03c - 2026-12-15
+
+User confirmed previous fixture PASS:34. Updated panel offers Connect existing ORCID
+or Create new ORCID when disconnected; verified return requires Connect confirmation.
+Connected state shows only the iD/Disconnect. Result feedback and cancellation are
+explicit. Existing configured instance skips setup;missing configuration opens the
+existing Accounts path only when needed. Uncertain writes/removals are checked,not
+replayed. Instance/session/account guards and on-demand loading retained.
+
+42 focused Node tests pass (ORCID/account-form/OAuth-callback/readiness/management/
+demand/inventory). Log:outputs/orcid-user-workflow-node.txt. No new live ORCID tests
+or agent browser runs. Existing cryptographic/live-configuration limits remain.
+User fixture:https://localhost:51888/tests/orcid-association.browser.html?v=2026-12-15.12
+Expected PASS:controls,confirmation,cancel,disconnect,setup only when needed and
+independent instances,plus real browser crypto with local keys/simulated transport.
+Normal checks:Me > Identity > ORCID shows appropriate starting/connected state;
+account settings open only on missing configuration. Live auth remains conditional
+on registered public client ID/current callback. Guide:docs/orcid.md.
+
+
+## ORCID saved account configuration/shared callback - 2026-12-15
+
+Current O03b supersedes global client config and dedicated orcid-callback.html.
+ORCID account uses generic encrypted account form/save/read and stores public
+clientId only. Form shows actual location.origin + /callback.html,including port.
+Shared callback.html conditionally loads ORCID signed-fragment adapter; Mastodon/
+WordPress query callback branches preserved. No server secret/proxy exchange.
+
+Separate one-script account-aware schema group loads only for configured/selected
+ORCID accounts. Four-script authentication group remains on demand. Guest165 scripts
+unchanged;all-account253/manifest391 include one extra schema file. Fixed production
+inventory/profile assertions updated; no startup selection expectations weakened.
+
+522 related Node tests pass (accounts/catalog/OAuth/identity/loading);25 final focused
+checks pass after captured account-save refinement. Logs:outputs/orcid-account-
+callback-node.txt and outputs/orcid-account-callback-final-node.txt. No agent browser
+or real ORCID sign-in/registration. Localhost/variable-port acceptance remains a
+provider test,not established by ORCID signing-key HTTP/CORS success.
+
+Fixture:https://localhost:51888/tests/orcid-association.browser.html?v=2026-12-15.11
+Expected PASS:34 checks. Normal CList:Accounts > Add Account > ORCID shows public
+client ID and correct current callback; Save/Edit uses normal account storage; Me >
+Identity > ORCID lists saved configuration. Existing account/OAuth controls work.
+Live local auth requires callback accepted by ORCID; hosted testing requires deployed
+updated assets. Setup guide:docs/orcid.md. User confirmation pending.
+
+
+## ORCID direct browser identity - current direction2026-12-15
+
+Supersedes earlier ORCID helper/proxyp/launcher-secret entries below. All experimental
+ORCID secret/exchange code removed from launcher.py and shared OAuthStrategies;
+launcher and shared strategies match their pre-ORCID behavior. Server-only test file
+removed. No proxyp source changes/deployment. Four-script on-demand ORCID group
+requires identity only,not oauth-shared. No startup closure changes.
+
+Direct response_type=id_token,scope=openid,state+nonce; browser WebCrypto RS256
+signature checks against fixed ORCID JWKS plus issuer/audience/nonce/time/subject.
+ID token not persisted; only private reviewed association stored. Create an ORCID
+uses show_login=false. Registration is documented,not live-account tested.
+
+54 focused Node tests pass; separately3 Python launcher tests pass. Real RSA crypto
+with disposable local keys and mocked key endpoint; no live OAuth session/registration.
+ORCID public JWKS HTTP probe with localhost Origin returned200 and matching CORS.
+Logs:outputs/orcid-direct-browser-node.txt and outputs/orcid-direct-browser-python.txt.
+No agent browser tests. Public ORCID client ID/callback registration still required.
+No secret,proxy or server deployment required for this scope.
+
+User fixture:https://localhost:51888/tests/orcid-association.browser.html?v=2026-12-15.10
+Expected PASS for controls/private storage and actual browser WebCrypto. Normal
+Me/identity/ORCID tools still open; absent public client ID produces setup feedback.
+This fixture makes no live ORCID/account requests or writes. Browser confirmation
+pending; live sign-in/registration remains separate after public configuration.
+Commands:node --test tests/orcid-association.test.cjs tests/oauth-account.test.cjs tests/oauth-callback.test.cjs tests/oauth-readiness.test.cjs tests/oauth-reauthorization.test.cjs tests/management-demand.test.cjs tests/js-organization.test.cjs
+python -m unittest discover -s tests -p 'launcher_*test.py' -v
+
+
+## ORCID exchange simplified - 2026-12-15
+
+User directs reuse of proxyp and desktop launcher. No standalone helper/start/
+complete/ticket service remains. Browser uses shared OAuthStrategies.exchangeCode;
+ORCID group explicitly requires oauth-shared. Code-only callback retains source,
+origin,state and captured session/panel checks. Nothing new loads at startup.
+
+Desktop /oauth/token injects CLIST_ORCID_CLIENT_ID/CLIST_ORCID_CLIENT_SECRET from
+its own environment,fixes upstream,checks local origin/Host/callback,refuses redirects
+and filters provider tokens. Public runtime config exposes only client ID/route.
+Existing generic OAuth path remains tested. No credentials configured/live exchange.
+
+51 focused Node tests pass (ORCID/shared OAuth/management/inventory); separately
+8 Python launcher tests pass with actual loopback HTTP and mocked ORCID upstream.
+Logs:outputs/orcid-simplified-node.txt and outputs/orcid-launcher-python.txt.
+Browser/live ORCID checks remain user/server pending. Scope is not full regression.
+User fixture:https://localhost:51888/tests/orcid-association.browser.html?v=2026-12-15.9
+Expected PASS; existing private-association controls tested with simulated services.
+Normal Me/identity/ORCID and existing OAuth controls should still open. No live
+sign-in expected until operator credentials/callback registration are configured.
+
+Node:node --test tests/orcid-association.test.cjs tests/oauth-account.test.cjs tests/oauth-callback.test.cjs tests/oauth-readiness.test.cjs tests/oauth-reauthorization.test.cjs tests/management-demand.test.cjs tests/js-organization.test.cjs
+Python:python -m unittest discover -s tests -p 'launcher_*test.py' -v
+
+
+## ORCID private association first slice - 2026-12-15
+
+Four-script on-demand ORCID group opens from identity/DID panel; separate static
+callback script. Existing guest/common/foundation closures stay unchanged. Total
+manifest inventory rises386->390; demand groups23->24/scripts134->138. Updated
+inventory assertions retain exact unchanged startup selection checks.
+
+375 related Node tests pass (loading/enablement/demand/identity/ORCID); final small
+controller adjustment followed by17 focused ORCID/identity/inventory tests pass.
+Logs:outputs/orcid-first-slice-node.txt and outputs/orcid-final-focused-node.txt.
+No browser/live ORCID test by agent. Helper service/credentials not yet configured;
+no public DID or publication metadata writes implemented in this slice.
+
+User fixture:https://localhost:51888/tests/orcid-association.browser.html?v=2026-12-15.8
+Expected PASS; simulated auth/encryption/storage. Normal CList:Me > identity/DID >
+ORCID opens,Connect gives clear unavailable/configuration message; existing identity
+and account tools still open. No real ORCID account creation expected yet.
+Command:node --test tests/orcid-association.test.cjs tests/did-identity.test.cjs tests/js-organization.test.cjs
+Helper handoff:docs/ai/orcid-helper-implementation-request.md. Scope/progress map:
+docs/ai/orcid-association-scope.md. Browser confirmation pending.
+
+
+## LP03 launcher compatibility - 2026-12-15
+
+Operator-proposed per-job container/queue design accepted; server implementation and
+isolation tests remain pending. CList now displays a busy/unavailable message for503
+without retrying automatically.21 focused Node tests pass across latex-controls,
+latex-shared-reader and js-organization. Log:outputs/lp03-launcher-client-node.txt.
+Affected mocked browser fixture:https://localhost:51888/tests/latex-controls.browser.html?v=2026-12-15.7
+Expected PASS; includes overload feedback, released controls and no automatic retry.
+No browser/live compiler tests run by agent. No public compile request change.
+
+
+## LP02b/LP04 reusable project controls — 2026-12-15
+
+184 focused Node tests pass (LaTeX, Slides, shared modules and script inventory).
+Real Yjs exercises project round trips, concurrent edits, retained removal, validation,
+main replacement, local selection, read-only mutations and late binding cleanup.
+Slides embedded build passes; browser and live-server evidence remain pending.
+No production multi-file activation, PDF compile or save/export migration yet.
+
+Browser fixture: https://localhost:51888/tests/latex-project-editor.browser.html?v=2026-12-15.6
+Expected PASS:5 checks, then try typing and file controls. Local CodeMirror/Yjs only.
+Slides: https://localhost:51888/tests/slides-multiple-selection.browser.html?v=2026-12-15.6
+and https://localhost:51888/tests/slides-views.browser.html?v=2026-12-15.6.
+Normal Slides should retain selection, reorder, duplicate, delete and undo behavior.
+No agent browser run. These are scoped checks, not full application regression.
+Command: node --test tests/latex-*.test.cjs tests/slides-*.test.cjs tests/collaborative-part-selection.test.cjs tests/keyed-part-list.test.cjs tests/js-organization.test.cjs
+(PowerShell: pass an expanded file list.) Log: outputs/lp02b-project-model-node.txt.
+
+
+## LP02a shared collaborative-part selection extraction
+
+First reusable ES module:js/editors/shared/collaborative-part-selection.js. Slides
+uses it through existing controller wrappers;no document/schema/mutation changes.
+122 focused Node tests across27 files pass;embedded Slides build passes. No browser
+agent/live-service checks. This is not full regression or completed LaTeX projects.
+User fixture:https://localhost:51888/tests/slides-multiple-selection.browser.html?v=2026-12-15.5
+Expected PASS:Shared part selection plus Ctrl/Cmd/range/keyboard selection,batch
+move/duplicate/delete,one-step undo/redo and group drag. Normal Slides opens and
+selection/reorder/duplicate/delete/undo work. User confirmation pending.
+Focused commands:node --test tests/collaborative-part-selection.test.cjs tests/slides-views.test.cjs tests/slides-menu.test.cjs tests/slides-io.test.cjs tests/js-organization.test.cjs
+Build:npm run build:embed (slides/clist-slides-poc). No new startup group/eager script.
+API/ownership/module delivery:[Common collaborative editor functions](../collaborative-editor-functions.md).
+
+
 ## Startup efficiency phase closed locally — 2026-12-15
 
 User directed closure rather than further optimization. Closing Node regression:
@@ -7130,3 +7650,185 @@ Share from the Collab editor on the new document, confirm Create reading link an
 Create editing link, then Public stream beside the selected created invitation.
 Earlier public-stream fixture PASS:14 is user-confirmed; live publication remains
 pending this routing correction.
+
+## Large modal menubar — 2026-12-16
+
+`node --test tests/modal-menubar.test.cjs tests/menu-shell.test.cjs tests/localrss-options-shell.test.cjs tests/sharing-settings-diagnostic.test.cjs tests/my-pages.test.cjs tests/admin-settings.test.cjs tests/startup-styles.test.cjs tests/js-organization.test.cjs` covers shared wide-modal chrome, captured closing, stacked preservation, pop-out restoration, sharing and generated styles. Node DOM checks do not establish visual layout.
+
+User browser check: `/tests/menu-shell.browser.html?v=2026-12-16.10`; then open normal Collab Share and My Pages, verify pane-style top bar, title and X inset 5%, scrolling content and working X. Check both themes. Browser confirmation pending.
+
+Large modal follow-up: user confirmed menu fixture PASS and live Collab Share appearance/X closing. Titles now use --highlight-color and body horizontal padding matches header 5% insets; visual follow-up pending.
+
+Modal sections follow-up (2026-12-16): 28 focused Node tests pass across modal-menubar, menu-shell, collab-share, collab-invitation-panel, sharing-settings-diagnostic and startup-styles. Shared section tests cover preserved input and stale navigation. User visual check pending: Collab Share title size, Invitation links/Access settings selection, preserved links and X closing. Design/API: docs/modal-design.md.
+
+## LaTeX production project integration - 2026-12-16
+
+Focused command: `node --test tests/latex-project-integration.test.cjs tests/latex-resource.test.cjs tests/latex-controls.test.cjs tests/latex-shared-reader.test.cjs tests/collab-shared-reader.test.cjs tests/collab-owned-preparation.test.cjs tests/collab-sharing-capabilities.test.cjs tests/latex-project-controller.test.cjs tests/latex-project-contract.test.cjs tests/latex-demand.test.cjs tests/latex-preparation.test.cjs`. Result:82 pass. New tests use real Yjs, mocked CodeMirror/DOM/transport/provider boundaries; no browser or live compile claim. User browser fixture: `/tests/latex-project-integration.browser.html?v=2026-12-16.25`, expected PASS10 checks, then manual file controls/typing. After compatible Collab deployment: normal LaTeX multi-file edit/switch/share; read invitation live literal sources; explicit PDF uses main plus all included files; legacy opens; Refs and unrelated editors work. Native whole-project Save/Load/export remains LP06, not tested or delivered here. Modal styling tests remain deferred as requested.
+
+## Native LaTeX project persistence - 2026-12-17
+
+User confirmed prior integration fixture PASS10 plus file controls and typing.
+Run `node --test tests/latex-project-files.test.cjs tests/latex-resource.test.cjs tests/latex-controls.test.cjs tests/latex-project-integration.test.cjs tests/latex-project-contract.test.cjs tests/latex-project-controller.test.cjs tests/latex-shared-reader.test.cjs tests/latex-preparation.test.cjs tests/latex-demand.test.cjs tests/editor-load-state.test.cjs tests/editor-switch.test.cjs tests/file-save.test.cjs tests/file-recognition.test.cjs tests/page-store-save.test.cjs tests/page-store-browser.test.cjs tests/page-store-bundle.test.cjs`.
+188 Node tests pass. Real Yjs is used; DOM/CodeMirror/provider/storage/transport
+boundaries are mocked where noted. New coverage includes native codec/removals/
+conflicts, explicit stale-safe opening, selected-part replacement, whole-project
+draft ownership, typed PageStore Save and local mount rollback. No live-server proof.
+
+User browser: `/tests/latex-project-native.browser.html?v=2026-12-17.1` expects PASS12.
+This uses real local CodeMirror/Yjs/lifecycle and shared file preparation, no network
+provider/compile/PageStore writes. Optional Download test project produces .clatex.
+Normal signed-in CList: open that sample through Load/From file/Open project; switch
+files, restore removed source, edit; Save to local file and reopen all sources/title/
+main/Refs. Save to CList (local) and reopen via local pages. Export selected LaTeX
+source (.tex), then load into a chosen file with explicit replace/insert; siblings,
+project identity/Refs/tags must remain. Switch editors/back; reload and explicitly
+restore draft, ensuring every source remains. Sharing needs deployed server checks
+and remains separate; modal styling tests are still deferred. User checks pending.
+
+Native first-open correction (2026-12-17): user reports fixture PASS12 and actual local save; first reopening failed with ExpiredCollabPreparation, retry worked. New production-handler regression reproduced the exact first-use failure with real Yjs and mocked CodeMirror/DOM, then passed after normalizing the uncreated and empty lifecycle to the same null resource capture. Saved bytes were not changed. Focused46-test command covers latex-project-integration, latex-project-files, latex-resource, page-store-save and page-store-browser. User first-open after full reload remains pending; modal styling tests remain deferred.
+
+## LP09 live checkpoint prepared - 2026-12-17
+
+User confirms local saved-project first opening after reload now works. Prior user
+PASS10/PASS12 remain recorded separately. Production-handler promotion/recovery
+coverage was added to latex-project-integration.test.cjs: real Yjs, mocked HTTP,
+provider/CodeMirror/DOM; no server writes. Combined LaTeX/native/shared-loader/
+PageStore/owner-preparation/shared-reader/capability checkpoint:210 Node tests pass
+(outputs/latex-lp09-node.txt). These include the188-test native suite plus the
+first-open/promotion tests and relevant shared transport/reader checks. No browser
+agent or live compiler call. Public GET capabilities advertises project version1;
+this is discovery evidence, not proof of hosted functionality.
+
+User live instructions: docs/latex-project-checkpoint.md. Load disposable
+/docs/examples/latex-end-to-end.clatex; compile while chapter.tex is selected and
+expect both PDF pages, then CList/hosted two-way editing, source reading and test-link
+policy/revocation checks. Do not repeat already-confirmed local fixtures. Native
+exports/draft cases not explicitly reported remain pending. Modal styling tests
+remain deferred; this checkpoint does not claim to close them.
+
+
+## Shared account forms in large modals — 2026-12-17
+
+Identity menu buttons now include shared Material icons. Generic account create/edit
+and custom accountFlows setup use createAccountModalView in account-form.js to move
+the same account-panel root into the shared large modal, with Account navigation on
+the left and the form/service setup on the right. Existing forms already inside an
+identity modal stay there. A source placeholder preserves return position and caller
+lifetime; Save, Delete, Cancel and type-picker returns restore the existing panel.
+Modal X uses the existing busy/draft-close decision rather than discarding the form.
+No account schema, encryption, credential storage or eager service loading changes.
+
+46 focused Node tests pass: node --test tests/account-panel.test.cjs
+tests/account-state.test.cjs tests/account-reauthorization.test.cjs.
+Includes moving/restoring the actual generic panel and existing save/delete failure,
+draft, OAuth and source/session checks. The test DOM/modal shell is simulated; this
+is not browser rendering or live OAuth/service validation.
+
+User fixture: https://localhost.mooc.ca:51888/tests/orcid-account-setup.browser.html?v=2026-12-17.31
+Expected PASS19; fixture modal shell/storage/encryption are mocked. In normal CList,
+check Identity icons, edit an existing account, open a generic new-account form and
+a custom service setup, Cancel/X with a draft, and ORCID account within its existing
+modal. Confirm forms appear on the right, return restores Accounts, and only an
+intentional Save writes. Browser/live confirmation remains pending.
+
+
+Account modal follow-up 2026-12-17: creation titles use New <account type> Account; editing navigation includes New <account type>, opening a stacked creation modal while preserving the parent draft. Shared stacked large-modal navigation starts with ← Back. 47 focused Node tests pass across account-panel, account-state and account-reauthorization, including nested creation/cancel with no writes and preserved parent fields. DOM/modal shell are mocked; actual nested layout, Back/X and custom-service live checks remain user browser work.
+
+
+## Service-owned account modal help — 2026-12-17
+
+Moved field/action help to accountHelp metadata in all 22 built-in schema producers.
+Shared account-form.js renders fields/create/edit strings only, without input-value
+reads, service branches or label inference. ORCID-specific modal menus/help remain
+in its own view module. Proxyp schema/help moved from kvstore.js to its own
+js/services/proxyp/proxyp_account.js, in a type-scoped group excluded from guest and
+foundation loading. Other group memberships remain unchanged. Shared typedefs,
+modal design and future-service/loading guidance describe ownership.
+
+75 focused Node tests pass:
+node --test tests/account-help.test.cjs tests/account-panel.test.cjs tests/account-state.test.cjs tests/account-reauthorization.test.cjs tests/account-readiness.test.cjs tests/service-catalog.test.cjs tests/feature-plan.test.cjs tests/feature-loader.test.cjs tests/js-organization.test.cjs
+
+New checks cover all catalog types' service-owned definitions, literal help rendering
+without account-field access and Proxyp registration/loading isolation. Existing
+account readiness fixture now explicitly mocks the modal shell; directory baseline
+allows the additive Proxyp module/group and the already-present LaTeX imports.
+This is Node/mock evidence, not full-suite, browser layout or live-service testing.
+No agent browser checks, server requests, account writes, commit or push.
+
+
+## New-account two-stage Help — 2026-12-17
+
+All 22 built-in service schema modules now define accountHelp.onboarding: remote
+account creation/access, then obtaining credentials/endpoints/identifiers and using
+the existing CList connection form. Multiple-instance guides include a server text
+input with optional service-owned suggestions. Link buttons appear after explicit
+valid selection, and disappear immediately on edits. URLs are local preparations,
+not network requests; web protocols/credential rejection and same-instance relative
+routes are checked. Services without separate signup explain access/operator needs;
+unknown universal administration routes are not fabricated. Existing account writes,
+OAuth and script-group memberships are unchanged. Shared view renders metadata only.
+
+77 focused Node tests pass:
+node --test tests/account-help.test.cjs tests/account-panel.test.cjs tests/account-state.test.cjs tests/account-reauthorization.test.cjs tests/account-readiness.test.cjs tests/service-catalog.test.cjs tests/feature-plan.test.cjs tests/feature-loader.test.cjs tests/js-organization.test.cjs
+
+New coverage checks both stages for every catalog type, optional instance metadata,
+link preparation/expiration on changed instance, invalid protocols/embedded credentials,
+subdirectory preservation, cross-instance rejection and no registration write.
+DOM is simulated; no agent browser checks, registrations or authenticated service calls.
+Manual check in normal CList: New Mastodon Account → Help should show no registration
+or developer buttons until a server is confirmed; change server and verify buttons
+vanish. New ORCID Account → Help should show registration and Developer Tools links
+without a server prompt. Use an existing anonymous/operator-managed service guide to
+confirm it explains access requirements instead of promising a separate signup.
+Browser display/live destination acceptance is pending; no full-suite claim.
+
+
+Blogger Help consolidation — 2026-12-17: moved the supplied seven dashboard/Google Cloud setup steps and their links into Blogger’s service-owned new-account Help. Authorized JavaScript origins uses the actual current CList origin. Removed the separate setup details dropdown from blogger_setup_view.js. Shared onboarding renderer now supports optional ordered steps; no Blogger-specific dispatch or text in common code. 35 focused Node tests pass across account-help, blogger-setup, blogger-enablement and blogger-publishing. Modal shells and service operations remain mocked where applicable; no browser, Google authorization, remote account creation or publication performed.
+
+
+## Other account setup instructions consolidated — 2026-12-17
+
+Audited all built-in account schemas, custom setup views and decorations. Moved
+Dropbox inline app-console/scopes/callback/wiki instructions to service-owned guide
+steps and links; removed the duplicate prose/links/code block from its form. Moved
+Mastodon token-generation/scopes prose to its Help steps while retaining the manual
+fields/details. Moved WordPress installation/application-password guidance into
+Help steps and removed its inline paragraph. ORCID ordinary forms no longer repeat
+setup paragraphs/developer link; the dedicated Sign in / edit dialogue keeps these
+as previously requested. Its actual sign-in/registration controls remain available.
+Other types already used service-owned guides or contained no duplicate setup Help.
+Runtime errors/recovery, service actions, credentials and loading groups unchanged.
+
+62 focused Node tests pass:
+node --test tests/account-help.test.cjs tests/dropbox-setup.test.cjs tests/mastodon-setup.test.cjs tests/wordpress-setup.test.cjs tests/account-panel.test.cjs
+
+Covers relocated guide steps/links, retained functional advanced sections, requested
+ORCID dedicated-dialogue instructions, actual custom setup controllers and existing
+account save/authorization ownership. DOM and service boundaries are mocked. Updated
+affected browser fixture resource versions. No agent browser tests, live OAuth,
+remote registration or publication. Normal CList browser presentation remains pending.
+
+
+## ORCID, LaTeX and account/modal checkpoint — 2026-12-17
+
+User confirms browser testing is complete for the current phase; the iterative
+feedback supplied during implementation came from those browser checks. Record
+this as user evidence, separate from automated tests. Each service's onboarding
+instructions still needs individual review and testing; that review and further
+flow improvements remain future work, not a claim that every remote signup or
+developer page has been end-to-end verified.
+
+Final combined automated checkpoint:2534/2534 Node tests passed (zero failures,
+skips or cancellations), using node --test --test-reporter=tap "tests/*.test.cjs".
+27 launcher Python tests and6 LocalRSS Python tests passed via unittest discovery
+with launcher_*test.py and localrss_*test.py. Local logs:outputs/checkpoint-node-final.tap,
+outputs/checkpoint-launcher.txt and outputs/checkpoint-localrss.txt (ignored by Git).
+The Node sweep includes updated simulated-DOM support and assertions for the new
+modal/navigation/toggle contracts, plus the additive Proxyp inventory. No agent
+browser tests, remote account creations or publication writes were performed.
+
+Checkpoint includes ORCID identity/profile/DID/creator metadata, desktop hostname/
+offline support, multi-file LaTeX/shared collaborative components and sharing,
+modal/interior-button styling, account forms and service-owned onboarding Help.
+Generated executables, local tooling/specs, independent server checkouts and
+historical server reports/handoffs are not release artifacts in this commit.

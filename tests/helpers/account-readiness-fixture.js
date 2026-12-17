@@ -3,6 +3,11 @@ function accountReadyClick(node){return node.disabled?undefined:node.onclick?.({
 function accountReadyGate(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
 async function accountReadyFlush(){for(let i=0;i<40;i++)await Promise.resolve();}
 async function accountReadinessFixture(){
+    document.getElementById ||= id=>document.body.querySelector('#'+id);
+    document.querySelectorAll?.('.fixture-account-modal').forEach(node=>node.remove());
+    document.body.querySelectorAll('.fixture-account-modal').forEach(node=>node.remove());
+    globalThis.showModal=(content,options)=>{const modal=document.createElement('div');modal.id='generic-modal';modal.className='fixture-account-modal';modal.accountOptions=options;modal.appendChild(content);document.body.appendChild(modal);};
+    globalThis.showStackedModal=globalThis.showModal;
     const C=window.CList,errors=[],writes=[],hooks=[],records=new Map();let token='token';
     C.config={flaskSiteUrl:'https://account-fixture.invalid'};C.keys={SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN:'token',USERNAME:'username'};
     C.state={username:'alice',authEpoch:0};C.accounts=[];C.schemas={};C.accountFlows={};C.accountHooks={};C.startup=null;

@@ -105,6 +105,18 @@ local record. It does not replace its editable contents with the web version.
 **Republish** uses the loaded page's original destination and account. A metadata
 error after a successful update is reported separately from a rejected update.
 
+### Optional ORCID creator link on HTML pages
+
+ORCID creator inclusion is configured in the saved ORCID account, not in Post.
+When enabled on one account, To Web Page adds supplemental JSON-LD to new HTML
+output automatically; other formats skip it. Existing credits,
+source structured data and primary DID attribution remain. The enabled account
+and original session are captured before asynchronous work. New source/account
+changes cannot substitute another creator. Non-HTML outputs do not inherit this preference. Ordinary posts/collections/native exports are unchanged.
+My Pages records retain creatorOrcid and its paired creatorDid for republishing;
+current publisher identity must not replace that original pair. Existing publication
+and metadata-error receipts still apply; no automatic write retry.
+
 ## Publishing annotations
 
 Use **Post** with an annotation account to annotate the captured reference URLs.

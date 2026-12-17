@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>ORCID DID links</title><h1>ORCID DID links</h1><p>Production account and DID workflows with simulated crypto/storage/publication. No public writes.</p><pre id="result">Checking…</pre>
+<script>window.CList={};</script>
+<script src="../js/services/orcid/orcid_account.js?v=2026-12-16.9"></script>
+<script src="../js/identity/did-identity-workflow.js?v=2026-12-16.6"></script>
+<script src="../js/identity/did-rotation-workflow.js?v=2026-11-20.13"></script>
+<script src="../js/identity/did-update-workflow.js?v=2026-12-16.6"></script>
+<script src="helpers/orcid-did-fixture.js?v=2026-12-16.6"></script>
+<script>(async()=>{let n=0;try{await runOrcidDidChecks((v,l)=>{if(!v)throw Error(l);n++;});document.getElementById('result').textContent='PASS: '+n+' checks';}catch(e){console.error(e);document.getElementById('result').textContent='FAIL: '+e.stack;}})();</script>

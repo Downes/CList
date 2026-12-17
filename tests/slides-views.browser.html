@@ -11,7 +11,7 @@
 let count=0
 const check=(value,message)=>{if(!value)throw Error(message);count++}
 try {
- const [dependencies,{createSlideEditor}]=await Promise.all([import('../js/vendor/collab-editor-bundle.js'),import('../slides/clist-slides-poc/dist-embed/editor.js?v=2026-11-25.6')])
+ const [dependencies,{createSlideEditor}]=await Promise.all([import('../js/vendor/collab-editor-bundle.js'),import('../slides/clist-slides-poc/dist-embed/editor.js?v=2026-12-15.6')])
  const openInsertModal=body=>{
   document.getElementById('generic-modal')?.remove()
   const modal=document.createElement('div'),content=document.createElement('div');modal.id='generic-modal';content.id='modal-content';content.className='modal-content--wide'

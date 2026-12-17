@@ -14,16 +14,7 @@
 // DOM references used by login-state functions defined outside DOMContentLoaded.
 let identityDiv, loginButton, logoutButton, accountButton;
 
-window.CList.schemas = window.CList.schemas || {};
-window.CList.schemas['Proxyp'] = {
-    type: 'Proxyp',
-    instanceFromKey: true,
-    kvKey: { label: 'Proxy URL', placeholder: 'https://proxyp.mooc.ca' },
-    fields: [
-        { key: 'title',       label: 'Title',       editable: true, inputType: 'text', placeholder: 'My Proxy', default: '' },
-        { key: 'permissions', label: 'Permissions', editable: true, inputType: 'text', placeholder: 'p',        default: 'p' },
-    ]
-};
+
 
 
 // Date: 2024-01-04
@@ -188,8 +179,8 @@ function setLoggedOutUI() {
 
 
 // Opens 'Manage Accounts' window in left column interface
-function playAccounts() {
-    openLeftInterface(kvstoreAccountsPanel());
+function playAccounts(options) {
+    openLeftInterface(kvstoreAccountsPanel(options));
 }
 
 // Generic account panel: account-panel.js; schema view: account-form.js.
@@ -207,48 +198,55 @@ function playMe() {
 // their parent, even when served from the exact same directory.
 function kvstoreMePanel() {
     const div = document.createElement('div');
-    div.className = 'kvcontainer';
-    div.innerHTML = `
-        <div class="me-section me-section--top">
-
-            <div class="nav-item" data-federation="1">
-                <button class="btn-small nav-btn" id="me-nav-following">Following</button>
-                <p class="nav-desc">People you follow. Their annotations appear alongside your own when you view annotation threads.</p>
-            </div>
-
-            <div class="nav-item">
-                <button class="btn-small nav-btn" id="me-nav-identity">Identity</button>
-                <p class="nav-desc">Manage your decentralized identity (DID), link your social accounts, and control what is publicly visible.</p>
-            </div>
-
-            <div class="nav-item">
-                <button class="btn-small nav-btn" id="me-nav-options">Options</button>
-                <p class="nav-desc">Configure application preferences and settings.</p>
-            </div>
-
-            <div class="nav-item" data-federation="1">
-                <button class="btn-small nav-btn" id="me-nav-annotations">Annotations</button>
-                <p class="nav-desc">View all your annotations.</p>
-            </div>
-
-            <div class="nav-item">
-                <button class="btn-small nav-btn" id="me-nav-collections">My Collections</button>
-                <p class="nav-desc">Manage your saved collections of links and resources.</p>
-            </div>
-
-            <div class="nav-item" data-admin-only="1">
-                <button class="btn-small nav-btn" id="me-nav-app-settings">App Settings</button>
-                <p class="nav-desc">View or change admin-editable runtime settings for apps that support it.</p>
-            </div>
-
-        </div>
-    `;
-    div.querySelector('#me-nav-following').onclick    = () => playFollowing();
-    div.querySelector('#me-nav-identity').onclick      = () => playDid();
-    div.querySelector('#me-nav-options').onclick       = () => playOptions();
-    div.querySelector('#me-nav-annotations').onclick   = () => window.showAnnotations('my');
-    div.querySelector('#me-nav-collections').onclick   = () => window.showSavedCollections();
-    div.querySelector('#me-nav-app-settings').onclick  = () => playAppSettings();
+    div.className = 'account-list';
+    const heading = document.createElement('div');
+    heading.className = 'list-tip';
+    heading.textContent = 'Personal accounts and options';
+    div.appendChild(heading);
+    const descriptions = [];
+    const entries = [
+        ['following', 'Following', 'people', 'People you follow. Their annotations appear alongside your own when you view annotation threads.', () => playFollowing(), 'federation'],
+        ['identity', 'Identity', 'fingerprint', 'Manage your decentralized identity (DID), link your social accounts, and control what is publicly visible.', () => playDid()],
+        ['annotations', 'Annotations', 'rate_review', 'View all your annotations.', () => window.showAnnotations('my'), 'federation'],
+        ['collections', 'My Collections', 'collections_bookmark', 'Manage your saved collections of links and resources.', () => window.showSavedCollections()],
+        ['options', 'Options', 'settings', 'Configure application preferences and settings.', () => playOptions()],
+        ['app-settings', 'Admin', 'admin_panel_settings', 'View or change admin-editable runtime settings for apps that support it.', () => playAppSettings(), 'admin-only']
+    ];
+    entries.forEach(([id, label, icon, description, action, visibility]) => {
+        const row = document.createElement('div');
+        if (visibility) row.setAttribute('data-' + visibility, '1');
+        const button = document.createElement('button');
+        button.className = 'btn-small account-button';
+        button.id = 'me-nav-' + id;
+        const symbol = document.createElement('span');
+        symbol.className = 'material-icons';
+        symbol.setAttribute('aria-hidden', 'true');
+        symbol.textContent = icon;
+        const text = document.createElement('span');
+        text.textContent = label;
+        button.append(symbol, text);
+        button.onclick = action;
+        const help = document.createElement('p');
+        help.className = 'list-tip';
+        help.id = 'me-help-' + id;
+        help.textContent = description;
+        help.hidden = true;
+        descriptions.push(help);
+        row.append(button, help);
+        div.appendChild(row);
+    });
+    const helpButton = document.createElement('button');
+    helpButton.className = 'btn-small account-button';
+    helpButton.id = 'me-nav-help';
+    helpButton.innerHTML = '<span class="material-icons" aria-hidden="true">help_outline</span><span>Help</span>';
+    helpButton.setAttribute('aria-expanded', 'false');
+    helpButton.setAttribute('aria-controls', descriptions.map(item => item.id).join(' '));
+    helpButton.onclick = () => {
+        const expanded = helpButton.getAttribute('aria-expanded') !== 'true';
+        helpButton.setAttribute('aria-expanded', String(expanded));
+        descriptions.forEach(item => { item.hidden = !expanded; });
+    };
+    div.appendChild(helpButton);
 
     // Following and Annotations require a real server reachable by other people — nothing a
     // Local-only account (see local-kvstore.js) can provide. Identity is NOT in this list: a
@@ -280,9 +278,39 @@ function playDid() {
 // Returns the Identity panel element (DID management and public identity settings)
 // Inlined directly (not an iframe) — see kvstoreMePanel() comment for why.
 function kvstoreDidPanel() {
-    const root = document.createElement('div');
-    root.className = 'kvcontainer';
-    void openManagementTools('identity', root);
+    const root = document.createElement('div'); root.className = 'account-list';
+    const session = managementSessionSignature();
+    const current = () => root.isConnected && session === managementSessionSignature();
+    const add = (label, action, icon = 'chevron_right') => {
+        const button = document.createElement('button'); button.className = 'btn-small account-button';
+        const symbol = document.createElement('span'); symbol.className = 'material-icons'; symbol.textContent = icon; symbol.setAttribute('aria-hidden','true');
+        const text = document.createElement('span'); text.textContent = label; button.append(symbol,text);
+        button.onclick = () => { if (current()) action(); }; root.appendChild(button); return button;
+    };
+    add('← Back', () => history.back(), 'arrow_back');
+    function open(group, title) {
+        const host = document.createElement('div');
+        showModal(host, {wide:true,title});
+        void openManagementTools(group, host, () => current()).then(ready => {
+            if (ready && group === 'identity' && host.isConnected) window.CList.ui.didIdentity.dialog(host.querySelector("#did-status")?.closest(".kvcontainer"));
+        }).catch(error => { console.error('[Identity dialog]',error); if(host.isConnected) showServiceError(host,'Could not open identity',error.message); });
+    }
+    add('ORCID', () => open('orcid', 'ORCID'), 'badge');
+    add('DID', () => open('identity', 'DID'), 'fingerprint');
+    add('CList Account', () => {
+        const host = document.createElement('div');
+        const account = document.createElement('div'), migration = document.createElement('div');
+        const name = document.createElement('p'); name.textContent = 'Username: ' + window.CList.state.username;
+        const server = document.createElement('p'); server.textContent = 'Account server: ' + window.CList.config.flaskSiteUrl;
+        account.append(name,server); host.append(account,migration);
+        const sections = [{label:'Account',content:account}];
+        if (!window.CList.isLocalMode?.()) sections.push({label:'Migrate Account',content:migration,onSelect:()=>openManagementTools('migration',migration,current)});
+        showModal(host,{wide:true,title:'CList Account',sections});
+    }, 'account_circle');
+    const help = document.createElement('p'); help.className = 'list-tip'; help.hidden = true;
+    help.textContent = 'ORCID manages your researcher identity and public profile. DID manages your decentralized identity, Also Known As links and identity proofs. CList Account shows your account details and account-server migration tools.';
+    const helpButton = add('Help', () => { help.hidden = !help.hidden; helpButton.setAttribute('aria-expanded',String(!help.hidden)); }, 'help_outline');
+    helpButton.setAttribute('aria-expanded','false'); root.appendChild(help);
     return root;
 }
 
@@ -353,7 +381,7 @@ function playAppSettings() {
     root.className = 'kvcontainer';
     // Keep the existing mobile pane and desktop modal destinations.
     root._managementDesktop = window.innerWidth > 768;
-    if (root._managementDesktop) showModal(root, {wide: true});
+    if (root._managementDesktop) showModal(root, {wide: true, title: 'App Settings'});
     else { history.pushState({panel: 'me'}, ''); openLeftInterface(root); }
     return openManagementTools('admin-settings', root);
 }

@@ -9,10 +9,10 @@ let count=0;
 for(const [name,run] of vm.runInContext('annotateLoadingCases',context))test(name,{timeout:2000},()=>run((condition,message)=>{assert.ok(condition,message);count++;}));
 test.after(()=>console.log('Annotate loading shared assertions:',count));
 
-test('all 262144 production profiles preserve order and keep local annotation features without setup',()=>{
+test('all 524288 existing-type profiles with Proxyp independently audited preserve order and keep local annotation features without setup',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups);
- const all=Array.from(plan.scripts),types=[...new Set(groups.map(g=>g.accountType).filter(Boolean))];
- assert.equal(types.length,18);assert.equal(all.length,386);assert.equal(plan.foundation.scripts.length,8);
+ const all=Array.from(plan.scripts),types=[...new Set(groups.map(g=>g.accountType).filter(type=>type&&type!=='Proxyp'))];
+ assert.equal(types.length,19);assert.equal(all.length,393);assert.equal(plan.foundation.scripts.length,8);
  const setup=groups.find(g=>g.id==='annotate-setup');assert.equal(setup.accountType,'Annotate');assert.equal(setup.scripts.length,4);
  const common=Array.from(plan.forAccountTypes([]).scripts);assert.equal(common.length,165);
  const native=groups.find(g=>g.id==='annotate');assert.equal(native.accountType,'Annotate');assert.equal(native.scripts.length,2);

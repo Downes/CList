@@ -6,7 +6,7 @@ function createCollabFormatView(doc = document) {
         alive,
         mount(definitions, select) {
             bar.textContent = ''; buttons = definitions.map((definition, index) => {
-                const button = doc.createElement('button'); button.className = 'btn btn-small';
+                const button = doc.createElement('button'); button.className = 'btn-small btn-interior';
                 button.textContent = definition.label; button.title = definition.title;
                 button.onclick = () => { if (alive() && button.parentNode === bar) return select(index); };
                 bar.appendChild(button); return button;

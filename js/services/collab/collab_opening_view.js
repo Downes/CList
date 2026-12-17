@@ -19,12 +19,12 @@ function createSharedRichtextReaderView(container, metadata) {
     let linkButton = null, shareButton = null;
     return { element,
         link(action) {
-            linkButton = document.createElement('button'); linkButton.className = 'btn btn-small';
+            linkButton = document.createElement('button'); linkButton.className = 'btn-small btn-interior';
             linkButton.textContent = 'Copy reading link'; linkButton.title = 'Copy the invitation used to read this document';
             linkButton.onclick = action; root.insertBefore(linkButton,element);
         },
         sharing(action) {
-            shareButton=document.createElement('button');shareButton.className='btn btn-small';
+            shareButton=document.createElement('button');shareButton.className='btn-small btn-interior';
             shareButton.textContent='Share reading link';shareButton.title='Copy or announce the reading invitation';
             shareButton.onclick=action;root.insertBefore(shareButton,element);
         },

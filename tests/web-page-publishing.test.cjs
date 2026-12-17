@@ -119,3 +119,40 @@ test('web-page publication cannot clear the feedback of an active ordinary post'
     await f.context.postToWebPage();
     assert.equal(f.writes.length, 0); assert.equal(f.busy.length, 0); assert.match(f.failures[0], /current post publication/);
 });
+
+function withOrcid(f){
+ Object.assign(f.context,{URL,location:{origin:'https://localhost.mooc.ca:51888'}});
+ vm.runInContext(fs.readFileSync('js/services/orcid/orcid_account.js','utf8'),f.context);
+ const row={key:'orcid',value:JSON.stringify({type:'ORCID',orcidId:'0000-0002-1825-0097',clientId:'APP-fixture-client',includeCreator:true})};f.cList.accounts=[row];return row;
+}
+test('selected ORCID is added without changing captured DID and requires no OpenID runtime',async()=>{
+ const f=fixture();withOrcid(f);let prepared;
+ f.cList.startup={ensureGroups:async(ids,current,options)=>{prepared=ids.join(',');assert.equal(options.partial,true);return current();}};
+ await f.context.postToWebPage();
+ assert.equal(f.writes.length,1);assert.equal(prepared,'orcid-account');assert.equal(f.saved[0].authorDid,'captured-author');assert.equal(f.saved[0].creatorDid,'captured-author');assert.equal(f.saved[0].creatorOrcid,'https://orcid.org/0000-0002-1825-0097');
+});
+test('ORCID account replacement during content read cannot publish old consent',async()=>{
+ const f=fixture(),row=withOrcid(f);let complete;f.context.editorHandlers.rich.getPublishContent=()=>new Promise(r=>complete=r);
+ const pending=f.context.postToWebPage();row.value=JSON.stringify({type:'ORCID',orcidId:'0000-0001-5109-3700'});complete({type:'text/html',value:'<p>Body</p>'});await pending;
+ assert.equal(f.writes.length,0);assert.match(f.failures.at(-1),/changed/);
+});
+test('saved ORCID preference skips plain text and rejects invalid HTML identity before writes',async()=>{
+ for(const mode of ['text','invalid']){const f=fixture(),row=withOrcid(f);if(mode==='text')f.context.editorHandlers.rich.getPublishContent=async()=>({type:'text/plain',value:'body'});else row.value=JSON.stringify({type:'ORCID',orcidId:'invalid',includeCreator:true});
+ await f.context.postToWebPage();assert.equal(f.writes.length,mode==='text'?1:0);assert.equal(f.failures.length,mode==='text'?0:1);}
+});
+test('republish retains the original DID paired with ORCID instead of attributing it to current publisher',async()=>{
+ const f=fixture();withOrcid(f);f.context.currentLoadedPage={...f.page,mimeType:'text/html',creatorOrcid:'https://orcid.org/0000-0002-1825-0097',creatorDid:'did:key:original-creator',authorDid:'did:key:previous-publisher'};
+ await f.context.playRepublish();assert.equal(f.touched[0][2].creatorDid,'did:key:original-creator');assert.equal(f.touched[0][2].creatorOrcid,'https://orcid.org/0000-0002-1825-0097');
+});
+
+test('disabled or absent saved ORCID preference adds no new creator metadata',async()=>{
+ for(const value of [false,undefined]){const f=fixture(),row=withOrcid(f);const data=JSON.parse(row.value);if(value===undefined)delete data.includeCreator;else data.includeCreator=false;row.value=JSON.stringify(data);
+ await f.context.postToWebPage({orcidAccountKey:'orcid'});assert.equal(f.writes.length,1);assert.equal(f.saved[0].creatorOrcid,undefined);}
+});
+test('revoking saved preference during content capture prevents publication with old consent',async()=>{
+ const f=fixture(),row=withOrcid(f);let complete;f.context.editorHandlers.rich.getPublishContent=()=>new Promise(r=>complete=r);
+ const pending=f.context.postToWebPage();row.value=JSON.stringify({...JSON.parse(row.value),includeCreator:false});complete({type:'text/html',value:'<p>Body</p>'});await pending;assert.equal(f.writes.length,0);assert.match(f.failures[0],/changed/);
+});
+test('ambiguous enabled ORCID accounts require correction in account settings, never silent selection',async()=>{
+ const f=fixture(),row=withOrcid(f);f.cList.accounts.push({key:'other',value:row.value});await f.context.postToWebPage();assert.equal(f.writes.length,0);assert.match(f.failures[0],/More than one ORCID/);
+});

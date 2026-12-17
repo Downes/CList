@@ -93,7 +93,7 @@ function makeWebPageOption(publish = postToWebPage) {
 
     btn.appendChild(iconEl);
     btn.appendChild(nameEl);
-    btn.addEventListener('click', publish);
+    btn.addEventListener('click',()=>{if(list.isConnected===false)return;return publish();});
     list.appendChild(btn);
 
     return list;

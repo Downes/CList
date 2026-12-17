@@ -27,7 +27,7 @@ const serviceLifecycleCases=[
         const choices=f.choices.length;gate.resolve();const receipt=await original;
         check(receipt.status==='accepted','Original caller retains accepted receipt');
         check(serviceTypeDisabledTypes().length===1&&serviceTypeDisabledTypes()[0]==='Bluesky','Old completion cannot publish policy into new session');
-        check(f.choices.length===choices&&f.button('Bluesky').textContent==='Bluesky: Disabled','Old completion does not repaint or refresh new source');f.dispose();
+        check(f.choices.length===choices&&f.button('Bluesky').getAttribute('aria-pressed')==='false','Old completion does not repaint or refresh new source');f.dispose();
     }],
     ['an uncertain receipt is not inherited by a different authenticated scope',async check=>{
         const f=await serviceSettingsFixture();f.behavior.write=async()=>{throw Error('Uncertain');};await f.click('Mastodon');

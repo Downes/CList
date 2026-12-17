@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>CList LaTeX project integration</title>
+<link rel="stylesheet" href="../css/interface.css?v=2026-12-16.25">
+<style>body{overflow:auto;padding:1rem}#host{max-width:1000px}.latex-project-editor .cm-editor{height:350px}.latex-project input,.latex-project select{max-width:100%}</style>
+<h1>LaTeX project integration</h1><p>Real production CodeMirror/Yjs project adapter and file controls; local document only. No server requests, invitations, account operations or PDF compilation. Try selecting files, typing and creating/renaming/removing/restoring files below.</p><p id="result">Checking…</p><div id="host"></div>
+<script type="module">
+import * as modules from '../js/vendor/latex-editor-bundle.js';
+import {mountLatexProjectEditor,seedDefaultProject} from '../js/editors/latex/latex_project_binding.mjs?v=2026-12-16.25';
+import {createLatexProjectDocument} from '../js/editors/shared/latex-project-yjs.js';
+let editor,doc,closed=false;
+try{
+ let count=0;const check=(condition,label)=>{if(!condition)throw Error(label);count++;};
+ const seed=seedDefaultProject();seed.files.push({id:'chapter',path:'chapter.tex',source:'A separate source file.'});
+ doc=createLatexProjectDocument(modules.Y,seed);let changes=0;
+ editor=mountLatexProjectEditor({document:doc,modules,element:document.getElementById('host'),awareness:null,readOnly:false,isCurrent:()=>!closed,onContentChanged:()=>changes++});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ check(editor.activeFileId==='main','main selected');check(document.querySelectorAll('.cm-editor').length===1,'one source editor');
+ document.querySelector('.latex-project nav button').click();await new Promise(resolve=>setTimeout(resolve,0));
+ check(editor.activeFileId==='chapter','file selection uses production facade');check(editor.compileSnapshot().mainFile==='main.tex','main independent of active file');check(changes===0,'selection does not invalidate PDF');
+ editor.dispatch({changes:{from:0,insert:'Edited '}});check(doc.getMap('latex-files').get('chapter').get('source').toString().startsWith('Edited '),'typing updates selected shared source');check(changes===1,'source edit invalidates PDF');
+ const captured=editor.compileSnapshot();doc.getMap('latex-files').get('main').get('source').insert(0,'% Changed main\n');
+ check(changes===2,'non-visible source invalidates PDF');check(!captured.files.find(file=>file.path==='main.tex').source.startsWith('% Changed main'),'captured compile immutable');
+ check(document.querySelectorAll('.cm-editor').length===1,'switch removes earlier binding');
+ document.getElementById('result').textContent='PASS: '+count+' checks. Local production project binding; hosted/provider/compiler validation remains separate.';
+}catch(error){console.error(error);document.getElementById('result').textContent='FAIL: '+error.stack;}
+window.addEventListener('pagehide',()=>{closed=true;try{editor?.destroy();}finally{doc?.destroy();}},{once:true});
+</script>

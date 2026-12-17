@@ -99,6 +99,7 @@ async function prepareCollabOwnedDocument(target, format, overrides = {}) {
     const assertCurrent = target.assertCurrent;
     assertCurrent();
     const localDraft=overrides.localDraft;
+    const seed=overrides.seed===undefined?undefined:structuredClone(overrides.seed);
     if (!target.token || target.token === 'anonymous') {if(localDraft)throw Error('Log in before sharing this local draft. Its content was kept.');return null;}
     if (target.authentication === 'invitation' || target.token.startsWith('clist-invite-v1:'))
         throw Error('Invitation access cannot create owner documents.');
@@ -116,10 +117,11 @@ async function prepareCollabOwnedDocument(target, format, overrides = {}) {
     } catch (error) { if (![404,409].includes(error.status)) throw error; }
     try { await readCollabLegacyDocument(owner,deps); assertCurrent();if(localDraft)throw Error('A legacy remote document already uses this name. The local draft was kept.');return null; }
     catch (error) { if (error.status !== 404) throw error; }
+    if(seed!==undefined && (format!=='latex'||!capabilities.latexProjectVersions?.includes(1)))throw Error('This server does not yet support multi-file LaTeX project creation. Please try again after the server update.');
     const previous = _collabOwnedDocumentOperations.get(key);
     if (previous && ['uncertain','accepted'].includes(previous.receipt.receipt))
         throw Error('Document creation needs review. Its response was not confirmed; no new creation was attempted.');
-    const operation = {receipt:{receipt:'none'},payload:{id:owner.docId,format,
+    const operation = {receipt:{receipt:'none'},payload:{id:owner.docId,format,...(seed===undefined?{}:{seed}),
         title:title || owner.docId.slice(owner.docId.lastIndexOf('/')+1),hostedEditingEnabled:true,
         expiresAt:null,operationId:(overrides.crypto || window.crypto).randomUUID()}};
     _collabOwnedDocumentOperations.set(key,operation);

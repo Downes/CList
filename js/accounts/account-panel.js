@@ -5,7 +5,8 @@
 // Used by kvstore.js's single popstate listener; never attach one per panel.
 let _accountsPanelCtx = null;
 
-function kvstoreAccountsPanel() {
+/** @param {CListAccountPanelOptions} [options] */
+function kvstoreAccountsPanel(options = {}) {
     const div = document.createElement('div');
     div.className = 'kvcontainer';
     div.innerHTML = `
@@ -22,18 +23,21 @@ function kvstoreAccountsPanel() {
             </form>
         </div>
         <div id="add-account-header"><button class="btn-small" id="add-account-btn">+ Add New Account</button></div>`;
+    if (options.formOnly) { div.querySelector('#kvList').style.display = 'none'; div.querySelector('#add-account-header').style.display = 'none'; }
+    let modalView = null;
     const storeUrl = window.CList.config.flaskSiteUrl;
     const token = getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN);
     const sourceUser = window.CList.state.username, sourceEpoch = window.CList.state.authEpoch || 0;
     const sourceLocal = !!window.CList.isLocalMode?.();
-    const panelCurrent = () => div.isConnected !== false && storeUrl === window.CList.config.flaskSiteUrl
+    const panelCurrent = () => (!modalView || modalView.current()) && div.isConnected !== false && storeUrl === window.CList.config.flaskSiteUrl
         && token === getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN)
         && sourceUser === window.CList.state.username && sourceEpoch === (window.CList.state.authEpoch || 0)
-        && sourceLocal === !!window.CList.isLocalMode?.();
+        && sourceLocal === !!window.CList.isLocalMode?.() && (!options.isCurrent || options.isCurrent());
     let accounts = [];
     let busy = false, actionGeneration = 0;
     const accountFlows = Object.create(null);
     const formElement = div.querySelector('#sharedForm');
+    modalView = createAccountModalView(div, async () => { if (await tryCloseForm() && options.onCancel) await options.onCancel(); });
     const form = createAccountForm(div, { close: closeForm, getAccountFlow,
         updateAccount: (key, data) => {
             const record = accounts.find(account => account.key === key);
@@ -172,7 +176,7 @@ function kvstoreAccountsPanel() {
         try { request = form.read(); }
         catch (error) { showErrorModal(error.message, { title: 'Account save failed' }); return false; }
         setBusy(true);
-        let saved, operationSession;
+        let saved, operationSession, refreshed = false;
         const current = captureAction(), registryCurrent = captureAccountReconciliation(current);
         try {
             operationSession = { ...await session(), isCurrent: current };
@@ -191,7 +195,7 @@ function kvstoreAccountsPanel() {
                 if (index < 0) accounts.push(record); else accounts[index] = record;
                 closeForm(); publishAccounts(); renderAccounts();
             } else { accounts = structuredClone(window.CList.accounts); closeForm(); renderAccounts(); }
-            try { await reloadAndRender(); }
+            try { refreshed = await reloadAndRender(); }
             catch (error) { showRefreshFailure(error, 'saved'); }
             showStatusMessage('Account saved.');
         } catch (error) {
@@ -199,6 +203,10 @@ function kvstoreAccountsPanel() {
             if (panelCurrent()) showErrorModal('Account saved, but the session or view changed. Reopen Manage Accounts to refresh. ' + error.message,
                 { title: 'Account saved; refresh failed' });
         } finally { setBusy(false); }
+        if (refreshed && panelCurrent() && saved.data.type === options.initialType && options.onSaved) {
+            try { await options.onSaved(structuredClone(saved)); }
+            catch (error) { console.error('Account saved; continuation failed:', error); if (panelCurrent()) showErrorModal('Account saved, but the next step could not open. '+error.message, {title:'Account saved'}); }
+        }
         return true;
     }
 
@@ -239,12 +247,13 @@ function kvstoreAccountsPanel() {
     }
 
     function closeForm() {
+        modalView.restore();
         actionGeneration++;
         formElement.style.display = 'none'; formElement.dataset.openFor = ''; form.setDirty(false);
         const header = div.querySelector('#add-account-header');
         header.parentNode.insertBefore(formElement, header);
         div.querySelector('#add-flow').style.display = 'none';
-        div.querySelector('#kvList').style.display = 'block'; header.style.display = '';
+        div.querySelector('#kvList').style.display = options.formOnly ? 'none' : 'block'; header.style.display = options.formOnly ? 'none' : '';
     }
 
     async function openEdit(key, item) {
@@ -270,7 +279,15 @@ function kvstoreAccountsPanel() {
         formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
         div.querySelector('#submitBtn').textContent = 'Update Account';
         div.querySelector('#deleteBtn').style.display = 'inline';
-        div.querySelector('#cancelBtn').onclick = () => tryCloseForm();
+        div.querySelector('#cancelBtn').onclick = async () => {
+            if (await tryCloseForm() && panelCurrent() && options.onCancel) await options.onCancel();
+        };
+        if (options.formOnly) {
+            div.appendChild(formElement);
+            div.querySelector('#kvList').style.display = 'none';
+            div.querySelector('#add-account-header').style.display = 'none';
+        }
+        modalView.open(formElement, (data.title || data.type) + ' Account', {type:data.type,force:!!options.separateModal});
     }
 
     async function openAdd() {
@@ -281,6 +298,7 @@ function kvstoreAccountsPanel() {
     }
 
     function showTypePicker(pushHistory = true) {
+        modalView.restore();
         if (busy || !panelCurrent()) return;
         if (formElement.style.display !== 'none' && form.isDirty()) {
             tryCloseForm().then(closed => { if (closed) showTypePicker(pushHistory); })
@@ -296,7 +314,7 @@ function kvstoreAccountsPanel() {
         heading.textContent = 'Pick an account type to add'; flow.appendChild(heading);
         const list = document.createElement('div'); list.className = 'account-list';
         const local = window.CList.isLocalMode?.();
-        const types = ['Mastodon', 'Bluesky', 'WordPress', 'Blogger', 'Etherpad', 'Collab', 'AI', 'Proxyp', 'Annotate', 'Hypothesis', 'gRSShopper', 'JSONBin', 'Gist', '0x0', 'CListBin', 'Dropbox', 'Discord', 'Discussions', 'LOCALRSS', 'Calendar'];
+        const types = ['Mastodon', 'Bluesky', 'WordPress', 'Blogger', 'Etherpad', 'Collab', 'AI', 'Proxyp', 'Annotate', 'Hypothesis', 'ORCID', 'gRSShopper', 'JSONBin', 'Gist', '0x0', 'CListBin', 'Dropbox', 'Discord', 'Discussions', 'LOCALRSS', 'Calendar'];
         for (const type of types.filter(type => (!local || (type !== 'Collab' && type !== 'Annotate'))
             && (!window.CList.serviceAccess || window.CList.serviceAccess.capture(type).current()))) {
             const button = document.createElement('button'); button.className = 'btn-small account-button';
@@ -321,7 +339,7 @@ function kvstoreAccountsPanel() {
         if (!current()) return;
         history.pushState({ view: 'form', type }, '');
         const flow = getAccountFlow(type);
-        if (flow) { flow.open(); return; }
+        if (flow) { flow.open(); modalView.open(div.querySelector('#add-flow'), 'New ' + (window.CList.serviceCatalog?.getAccountType(type)?.label || type) + ' Account', {type,newAccount:true,force:!!options.separateModal}); return; }
         const schema = window.CList.schemas[type];
         if (!schema) { showErrorModal('No schema for account type: ' + type, { title: 'Unknown account type' }); return; }
         div.querySelector('#add-flow').style.display = 'none'; form.build(schema, 'create', {});
@@ -331,11 +349,16 @@ function kvstoreAccountsPanel() {
         formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
         div.querySelector('#submitBtn').textContent = 'Add Account';
         div.querySelector('#deleteBtn').style.display = 'none';
-        div.querySelector('#cancelBtn').onclick = () => showTypePicker();
+        div.querySelector('#cancelBtn').onclick = options.initialType === type && options.onCancel ? async () => {
+            try { if (!busy && await tryCloseForm() && panelCurrent()) await options.onCancel(); }
+            catch (error) { console.error('Could not return from account setup:', error); if (panelCurrent()) showErrorModal(error.message, {title:'Could not close account setup'}); }
+        } : () => showTypePicker();
+        modalView.open(formElement, 'New ' + (window.CList.serviceCatalog?.getAccountType(type)?.label || type) + ' Account', {type,newAccount:true,force:!!options.separateModal});
     }
 
     function cancelAdd() {
         if (!panelCurrent()) return;
+        modalView.restore();
         actionGeneration++;
         div.querySelector('#add-flow').style.display = 'none';
         div.querySelector('#kvList').style.display = 'block';
@@ -352,6 +375,7 @@ function kvstoreAccountsPanel() {
             Collab:    'groups',
             AI:        'psychology',
             Proxyp:    'vpn_key',
+            ORCID:     'badge',
             Annotate:  'rate_review',
             gRSShopper: 'article',
             JSONBin:   'inventory_2',
@@ -405,6 +429,7 @@ function kvstoreAccountsPanel() {
             'Bluesky':   'cloud',
             'WordPress': 'article',
             'Blogger':   'article',
+            'ORCID':     'badge',
             'Annotate':  'rate_review',
             'gRSShopper': 'article',
             'Calendar': 'event_available',
@@ -422,6 +447,11 @@ function kvstoreAccountsPanel() {
     div.querySelector('#addKvForm').onsubmit = event => { event.preventDefault(); saveForm(); };
     div.querySelector('#add-account-btn').onclick = () => openAdd();
     _accountsPanelCtx = { div, showTypePicker };
-    refreshList(storeUrl);
+    if (options.initialType || options.initialAccountKey) {
+        void (async () => {
+            try { if (await reloadAndRender() && panelCurrent()) { if (options.initialAccountKey) await openEdit(options.initialAccountKey); else { await openAdd(); await selectAccountType(options.initialType); } } }
+            catch (error) { showRefreshFailure(error); }
+        })();
+    } else refreshList(storeUrl);
     return div;
 }

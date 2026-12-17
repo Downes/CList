@@ -163,67 +163,89 @@ function mobShowRight(){return openRightPane();}
 // 8. Modal dialogs
 // ============================================================================
 
+function createModalShell(content, opts, modalId, contentId) {
+    document.getElementById(modalId)?.remove();
+    const modal=document.createElement('div');modal.id=modalId;
+    const surface=document.createElement('div');surface.id=contentId;
+    const body=opts.wide?document.createElement('div'):surface;
+    if(opts.wide){surface.classList.add('modal-content--wide');body.className='modal-body';}
+    if(typeof content==='string')body.innerHTML=content;else body.appendChild(content);
+    const close=()=>{
+        if(modal.isConnected===false)return;
+        try{if(opts.onClose?.()===false)return;modal.remove();}
+        catch(error){console.error('Could not close dialog:',error);showStatusMessage('Could not close dialog: '+error.message);}
+    };
+    if(opts.wide){
+        const sourceTitle=body.querySelector('h1,h2,h3');
+        const bar=document.createElement('div');bar.className='command modal-command';
+        const title=document.createElement('h2');title.className='modal-title';title.textContent=opts.title||sourceTitle?.textContent||'CList';
+        if(sourceTitle)sourceTitle.classList.add('modal-source-title');
+        const button=document.createElement('button');button.type='button';button.className='clist-action-btn modal-close';button.title=opts.closeLabel||'Close';button.setAttribute('aria-label',button.title);
+        const icon=document.createElement('span');icon.className='material-icons md-18 md-light';icon.textContent='close';icon.setAttribute('aria-hidden','true');button.appendChild(icon);button.onclick=close;
+        // Sections are existing view-owned nodes, not render callbacks: switching keeps drafts/listeners alive.
+        if((opts.sections?.length || modalId==='generic-modal-stacked') && typeof content !== 'string'){
+            body.classList.add('modal-columns');
+            const nav=document.createElement('nav');nav.className='account-list modal-options';nav.setAttribute('aria-label','Dialog options');
+            content.classList.add('modal-detail');
+            if (modalId==='generic-modal-stacked') {
+                const back=document.createElement('button');back.type='button';back.className='btn-small account-button';back.textContent='← Back';back.onclick=close;nav.appendChild(back);
+            }
+            const entries=(opts.sections||[]).map(section=>{
+                const option=document.createElement('button');option.type='button';option.className='btn-small account-button';
+                const icon=document.createElement('span');icon.className='material-icons';icon.textContent=section.icon||'chevron_right';icon.setAttribute('aria-hidden','true');
+                const label=document.createElement('span');label.textContent=section.label;option.append(icon,label);
+                nav.appendChild(option);return {section,option};
+            });
+            const select=selected=>{
+                if(!modal.isConnected || document.getElementById(modalId)!==modal)return;
+                for(const entry of entries){
+                    const active=entry===selected;entry.section.content.hidden=entry.section.content!==selected.section.content;
+                    entry.option.setAttribute('aria-pressed',String(active));
+                }
+                if(selected.section.onSelect){
+                    try{Promise.resolve(selected.section.onSelect()).catch(error=>{console.error('Dialog option failed:',error);showStatusMessage(error.message||'Could not open dialog option.');});}
+                    catch(error){console.error('Dialog option failed:',error);showStatusMessage(error.message||'Could not open dialog option.');}
+                }
+            };
+            for(const entry of entries){
+                entry.section.content.hidden=entry.section.content!==entries[0].section.content;
+                entry.option.setAttribute('aria-pressed',String(entry===entries[0]));
+                entry.option.onclick=()=>select(entry);
+            }
+            body.insertBefore(nav,content);
+        }
+        bar.append(title,button);surface.append(bar,body);
+        modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',title.textContent);
+    }else if(!opts.hideDefaultClose){
+        const button=document.createElement('button');button.textContent='Close';button.style.position='absolute';button.addEventListener('click',close);surface.appendChild(button);
+    }
+    modal.appendChild(surface);document.body.appendChild(modal);
+    if (opts.wide) {
+        // Use the existing interior class for initial and asynchronously mounted actions.
+        // Navigation and icon-only chrome retain their shared presentation.
+        const styleActions = () => {
+            for (const action of body.querySelectorAll('button, input[type="submit"], input[type="button"], a.btn-small, a.btn')) {
+                if (action.classList.contains('account-button') || action.classList.contains('clist-action-btn')) continue;
+                const label = (action.textContent || action.value || '').trim();
+                const exempt = /^(?:delete|cancel)\b/i.test(label) || action.classList.contains('kv-delete-btn') || action.classList.contains('kv-cancel-btn');
+                if (!exempt) action.classList.add('btn-small','btn-interior');
+            }
+        };
+        styleActions();
+        const observer = new MutationObserver(() => {
+            if (!modal.isConnected) { observer.disconnect(); return; }
+            styleActions();
+        });
+        observer.observe(body,{childList:true,subtree:true,characterData:true});
+    }
+}
 function showModal(content, opts = {}) {
-    const existingModal = document.getElementById('generic-modal');
-    if (existingModal) existingModal.remove();
-
-    const modal = document.createElement('div');
-    modal.id = 'generic-modal';
-
-    const modalContent = document.createElement('div');
-    modalContent.id = 'modal-content';
-    if (opts.wide) modalContent.classList.add('modal-content--wide');
-
-    if (typeof content === 'string') {
-        modalContent.innerHTML = content;
-    } else {
-        modalContent.appendChild(content);
-    }
-
-    if (!opts.hideDefaultClose) {
-        const closeButton = document.createElement('button');
-        closeButton.textContent = 'Close';
-        closeButton.style.position = 'absolute';
-        closeButton.addEventListener('click', () => modal.remove());
-        modalContent.appendChild(closeButton);
-    }
-
-    modal.appendChild(modalContent);
-    document.body.appendChild(modal);
+    createModalShell(content,opts,'generic-modal','modal-content');
 }
 
-// Secondary modal layered above #generic-modal — for help/info popups opened
-// from within an already-open modal, where showModal() would otherwise
-// destroy whatever's underneath it (it only ever keeps one #generic-modal
-// alive at a time). Only removes any existing *stacked* modal, leaving the
-// base #generic-modal (and anything in it, like unsaved form input) intact.
+// A stacked shell leaves the underlying dialog and its unfinished content intact.
 function showStackedModal(content, opts = {}) {
-    const existingModal = document.getElementById('generic-modal-stacked');
-    if (existingModal) existingModal.remove();
-
-    const modal = document.createElement('div');
-    modal.id = 'generic-modal-stacked';
-
-    const modalContent = document.createElement('div');
-    modalContent.id = 'modal-content-stacked';
-    if (opts.wide) modalContent.classList.add('modal-content--wide');
-
-    if (typeof content === 'string') {
-        modalContent.innerHTML = content;
-    } else {
-        modalContent.appendChild(content);
-    }
-
-    if (!opts.hideDefaultClose) {
-        const closeButton = document.createElement('button');
-        closeButton.textContent = 'Close';
-        closeButton.style.position = 'absolute';
-        closeButton.addEventListener('click', () => modal.remove());
-        modalContent.appendChild(closeButton);
-    }
-
-    modal.appendChild(modalContent);
-    document.body.appendChild(modal);
+    createModalShell(content,opts,'generic-modal-stacked','modal-content-stacked');
 }
 
 function closeStackedModal() {
@@ -236,4 +258,37 @@ function showLoader() {
         loader.style.display = 'flex';
         loader.offsetHeight;
     }
+}
+
+
+// One visibility control for password fields, including later service forms.
+function enhancePasswordFields(root = document) {
+    for (const input of root.querySelectorAll('input[type="password"]')) {
+        if (input.dataset.visibilityControl || (input.id && document.getElementById(input.id + 'Toggle'))) continue;
+        input.dataset.visibilityControl = 'true';
+        const wrapper = document.createElement('span'); wrapper.className = 'password-input';
+        input.parentNode.insertBefore(wrapper,input); wrapper.appendChild(input);
+        const button = document.createElement('button'); button.type = 'button';
+        button.className = 'clist-action-btn password-visibility-toggle';
+        const icon = document.createElement('span'); icon.className = 'material-icons md-18 md-light';icon.setAttribute('aria-hidden','true');
+        button.appendChild(icon); wrapper.appendChild(button);
+        if (input.id) button.setAttribute('aria-controls',input.id);
+        const render = () => {
+            const visible = input.type === 'text';
+            button.title = visible ? 'Hide text' : 'Show text'; button.setAttribute('aria-label',button.title);
+            button.setAttribute('aria-pressed',String(visible)); icon.textContent = visible ? 'visibility_off' : 'visibility';
+        };
+        button.onclick = () => {
+            if (!input.isConnected || input.disabled) return;
+            const start = input.selectionStart, end = input.selectionEnd;
+            input.type = input.type === 'password' ? 'text' : 'password'; render();
+            input.focus(); if (start !== null && end !== null) input.setSelectionRange(start,end);
+        };
+        render();
+    }
+}
+if (typeof MutationObserver === 'function') {
+    enhancePasswordFields();
+    const passwordFieldsObserver = new MutationObserver(() => enhancePasswordFields());
+    passwordFieldsObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['type']});
 }

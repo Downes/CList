@@ -150,8 +150,8 @@ function createCollabInvitationController(target, deps, view) {
             }
             phase = retained.operation ? 'uncertain' : 'ready';
             view.message(retained.operation
-                ? 'The earlier change is not confirmed. No write was repeated. Check current settings again before taking another action.'
-                : 'Current sharing settings loaded.', !!retained.operation);
+                ? 'The earlier change is not confirmed. No write was repeated. Select Access settings again before taking another action.'
+                : '', !!retained.operation);
             return true;
         }).catch(error => { if (owned()) { phase='error';view.error(error); } return false; })
             .finally(() => {reading=null;render();});
@@ -169,7 +169,7 @@ function createCollabInvitationController(target, deps, view) {
             // Keep accepted receipts privately even after navigation. Only the
             // original document/session key can access this retained link later.
             remember(result,op.proof,op.role);retained.operation=null;receipt='accepted';
-            if (owned()) {phase='ready';view.message(role==='edit'?'Editing link created. Anyone holding this link can edit.':'Reading link created.');}
+            if (owned()) {phase='ready';view.message('');}
             return true;
         } catch(error) {
             if(op.receipt==='pending')op.receipt='rejected';

@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>ORCID local account setup</title>
+<link rel="stylesheet" href="../css/interface.css">
+<h1>ORCID local account setup</h1>
+<p>Actual account picker, generic form, validation and save/return path. Storage, encryption, modal shell and feedback are simulated; this is not a modal layout test. No real account writes, ORCID requests or authorization.</p>
+<pre id="result">Checking…</pre>
+<script>window.CList={};window.fetch=()=>{throw Error('Unexpected network request');};</script>
+<script src="../js/core/service-catalog.js?v=2026-12-16.1"></script>
+<script src="../js/accounts/service-preferences-state.js"></script>
+<script src="../js/accounts/service-preferences-workflow.js"></script>
+<script src="../js/accounts/account-state.js"></script>
+<script src="../js/accounts/oauth_callback.js"></script>
+<script src="../js/accounts/account-reauthorization.js"></script>
+<script src="../js/accounts/account-form.js?v=2026-12-17.41"></script>
+<script src="../js/accounts/account-panel.js?v=2026-12-17.37"></script>
+<script src="../defaults.js?v=2026-12-16.3"></script>
+<script src="../js/services/orcid/orcid_account.js?v=2026-12-17.45"></script>
+<script src="helpers/orcid-account-setup-fixture.js?v=2026-12-17.45"></script>
+<script>
+(async()=>{let count=0;try{await runOrcidAccountSetupChecks((value,label)=>{if(!value)throw Error(label);count++;},document);document.getElementById('result').textContent='PASS: '+count+' checks';}catch(error){console.error(error);document.getElementById('result').textContent='FAIL: '+error.stack;}})();
+</script>

@@ -89,7 +89,7 @@ const optionsShellCases = [
     }],
     ['replacing Options closes old pop-out without overwriting newer focus or draft', async check => {
         const f = optionsShellFixture(), gate = f.deferredStats(), first = f.open(), oldTarget = f.target(); f.trigger().onclick();
-        const oldRoot = f.root(), oldClose = f.modalButtons()[1].onclick;
+        const oldRoot = f.root(), oldClose = f.modalButtons().find(button => button.title === 'Close pop-out').onclick;
         const outside = document.createElement('input'); f.body.appendChild(outside); outside.focus(); f.immediateStats(); await f.open();
         const next = f.target(); check(next !== oldTarget && oldTarget.closed && !oldRoot.isConnected && !f.modal(), 'replacement disposes original presentation');
         oldClose(); gate.resolve({ feeds: 99 }); await first;

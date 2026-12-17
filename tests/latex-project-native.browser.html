@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>CList native LaTeX project checks</title>
+<link rel="stylesheet" href="../css/interface.css?v=2026-12-17.1">
+<style>body{overflow:auto;padding:1rem}#host{max-width:1000px}.latex-project-editor .cm-editor{height:320px}.latex-project input,.latex-project select{max-width:100%}</style>
+<h1>Native LaTeX project Save/Load</h1><p>Production project lifecycle, CodeMirror and Yjs with a local document only. No accounts, network collaboration, compiler or PageStore writes. Download the sample only if you click the button.</p><p id="result">Checking…</p><button class="btn-small" id="download" disabled>Download test project (.clatex)</button><div id="host"><div id="editor"></div></div>
+<script src="../js/editors/latex/latex_resource.js?v=2026-12-17.1"></script>
+<script src="../js/files/file-save-workflow.js?v=2026-12-17.1"></script>
+<script type="module">
+import * as vendor from '../js/vendor/latex-editor-bundle.js';
+import * as binding from '../js/editors/latex/latex_project_binding.mjs?v=2026-12-17.1';
+const modules={...vendor,...binding},host=document.getElementById('host'),element=document.getElementById('editor');let lifecycle,downloadUrl;
+try{
+ let checks=0;const check=(condition,label)=>{if(!condition)throw Error(label);checks++;};let installed=null;
+ lifecycle=createLatexResourceLifecycle({current:target=>target.element.isConnected,visible:()=>true,view:()=>({status(){},presence(){},error(stage,error){throw error;}}),state(){},clearReferences(){},pushReference(){},references:()=>[],install:resource=>installed=resource,schedule:(callback,delay)=>window.setTimeout(callback,delay),clear:timer=>window.clearTimeout(timer),log:console.error});
+ const seed=binding.seedDefaultProject();seed.files.push({id:'chapter',path:'chapter.tex',source:'Chapter source',removed:false},{id:'old',path:'old.tex',source:'Recoverable text',removed:true});
+ const target={local:true,docId:'local-original',mode:'edit',modules,root:host,element,seed,references:[],assertCurrent(){if(!element.isConnected)throw Error('Captured host expired');}};
+ const original=lifecycle.start(target);await original.ready;
+ check(installed===original&&!original.provider,'local resource has no network provider');
+ original.editor.dispatch({changes:{from:0,insert:'% Edited main\n'}});
+ const references=[{url:'https://example.invalid/source',title:'Source',extension:{kept:true}}];
+ const output=binding.latexProjectFileOutput(original.editor.projectSnapshot(),'Native project test',references);
+ check(output.name.endsWith('.clatex'),'native filename');check(output.type===binding.LATEX_PROJECT_MIME,'native MIME');
+ const parsed=binding.parseLatexProjectFile(output.value);check(parsed.project.files.length===3,'all retained files saved');check(parsed.project.files.find(file=>file.id==='old').removed,'removed file preserved');check(parsed.references[0].extension.kept,'reference extension preserved');
+ const reopened=lifecycle.start({...target,docId:'local-reopened',seed:parsed.project});await reopened.ready;
+ check(original.closed&&installed===reopened,'new local resource replaces old only after mount');check(reopened.editor.projectSnapshot().mainFileId==='main','main retained');check(reopened.editor.state.doc.toString().startsWith('% Edited main'),'edited main retained');check(document.querySelectorAll('.cm-editor').length===1,'one source binding after reopening');
+ const before=reopened.editor.projectSnapshot();try{binding.parseLatexProjectFile('{broken')}catch{}check(JSON.stringify(before)===JSON.stringify(reopened.editor.projectSnapshot()),'invalid input leaves source unchanged');
+ const prepared=await prepareLocalFile({handler:{getFileContent:()=>output},page:null,references,title:'Native project test',editor:'latex'},{});check(prepared.mimeType===binding.LATEX_PROJECT_MIME&&prepared.value===output.value,'shared file save retains whole native content');
+ const button=document.getElementById('download');button.disabled=false;button.onclick=()=>{if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(new Blob([output.value],{type:output.type}));const link=document.createElement('a');link.href=downloadUrl;link.download=output.name;link.click();};
+ document.getElementById('result').textContent='PASS: '+checks+' checks. Try file controls below; optionally download the sample for normal CList loading.';
+}catch(error){console.error(error);document.getElementById('result').textContent='FAIL: '+error.stack;}
+window.addEventListener('pagehide',()=>{lifecycle?.dispose();if(downloadUrl)URL.revokeObjectURL(downloadUrl);},{once:true});
+</script>

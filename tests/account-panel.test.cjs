@@ -23,6 +23,52 @@ test('Discussions appears in New Account and opens its actual generic form witho
     assert.equal(root.querySelector('#permissionsInput').value,'d');assert.equal(f.writes.length,0);assert.deepEqual(f.errors,[]);
 });
 
+test('ORCID appears in the real New Account picker and saves through the shared encrypted path',async()=>{
+    const f=fixture({panel:true});f.ctx.location={origin:'https://localhost:51888'};f.load('orcid_account.js');
+    const root=f.ctx.kvstoreAccountsPanel();await f.flush();await root.querySelector('#add-account-btn').click();
+    const choice=root.querySelectorAll('button').find(button=>button.textContent.endsWith('ORCID'));
+    assert.ok(choice,'ORCID is reachable through the actual picker');await choice.click();
+    assert.equal(root.querySelector('#sharedForm').style.display,'block');assert.ok(root.querySelector('#orcidIdInput'));
+    assert.ok(root.textContent.includes('Manual entry needs no developer registration'));
+    assert.equal(root.querySelector('#sharedForm').textContent.includes('No application registration or tokens'),false);
+    assert.ok(root.textContent.includes('https://localhost:51888/redirect.html'));
+    root.querySelector('#_keyInput').value='my-orcid';root.querySelector('#orcidIdInput').value='0000-0002-1825-0097';
+    await root.querySelector('#submitBtn').click();
+    assert.equal(f.writes.length,1);assert.ok(f.records.get('my-orcid').startsWith('encrypted:'));
+    const saved=JSON.parse(f.records.get('my-orcid').slice(10));assert.equal(saved.type,'ORCID');assert.equal(saved.orcidId,'0000-0002-1825-0097');
+    assert.deepEqual(f.errors,[]);
+});
+
+test('generic direct account setup opens ORCID and continues once after accepted save and refresh',async()=>{
+    const f=fixture({panel:true});f.ctx.location={origin:'https://localhost:51888'};f.load('orcid_account.js');let returned=0;
+    const root=f.ctx.kvstoreAccountsPanel({initialType:'ORCID',onSaved:request=>{returned++;assert.equal(request.data.orcidId,'0000-0002-1825-0097');assert.ok(f.cList.accounts.some(row=>row.key==='own-orcid'));}});
+    await f.flush();await f.flush();
+    assert.ok(root.querySelector('#orcidIdInput'),'actual generic form opened without selecting another account type');
+    root.querySelector('#_keyInput').value='own-orcid';root.querySelector('#orcidIdInput').value='0000-0002-1825-0097';
+    await root.querySelector('#submitBtn').click();assert.equal(returned,1);assert.equal(f.writes.length,1);
+});
+
+test('direct setup never replays accepted writes or returns on a failed post-save refresh',async()=>{
+    const f=fixture({panel:true});f.ctx.location={origin:'https://localhost:51888'};f.load('orcid_account.js');let returned=0;
+    const root=f.ctx.kvstoreAccountsPanel({initialType:'ORCID',onSaved:()=>returned++});await f.flush();await f.flush();
+    root.querySelector('#_keyInput').value='own-orcid';root.querySelector('#orcidIdInput').value='0000-0002-1825-0097';f.failList(true);
+    await root.querySelector('#submitBtn').click();assert.equal(returned,0);assert.equal(f.writes.length,1);
+    assert.match(f.refreshErrors.at(-1).title,/saved; refresh failed/);await f.flush();assert.equal(f.writes.length,1);
+});
+
+test('direct setup respects its caller lifetime before opening or returning',async()=>{
+    const f=fixture({panel:true});f.ctx.location={origin:'https://localhost:51888'};f.load('orcid_account.js');let current=false,returned=0;
+    const root=f.ctx.kvstoreAccountsPanel({initialType:'ORCID',isCurrent:()=>current,onSaved:()=>returned++});await f.flush();await f.flush();
+    assert.equal(root.querySelector('#orcidIdInput'),null);assert.equal(returned,0);assert.equal(f.writes.length,0);
+});
+
+test('shared browser ORCID setup fixture exercises actual picker, form and encrypted save',async()=>{
+    const f=fixture({panel:true});f.ctx.location={origin:'https://localhost:51888'};f.ctx.setTimeout=setTimeout;
+    f.ctx.document.body=new Element('body');vm.runInContext(require('node:fs').readFileSync('defaults.js','utf8'),f.ctx);f.load('orcid_account.js');
+    vm.runInContext(require('node:fs').readFileSync('tests/helpers/orcid-account-setup-fixture.js','utf8'),f.ctx);
+    let count=0;await f.ctx.runOrcidAccountSetupChecks((value,label)=>{assert.ok(value,label);count++;},f.ctx.document);assert.equal(count,19);
+});
+
 test('generic editing preserves hidden credentials, extension properties, and form scope', async () => {
     const f = await setup();
     await f.root.querySelector('.account-button').click();
@@ -234,4 +280,90 @@ test('a panel from an earlier auth epoch cannot reopen forms or publish errors',
     const f=await setup();f.cList.state.authEpoch=1;
     await f.root.querySelector('.account-button').click();await f.root.querySelector('#add-account-btn').click();
     assert.equal(f.root.querySelector('#titleInput'),null);assert.equal(f.errors.length,0);assert.equal(f.writes.length,0);
+});
+
+test('ORCID form sign-in fills iD then uses ordinary encrypted Save without tokens',async()=>{
+    const f=fixture({panel:true});Object.assign(f.ctx,{location:{origin:'https://localhost:51888'},crypto:{randomUUID:()=> 'random',subtle:{}},setTimeout,clearTimeout,setInterval,clearInterval,Event:class {constructor(type){this.type=type;}}});
+    Element.prototype.dispatchEvent=function(event){this.dispatch(event.type);};
+    f.load('orcid_account.js');let calls=0;
+    f.ctx.window.open=()=>({close(){}});f.ctx.startOrcidOpenId=options=>{calls++;assert.equal(options.clientId,'APP-client-test');assert.equal(options.isCurrent(),true);return {promise:Promise.resolve({orcidId:'0000-0002-1825-0097'})};};
+    const root=f.ctx.kvstoreAccountsPanel({initialType:'ORCID'});await f.flush();await f.flush();
+    root.querySelector('#_keyInput').value='signed-orcid';root.querySelector('#clientIdInput').value='APP-client-test';
+    const button=root.querySelectorAll('button').find(b=>b.textContent==='Sign in with ORCID');await button.click();
+    assert.equal(calls,1);assert.equal(root.querySelector('#orcidIdInput').value,'0000-0002-1825-0097');assert.equal(f.writes.length,0);
+    await root.querySelector('#submitBtn').click();const saved=JSON.parse(f.records.get('signed-orcid').slice(10));
+    assert.equal(saved.clientId,'APP-client-test');assert.equal(saved.orcidId,'0000-0002-1825-0097');assert.ok(!saved.id_token&&!saved.access_token);assert.equal(f.writes.length,1);
+});
+test('late ORCID form result cannot overwrite an iD changed during sign-in',async()=>{
+    const f=fixture({panel:true});Object.assign(f.ctx,{location:{origin:'https://localhost:51888'},crypto:{randomUUID:()=> 'random',subtle:{}},setTimeout,clearTimeout,setInterval,clearInterval});f.load('orcid_account.js');
+    f.ctx.window.open=()=>({close(){}});let complete;f.ctx.startOrcidOpenId=()=>({promise:new Promise(r=>complete=r)});
+    const root=f.ctx.kvstoreAccountsPanel({initialType:'ORCID'});await f.flush();await f.flush();root.querySelector('#clientIdInput').value='APP-client-test';
+    const pending=root.querySelectorAll('button').find(b=>b.textContent==='Sign in with ORCID').click();await f.flush();root.querySelector('#orcidIdInput').value='new draft';complete({orcidId:'0000-0002-1825-0097'});await pending;
+    assert.equal(root.querySelector('#orcidIdInput').value,'new draft');assert.equal(f.writes.length,0);
+});
+
+test('ORCID form uses instance default but preserves a saved account client override',async()=>{
+ const f=fixture({panel:true});f.ctx.location={origin:'https://localhost:51888'};
+ vm.runInContext(require('node:fs').readFileSync('defaults.js','utf8'),f.ctx);f.load('orcid_account.js');
+ f.add('custom-orcid',{type:'ORCID',title:'Custom',clientId:'APP-custom-client',orcidId:'0000-0002-1825-0097',permissions:''});
+ const root=f.ctx.kvstoreAccountsPanel();await f.flush();
+ // Existing row expansion is the ordinary account edit route.
+ const row=root.querySelectorAll('button').find(b=>b.textContent.includes('Custom'));
+ assert.ok(row);await row.click();assert.equal(root.querySelector('#clientIdInput').value,'APP-custom-client');
+});
+
+test('ORCID browser dependency callbacks retain Window receivers in Firefox',async()=>{
+ const f=fixture({panel:true});Object.assign(f.ctx,{location:{origin:'https://localhost.mooc.ca:51888'},crypto:{randomUUID:()=> 'random',subtle:{}},Event:class {constructor(type){this.type=type;}}});
+ Element.prototype.dispatchEvent=function(event){this.dispatch(event.type);};
+ let timerCalls=0,networkCalls=0;
+ for(const name of ['setTimeout','clearTimeout','setInterval','clearInterval']){
+   const native=function(){assert.equal(this,f.ctx.window,name+' requires Window');timerCalls++;return 1;};f.ctx[name]=native;f.ctx.window[name]=native;
+ }
+ const nativeFetch=function(){assert.equal(this,f.ctx.window,'fetch requires Window');networkCalls++;return Promise.resolve({ok:true});};f.ctx.fetch=nativeFetch;f.ctx.window.fetch=nativeFetch;
+ f.ctx.window.open=()=>({close(){}});f.load('orcid_account.js');
+ f.ctx.startOrcidOpenId=(options,deps)=>{const timer=deps.timer(()=>{},100);deps.clearTimer(timer);const poll=deps.interval(()=>{},100);deps.clearInterval(poll);return {promise:deps.fetch('https://fixture.invalid').then(()=>({orcidId:'0000-0002-1825-0097'}))};};
+ const root=f.ctx.kvstoreAccountsPanel({initialType:'ORCID'});await f.flush();await f.flush();root.querySelector('#clientIdInput').value='APP-client-test';
+ await root.querySelectorAll('button').find(b=>b.textContent==='Sign in with ORCID').click();
+ assert.equal(timerCalls,4);assert.equal(networkCalls,1);assert.equal(root.querySelector('#orcidIdInput').value,'0000-0002-1825-0097');assert.equal(f.writes.length,0);
+});
+
+test('editing an ORCID account restores and saves its creator preference without changing DID visibility',async()=>{
+ const f=fixture({panel:true});f.ctx.location={origin:'https://localhost.mooc.ca:51888'};f.load('orcid_account.js');
+ f.add('orcid',{type:'ORCID',title:'My ORCID',orcidId:'0000-0002-1825-0097',public:true,includeCreator:true,extension:'keep'});
+ const root=f.ctx.kvstoreAccountsPanel();await f.flush();await root.querySelectorAll('button').find(b=>b.textContent.includes('My ORCID')).click();
+ assert.equal(root.querySelector('#includeCreatorInput').checked,true);assert.equal(root.querySelector('#publicCheckbox').checked,true);
+ root.querySelector('#includeCreatorInput').checked=false;await root.querySelector('#submitBtn').click();
+ const saved=JSON.parse(f.records.get('orcid').slice(10));assert.equal(saved.includeCreator,false);assert.equal(saved.public,true);assert.equal(saved.extension,'keep');
+});
+
+
+test('account edit moves existing root to a large modal and restores it on Cancel',async()=>{
+ const f=await setup(),root=f.root;
+ await root.querySelectorAll('.account-list-item')[0].querySelector('button').click();
+ const modal=f.modals.at(-1);assert.equal(modal.options.wide,true);assert.equal(root.parentNode,modal);
+ assert.equal(root.querySelector('#kvList').style.display,'none');
+ assert.equal(modal.options.sections[0].content,root.querySelector('#sharedForm'));
+ await root.querySelector('#cancelBtn').click();assert.equal(root.parentNode,f.body);assert.equal(modal.parentNode,null);
+});
+
+
+test('New same-type account stacks over the editing form without replacing its draft',async()=>{
+ const f=await setup(),root=f.root;
+ await root.querySelectorAll('.account-list-item')[0].querySelector('button').click();
+ root.querySelector('#titleInput').value='Parent draft';
+ const parent=f.modals.at(-1),entry=parent.options.sections[1];assert.equal(entry.label,'New Example Account');
+ entry.onSelect();await f.flush();await f.flush();
+ const child=f.modals.at(-1);assert.equal(child.id,'generic-modal-stacked');assert.equal(child.options.title,'New Example Account');
+ assert.equal(root.parentNode,parent);assert.equal(root.querySelector('#titleInput').value,'Parent draft');
+ await child.querySelector('#cancelBtn').click();assert.equal(child.parentNode,null);assert.equal(root.parentNode,parent);
+ assert.equal(root.querySelector('#titleInput').value,'Parent draft');assert.equal(f.writes.length,0);
+});
+
+
+test('ORCID sign-in dialogue retains its requested instructions without duplicating ordinary account fields',async()=>{
+ const f=fixture({panel:true});f.ctx.location={origin:'https://localhost:51888'};f.load('orcid_account.js');
+ const root=f.ctx.kvstoreAccountsPanel({initialType:'ORCID'});root.dataset.orcidFormMode='tools';await f.flush();await f.flush();
+ const form=root.querySelector('#sharedForm');assert.ok(form.textContent.includes('No application registration or tokens'));
+ assert.ok(form.textContent.includes('https://localhost:51888/redirect.html'));
+ assert.ok(form.querySelectorAll('a').some(link=>link.href==='https://orcid.org/developer-tools'));
 });

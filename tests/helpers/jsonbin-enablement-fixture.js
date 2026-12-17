@@ -10,7 +10,7 @@ const jsonbinEnablementCases=[
     ['shared switch filters bin accounts without removing stored data',async check=>{
         const f=await serviceSettingsFixture(),guard=f.C.serviceAccess.capture('JSONBin');
         f.C.accounts.push({key:'bin',value:JSON.stringify({type:'JSONBin',permissions:'b',id:'secret'})});
-        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.textContent.startsWith('JSONBin:')).length===1,'One JSONBin switch');
+        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.title==='Enable JSONBin'||node.title==='Disable JSONBin').length===1,'One JSONBin switch');
         await f.click('JSONBin');check(f.saved().disabledTypes.includes('JSONBin')&&!guard.current(),'Encrypted policy and old lifetime');
         check(!findAccountByPermission('b')&&f.C.accounts.length===2,'Disabled destination hidden, account retained');
         await f.click('JSONBin');check(!!findAccountByPermission('b')&&!guard.current(),'Fresh enabled destination');f.dispose();

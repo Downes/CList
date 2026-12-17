@@ -26,7 +26,7 @@ test('real callback-page shell routes WordPress success, denial, legacy rejectio
         if (mode === 'denial') params.set('wp_denied', '1');
         if (mode === 'legacy') params.delete('wp_state');
         context.window.CList.keys.OAUTH_STATE_PREFIX = 'flow:'; context.window.CList.keys.OAUTH_CALLBACK_RESULT = 'callback-result';
-        context.window.location = { search: '?' + params, pathname: '/callback.html', href: '', replace: value => relayed.push(value) };
+        context.window.location = { hash:'', search: '?' + params, pathname: '/callback.html', href: '', replace: value => relayed.push(value) };
         context.localStorage = { setItem: (...args) => stored.push(args) };
         context.sessionStorage = { getItem: key => f.flows.get(key), setItem: (key, value) => f.flows.set(key, value), removeItem: key => f.flows.delete(key) };
         context.history = { replaceState: (...args) => cleaned.push(args) };

@@ -1,5 +1,12 @@
 window.CList = window.CList || {};
 window.CList.defaults = {
+    // Public application identifiers, not secrets. Other hosts configure their own.
+    ORCID_CLIENT_IDS: {
+        'clist.mooc.ca': 'APP-NUH7R6B99S9SWU27',
+        'localhost.mooc.ca': 'APP-NUH7R6B99S9SWU27',
+        'localhost': 'APP-NUH7R6B99S9SWU27',
+        '127.0.0.1': 'APP-NUH7R6B99S9SWU27',
+    },
     LOCALRSS: "https://localrss.downes.ca",
     PASTEBIN: "https://pastebin.mooc.ca",
     SURVEY: "https://survey.mooc.ca",

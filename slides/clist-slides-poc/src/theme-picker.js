@@ -9,7 +9,7 @@ export function mountThemePicker(deps) {
   const {root} = deps, document = root.ownerDocument
   const node = (tag, text, cls) => { const value = document.createElement(tag); if(text !== undefined)value.textContent=text; if(cls)value.className=cls; return value }
   const select = root.querySelector('[data-control="theme"]'), panel = root.querySelector('[data-panel="themes"]')
-  const group = node('div', undefined, 'slide-menu-options slide-theme-controls'), button = node('button', 'Themes', 'btn-small')
+  const group = node('div', undefined, 'slide-menu-options slide-theme-controls'), button = node('button', 'Themes', 'btn-small btn-interior')
   button.title = 'Choose and customise presentation themes'; button.dataset.control = 'open-themes'
   group.append(button, select); panel?.remove(); root.querySelectorAll('.slide-menu-bar')[1].append(group)
   let disposed = false, opened = null, generation = 0
@@ -21,11 +21,11 @@ export function mountThemePicker(deps) {
       const heading = node('h2','Themes'), themeLabel=node('label','Presentation theme'), chooser=node('select'), swatches=node('div',undefined,'theme-preview')
       chooser.dataset.control='modal-theme'; themeLabel.append(chooser)
       const feedback=node('p');feedback.setAttribute('role','status');feedback.dataset.control='theme-feedback'
-      const layout=node('button','Save current slide as a new design','btn-small'); layout.disabled=!deps.canSaveLayout();layout.title='Save the current slide as a new slide design';layout.dataset.control='save-slide-design'
+      const layout=node('button','Save current slide as a new design','btn-small btn-interior'); layout.disabled=!deps.canSaveLayout();layout.title='Save the current slide as a new slide design';layout.dataset.control='save-slide-design'
       const title=node('h3','Save a new colour theme'), nameLabel=node('label','Theme name'), name=node('input');name.type='text';name.maxLength=120;name.dataset.control='theme-name';nameLabel.append(name)
       const colours=node('div',undefined,'slide-theme-colours'), inputs={}
       for(const [key,label] of colourFields){const field=node('label',label),input=node('input');input.type='color';input.dataset.themeColour=key;field.append(input);colours.append(field);inputs[key]=input}
-      const actions=node('div',undefined,'slide-picker-actions'), save=node('button','Save as new theme','btn-small'), close=node('button','Close','btn-small btn-secondary')
+      const actions=node('div',undefined,'slide-picker-actions'), save=node('button','Save as new theme','btn-small btn-interior'), close=node('button','Close','btn-small btn-interior btn-secondary')
       save.title='Save and apply a new colour theme in this presentation';save.dataset.control='save-theme';close.title='Close Themes';actions.append(close)
       const columns=node('div',undefined,'slide-theme-columns'),palette=node('section'),designs=node('section')
       palette.dataset.control='colour-themes';designs.dataset.control='slide-designs'

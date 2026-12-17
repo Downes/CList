@@ -88,3 +88,13 @@ confirmation. Do not silently invent letters or force a misleading category.
 Keep this document current when the user requests additions or confirms proposals.
 Use user-supplied priority; otherwise preserve request order. Do not prepopulate
 services from suggestions, inferred interests or already-supported integrations.
+
+## ORCID association scope (2026-12-15)
+
+Current requested first use:connect/register ORCID, optionally publish its canonical
+URI in DID alsoKnownAs and author metadata. [Initial scope](ai/orcid-association-scope.md).
+Design only; existing provisional rw classification remains, with no new category
+letter or ORCID record-write implementation.
+
+ORCID first private-association client slice started2026-12-15. No ORCID record
+reader/write integration or category change. Direct browser identity authentication implemented; public client registration/live validation pending.

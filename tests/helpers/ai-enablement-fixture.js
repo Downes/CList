@@ -19,7 +19,7 @@ const aiEnablementCases=[
     }],
     ['shared switch filters permission lookup and requires fresh use',async check=>{
         const f=await aiEnabledFixture(),guard=f.C.serviceAccess.capture('AI');
-        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.textContent.startsWith('AI:')).length===1,'One AI switch');
+        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.title==='Enable AI'||node.title==='Disable AI').length===1,'One AI switch');
         await f.click('AI');check(f.saved().disabledTypes.includes('AI')&&!guard.current(),'Encrypted disable and original lifetime');
         check(!findAccountByPermission('g')&&!findAccountByPermission('z')&&!findAccountByPermission('t')&&f.C.accounts.length===2,'Disabled permission choices hidden, records retained');
         await f.click('AI');check(!!findAccountByPermission('g')&&!guard.current(),'Fresh enabled permission lookup');f.dispose();

@@ -7,11 +7,14 @@ function recognizeSavedContent(content, mimeType = '', filename = '') {
     const text = decoded.text;
     const markdown = /^text\/(?:markdown|x-markdown)(?:\s*;|$)/i.test(mimeType)
         || /\.(?:md|markdown)(?:[?#].*)?$/i.test(filename);
+    const nativeLatex=/^application\/vnd[.]clist[.]latex-project[+]json(?:;|$)/i.test(mimeType)||/[.]clatex$/i.test(filename);
     const trimmed = text.replace(/^\uFEFF/, '').trimStart();
     const json = _recognitionJSON(trimmed);
+    if(nativeLatex&&json===undefined)throw Error('Invalid CList LaTeX project JSON.');
     if (json !== undefined) {
         const native = _recognitionNativeJSON(json, text);
         if (native) return { ...native, sourceText: text };
+        if(nativeLatex)throw Error('Invalid CList LaTeX project file.');
         if (_recognitionCollectionJSON(json)) {
             const wrapped = Array.isArray(json)
                 ? { title: 'Imported collection', items: json }
@@ -83,6 +86,10 @@ function _recognitionNativeJSON(data, original) {
         }
         return { type: data.format === 'clist-slide-layout-v1'
             ? 'application/vnd.clist.slide-layout+json' : 'application/vnd.clist.slides+json', value: original.replace(/^\uFEFF/, '') };
+    }
+    if(typeof data.format==='string'&&data.format.startsWith('clist-latex-project-')){
+        if(data.format!=='clist-latex-project-v1'||!_recognitionObject(data.project)||data.project.schemaVersion!==1||!Array.isArray(data.project.files)||typeof data.title!=='string'||!Array.isArray(data.references))throw Error('Invalid or unsupported CList LaTeX project file.');
+        return {type:'application/vnd.clist.latex-project+json',value:original.replace(/^\uFEFF/,''),editor:'latex',page:{title:data.title,references:_recognitionReferences(data.references)}};
     }
     if (data.format === 'clist-annotation-v1') {
         if (typeof data.body !== 'string' || !_recognitionObject(data.target)

@@ -14,7 +14,6 @@ function createMastodonSetupView(container) {
     field(root, 'username', 'mastodon-username-input', 'Username (you@instance.social)', 'text');
     const authorize = button(root, 'mastodon-auth-btn', 'Authorize with Mastodon'), back = button(root, 'mastodon-back-btn', 'Back', true);
     const details = document.createElement('details'), summary = document.createElement('summary'); summary.textContent = 'Advanced: enter access token manually'; details.appendChild(summary); root.appendChild(details);
-    const help = document.createElement('p'); help.textContent = 'Get a token from your instance under Settings → Development → New Application. Grant read and write scopes.'; details.appendChild(help);
     field(details, 'title', 'mastodon-manual-title', 'Title', 'text');
     field(details, 'permissions', 'mastodon-manual-permissions', 'Permissions', 'text', 'rw');
     field(details, 'token', 'mastodon-manual-token', 'Access token', 'password');
