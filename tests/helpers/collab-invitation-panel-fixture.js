@@ -30,7 +30,7 @@ async function runInvitationPanelChecks(check) {
     const f=invitationPanelFixture();
     await f.controller.load();
     check(f.calls.map(call=>call[0]).join()==='read,list','opening only reads metadata/list');
-    check(!f.modal().querySelector('code')&&f.modal().textContent.includes('No invitation links'),'opening creates no invitation or secret');
+    check(!f.modal().querySelector('code')&&f.remote.rows.length===0,'opening creates no invitation or secret');
     check(f.modal().textContent.includes('<literal>')&&!f.modal().querySelector('literal'),'document title rendered literally');
     await f.controller.create('read');
     check(f.calls.filter(call=>call[0]==='create').length===1&&f.remote.rows[0].role==='read','explicit reading-link action creates one reading grant');
@@ -59,7 +59,7 @@ async function runInvitationPanelChecks(check) {
 
     const existing=invitationPanelFixture({remote:{hosted:true,rows:[{id:'old',documentId:'owner/document',role:'edit',operationId:'old-op',createdAt:1,expiresAt:null,revokedAt:null}]}});
     await existing.controller.load();
-    check(!existing.modal().querySelector('code')&&existing.buttons('Revoke link').length===1,'server-listed invitation without retained secret is revocable but not copied');
+    check(!existing.modal().querySelector('code')&&existing.buttons('Revoke').length===1,'server-listed invitation without retained secret is revocable but not copied');
     existing.behavior.policyLost=true;await existing.controller.policy(false);
     check(existing.remote.hosted===false&&existing.buttons('Create reading link')[0].disabled,'uncertain policy change holds controls');
     const policies=existing.calls.filter(call=>call[0]==='policy').length;await existing.controller.load();

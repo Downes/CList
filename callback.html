@@ -22,6 +22,11 @@
             // launcher, which serves the real callback.html that processes them.
             // See the comment in js/services/wordpress/wordpress.js for context on why this exists.
             try {
+                const fragment = new URLSearchParams(window.location.hash.slice(1));
+                if (fragment.has('id_token') || (fragment.has('state') && fragment.has('error'))) {
+                    await import('./js/services/orcid/orcid_callback.js?v=2026-12-16.2');
+                    return;
+                }
                 const relay = wordPressCallbackRelay(window.location.search);
                 if (relay) { window.location.replace(relay); return; }
                 if (params.has('wp_state') || params.has('site_url') || params.has('password')) {

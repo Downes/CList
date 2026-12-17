@@ -38,6 +38,58 @@ window.CList.accountHooks.Hypothesis = {
     },
 };
 window.CList.schemas['Hypothesis'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your Hypothesis account",
+                "text": "Choose the Hypothesis server. Create an account on its signup page and complete its email verification. Private deployments may require an invitation.",
+                "links": [
+                    {
+                        "label": "Create a Hypothesis account",
+                        "path": "/signup"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Sign in and open the server’s Developer account page to generate or copy an API token. In Account enter the same server URL, username and API Key, give it a title, retain the desired permissions and save.",
+                "links": [
+                    {
+                        "label": "Open Developer account page",
+                        "path": "/account/developer"
+                    }
+                ]
+            },
+            "instance": {
+                "label": "Instance or server URL",
+                "placeholder": "https://your-server.example",
+                "suggestions": [
+                    {
+                        "label": "https://hypothes.is",
+                        "value": "https://hypothes.is"
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Server", "text": "The Hypothes.is server used by this account."},
+            {"label": "Title", "text": "The name shown for this account in CList menus."},
+            {"label": "Username", "text": "Your username on this service."},
+            {"label": "API Key", "text": "The Hypothesis credential used for API requests. Keep it private; use the eye control to reveal hidden text."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "Make public", "text": "Include this account as an Also Known As link in your public DID document. This does not publish its credentials."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new Hypothesis settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this Hypothesis account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New Hypothesis Account", "text": "Create another Hypothesis account while keeping this form available."},
+        ],
+    },
     type: 'Hypothesis',
     instanceFromKey: true,
     kvKey: { label: 'Server', placeholder: 'https://hypothes.is', default: 'https://hypothes.is' },

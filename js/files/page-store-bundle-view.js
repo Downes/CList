@@ -10,7 +10,7 @@ function createPageBundleImportView(options, doc=document) {
     file.type='file';file.accept='application/json,.json';
     for(const [value,label] of [['skip','Skip it (default)'],['replace','Replace it'],['duplicate','Import as a new copy']]){const option=doc.createElement('option');option.value=value;option.textContent=label;policy.appendChild(option);}policy.value='skip';
     const submit=doc.createElement('button'),check=doc.createElement('button'),back=doc.createElement('button');
-    submit.className=check.className='btn btn-small';back.className='btn btn-secondary';submit.textContent='Import';check.textContent='Check import result';back.textContent='Back to local pages';
+    submit.className=check.className='btn btn-small';back.className='btn btn-secondary';submit.textContent='Import';check.textContent='Check import result';back.textContent='← Back';
     const alive=()=>!!root.isConnected&&root.parentNode===options;
     return {
         alive,

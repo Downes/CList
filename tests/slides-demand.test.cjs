@@ -8,7 +8,7 @@ test.after(()=>console.log('Slides demand shared assertions:',count));
 test('production omits exactly seven Slides scripts and late evaluation registers actual editor and its own tools',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
  const plan=context.createFeaturePlan(groups),slides=groups.find(group=>group.id==='slides');
- assert.equal(slides.onDemand,true);assert.equal(plan.scripts.length,386);assert.equal(plan.forAccountTypes([]).scripts.length,165);
+ assert.equal(slides.onDemand,true);assert.equal(plan.scripts.length,393);assert.equal(plan.forAccountTypes([]).scripts.length,165);
  assert.deepEqual(slides.scripts.map(url=>url.split('?')[0]),Array.from(context.slidesDemandDefinitions().find(group=>group.id==='slides').scripts));
  const selected=new Set(plan.forAccountTypes(null).scripts);assert.deepEqual(Array.from(plan.scripts).filter(url=>!selected.has(url)),groups.filter(group=>group.onDemand).flatMap(group=>group.scripts));
  const late=vm.createContext({currentEditor:'texteditor',editorHandlers:{},window:{CList:{}},fetch(){throw Error('Unexpected request');}});

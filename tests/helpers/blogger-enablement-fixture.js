@@ -24,6 +24,7 @@ const bloggerEnablementCases=[
         const f=accountLoadingFixture('Blogger');await f.start();const opened=[];
         globalThis.getEncKey=async()=> 'key';globalThis.showErrorModal=error=>{throw Error(error);};globalThis.showServiceError=()=>{};
         globalThis.populateReadAccountList=()=>{};globalThis.populatePostOptions=()=>{};globalThis.updateUIVisibility=()=>{};
+        globalThis.showModal=(content,options)=>{const modal=document.createElement('div');modal.id='generic-modal';modal.appendChild(content);document.body.appendChild(modal);};globalThis.showStackedModal=globalThis.showModal;
         const root=kvstoreAccountsPanel();document.body.appendChild(root);await foundationFlush();await root.querySelector('#add-account-btn').onclick();
         const button=Array.from(root.querySelectorAll('.account-button')).find(node=>node.textContent.endsWith('Blogger'));
         check(!!button&&f.loads().length===0,'Unloaded setup remains discoverable');

@@ -3,7 +3,7 @@ const document=()=>({id:'owner/document',format:'richtext',title:'Original',acce
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,json:async()=>body});
 function fixture(sequence){
     let current=true;const requests=[];
-    const context=vm.createContext({URL,Uint8Array,btoa,atob,window:{crypto:{randomUUID:()=> 'operation-one'}},
+    const context=vm.createContext({URL,structuredClone,Uint8Array,btoa,atob,window:{crypto:{randomUUID:()=> 'operation-one'}},
         wsUrlToRestBase:value=>value.replace(/^wss:/,'https:'),fetch:async(url,init)=>{
             requests.push({url,init});const next=sequence.shift();if(next instanceof Error)throw next;
             return typeof next==='function'?next():next;
@@ -73,4 +73,13 @@ test('confirmed local promotion creation can be reused after setup failure witho
  const create=()=>f.context.prepareCollabOwnedDocument(f.target,'richtext',{localDraft:draft});
  assert.equal((await create()).id,'owner/document');assert.equal((await create()).id,'owner/document');assert.equal(f.requests.filter(row=>row.init.method==='POST').length,1);
  const other=f.context.prepareCollabOwnedDocument(f.target,'richtext',{localDraft:{},fetch:async url=>url.endsWith('/api/capabilities')?capabilities():response(document())});await assert.rejects(other,/remote document/);
+});
+
+test('new LaTeX project creation requires explicit capability and sends a detached validated full seed',async()=>{
+ const {validateLatexProject,seedDefaultProject}=await import('../js/editors/shared/latex-project-contract.js');
+ const seed=seedDefaultProject();seed.files.push({id:'chapter',path:'chapter.tex',source:'Existing local content'});
+ const enabled=capabilities();const body=await enabled.json();body.latexProjectVersions=[1];body.formats.push('latex');
+ const f=fixture([response(body),response({},404),response({},404),response({...document(),format:'latex'},201)]);
+ await f.context.prepareCollabOwnedDocument(f.target,'latex',{seed,validateLatexProject});const payload=JSON.parse(f.requests.at(-1).init.body);assert.equal(payload.seed.files.length,2);assert.equal(payload.seed.files[1].source,'Existing local content');
+ const blocked=fixture([capabilities(),response({},404),response({},404)]);await assert.rejects(blocked.context.prepareCollabOwnedDocument(blocked.target,'latex',{seed,validateLatexProject}),/does not yet support/);assert.ok(blocked.requests.every(row=>row.init.method==='GET'));
 });

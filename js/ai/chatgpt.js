@@ -11,6 +11,65 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['AI'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your AI account",
+                "text": "Enter the API endpoint of the AI provider or server you want to use. Create an account on that provider’s website, or ask a self-hosted server operator for access. OpenAI is one example; another endpoint may have different registration and credential pages.",
+                "links": [
+                    {
+                        "label": "Open selected endpoint",
+                        "path": ""
+                    },
+                    {
+                        "label": "Create an OpenAI account (example)",
+                        "url": "https://platform.openai.com/signup"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Obtain an API key from your chosen provider’s developer settings. In Account enter its API URL, project name, title and API Key, then save. Use the key and API endpoint from the same provider. The OpenAI links below are examples for OpenAI users, not registration pages for arbitrary AI servers.",
+                "links": [
+                    {
+                        "label": "OpenAI API keys (example)",
+                        "url": "https://platform.openai.com/api-keys"
+                    },
+                    {
+                        "label": "Open selected provider/server",
+                        "path": ""
+                    }
+                ]
+            },
+            "instance": {
+                "label": "Instance or server URL",
+                "placeholder": "https://your-server.example",
+                "suggestions": [
+                    {
+                        "label": "https://api.openai.com/v1",
+                        "value": "https://api.openai.com/v1"
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Project", "text": "The project ID or account name used to identify this AI service configuration."},
+            {"label": "Title", "text": "The name shown for this account in CList menus."},
+            {"label": "API URL", "text": "The API address that CList uses to contact this AI service."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "API Key", "text": "The API key issued by your selected AI provider."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new AI settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this AI account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New AI Account", "text": "Create another AI account while keeping this form available."},
+        ],
+    },
     type: 'AI',
     instanceFromKey: false,
     kvKey: { label: 'Project', placeholder: 'project ID or name' },

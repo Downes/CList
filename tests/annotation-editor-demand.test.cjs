@@ -8,7 +8,7 @@ let count=0;for(const [name,run] of vm.runInContext('annotationEditorDemandCases
 test.after(()=>console.log('Annotation editor demand shared assertions:',count));
 test('production omits local annotation editor, retaining navigation/context/native-read infrastructure without HTML handler',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups),editor=groups.find(group=>group.id==='annotation-editor'),common=new Set(plan.forAccountTypes([]).scripts);
- assert.equal(editor.onDemand,true);assert.equal(plan.scripts.length,386);assert.equal(common.size,165);assert.equal(plan.forAccountTypes(null).scripts.length,252);
+ assert.equal(editor.onDemand,true);assert.equal(plan.scripts.length,393);assert.equal(common.size,165);assert.equal(plan.forAccountTypes(null).scripts.length,254);
  for(const id of ['navigation','annotation-context','annotation-shared'])assert.ok(groups.find(group=>group.id===id).scripts.every(url=>common.has(url)));
  assert.ok(editor.scripts.every(url=>!common.has(url)));assert.deepEqual(editor.scripts.map(url=>url.split('?')[0]),Array.from(context.annotationEditorDemandDefinitions().find(group=>group.id==='annotation-editor').scripts));
  const late=vm.createContext({editorHandlers:{},window:{CList:{state:{},ui:{}}},fetch(){throw Error('Unexpected native request');}});

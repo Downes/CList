@@ -39,6 +39,7 @@ for (const [type, label, icon] of [
     ['Proxyp', 'Proxyp', 'vpn_key'],
     ['Annotate', 'Annotate', 'rate_review'],
     ['Hypothesis', 'Hypothes.is', 'rate_review'],
+    ['ORCID', 'ORCID', 'badge'],
     ['gRSShopper', 'gRSShopper', 'article'],
     ['JSONBin', 'JSONBin', 'inventory_2'],
     ['Gist', 'Gist', 'code'],

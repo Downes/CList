@@ -1,5 +1,89 @@
 # CList roadmap
 
+## Hosted CList instance settings: public ORCID client ID
+
+Add a domain administrator control for the instance's public ORCID application
+client ID, feeding the existing config.orcidClientId override. Standard domains
+already autofill APP-NUH7R6B99S9SWU27 via defaults.js; unknown hosted domains use
+administrator-supplied IDs. Preserve saved per-account overrides. Existing App
+Settings only writes external service /admin/settings endpoints: design real
+instance-scoped persistence and public reads before claiming this control saves
+for all visitors. Keep admin authorization and public nonsecret discovery separate;
+no server-held ORCID secret or intermediary sign-in. Domain/callback registration
+remains the administrator's responsibility. Current deployment-file configuration
+works; admin UI/persistence integration pending.
+
+
+## Priority: easy startup for downloaded desktop installs
+
+Offline hostname setup implemented: --setup-local-hostname installs
+127.0.0.1 localhost.mooc.ca with explicit OS administrator authorization. It
+preserves original bytes/permissions, backs up before append, skips existing correct
+entries and rejects conflicts. Only the setup worker elevates; ordinary startup
+never edits hosts. --check-local-hostname performs a read-only check. Windows
+mapping installed and verified with a no-wire/cache-only lookup on 2026-12-16.
+Include this existing setup action in the forthcoming easy-startup/shortcut UI.
+macOS/Linux authorization wrappers require native verification; full disconnected
+browser/local editor testing and uninstall integration remain pending. Public
+release downloads must be updated separately from local executable rebuilds.
+
+Certificate prerequisite implemented in source: provision/upgrade both localhost
+and localhost.mooc.ca SANs with staged validation, backups and rollback. Launcher
+supports --host localhost.mooc.ca; default localhost remains for browser-storage
+compatibility. Include hostname choice in the future easy-startup/shortcut work;
+rebuilt executable validation remains pending.
+
+Provide a desktop icon/shortcut as a priority in the downloaded CList installation
+workflow. One action starts the bundled local server with existing trusted
+certificates and opens CList in the browser. If CList is already running, reuse it
+and open the browser instead of starting a duplicate. Keep the fixed local origin
+so saved login/preferences persist. Include clear startup failure and shutdown
+instructions; users should not need a terminal or a Python command. Coordinate
+Windows packaging first, then equivalent supported-platform launchers.
+
+Resolve the recurring LocalRSS startup dependency failure as part of this same
+priority, not as a separate optional cleanup. The current source launch reports
+`No module named 'aiohttp'` and skips the local RSS backend. Audit source-launch
+requirements and frozen bundle dependency/resource collection; preserve the existing
+`--check-localrss` checks. Verify the downloaded package on a clean installation
+without requiring users to run pip or install Python dependencies. Startup feedback
+must clearly distinguish CList being available from its LocalRSS backend failing.
+Run the required LocalRSS bundle/backend tests and validate the finished package;
+a working main page alone does not establish that LocalRSS started successfully.
+
+Requested as priority on 2026-12-16; implementation and packaged-install validation
+pending.
+
+## Broader OpenID Connect support (2026-12-15)
+
+User requests future exploration of full OpenID support. Track modern OpenID Connect
+(OIDC); legacy OpenID2 and any CList-as-provider role need separate scope decisions.
+Current ORCID browser authentication is a first relying-party integration,not full
+OpenID support. Keep personal/direct operation and portable configuration as defaults;
+no compulsory intermediary,server-held application secret or external login provider.
+
+Explore configurable providers,validated discovery/public signing keys,key rotation,
+provider-supported browser flows,claims/consent and association/disconnection. Prefer
+code+PKCE where supported;ORCID's ID-token-only flow is provider-specific,not the
+universal default. Assess optional CList sign-in separately from linking an external
+identity; authentication must not silently merge identities or grant permissions.
+
+Reuse proven ORCID verification/state/nonce/session/callback-lifetime work. A future
+common OIDC layer should accept explicit trusted provider configuration and return
+verified claims;service adapters retain ORCID checksum/URI mapping and domain actions.
+Identify external identities by the pair (issuer,subject),not name/email alone.
+Keep public configuration portable and provider-specific callback restrictions visible.
+No new identity category letter has been assigned.
+
+For current ORCID,keep fixed trusted issuer/key URL,RS256,nonce/audience/time checks,
+private review/storage and on-demand loading. Do not generalize configurable discovery,
+all algorithms or all flows before a second concrete provider supplies requirements.
+No runtime refactor required merely to reserve this path. When implemented,extract
+shared modules rather than copy verification/controllers;load them only for requested
+identity features. Validate real providers separately from local cryptography fixtures.
+See [ORCID plan](ai/orcid-association-scope.md).
+
+
 ## Collab hosted editors reported deployed (2026-12-15)
 
 Claude reports standalone Slides and LaTeX source editing implemented and deployed;
@@ -207,3 +291,22 @@ User external-reader/icon checks and editing report remain outstanding; historic
 2026-12-13 user confirmation:live document format icons display correctly and a
 standalone reading link works. Unknown icon changed to question mark; Slides to
 presentation board. Hosted editing report remains pending from Claude.
+
+
+## Following list pagination
+
+Requested 2026-12-17: paginate following lists rather than placing them in a scrolling list. Keep a Help button at the bottom of each page, with the shared account-button presentation and standard ← Back navigation. Pagination is future work; current list actions remain unchanged.
+
+
+## Account editing presentation
+
+2026-12-17: standardize all Accounts editing forms in the shared large modal, with editing controls on the right. Implemented shared generic create/edit and custom accountFlows setup modal entry on 2026-12-17, including existing ORCID embedding. Current-phase browser presentation is user-confirmed (2026-12-17); full Node checkpoint passes. Service-by-service onboarding review remains future work.
+
+
+## Review account onboarding instructions
+
+2026-12-17: current ORCID/LaTeX/formatting and account-modal browser work is user-
+confirmed for this checkpoint. Review and test each service's New Account Help
+separately, including registration links, chosen-instance routes, developer/credential
+steps and connection success. Improve onboarding incrementally based on that review.
+Do not equate the current UI confirmation with every service's remote setup tested.

@@ -15,7 +15,7 @@ window.CList.ui.collectionImport = {
         view.root.replaceChildren();
         const text = document.createElement('p'); text.className = error ? 'error-message' : 'feed-status-message'; text.textContent = message;
         view.root.appendChild(text);
-        if (back) { const button = document.createElement('button'); button.className = 'btn-small btn-secondary'; button.textContent = 'Back'; button.onclick = back; view.root.appendChild(button); }
+        if (back) { const button = document.createElement('button'); button.className = 'btn-small btn-secondary'; button.textContent = '← Back'; button.onclick = back; view.root.appendChild(button); }
     },
     preview(view, parsed, actions) {
         view.root.replaceChildren();

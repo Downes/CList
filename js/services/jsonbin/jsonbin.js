@@ -3,6 +3,50 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['JSONBin'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your JSONBin account",
+                "text": "Create a JSONBin account, or sign in to an existing account.",
+                "links": [
+                    {
+                        "label": "Create a JSONBin account",
+                        "url": "https://jsonbin.io/create-account"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Open API Keys in the JSONBin dashboard and copy the X-Master-Key expected by this adapter. Enter a local label, paste the key in API Key, retain the storage permission and save. Keep the key private.",
+                "links": [
+                    {
+                        "label": "Open JSONBin API Keys",
+                        "url": "https://jsonbin.io/app/api-keys"
+                    },
+                    {
+                        "label": "JSONBin API reference",
+                        "url": "https://jsonbin.io/api-reference"
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Label", "text": "The saved name identifying this JSONBin account."},
+            {"label": "Label", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "API Key", "text": "Your JSONBin API key, supplied by JSONBin."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new JSONBin settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this JSONBin account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New JSONBin Account", "text": "Create another JSONBin account while keeping this form available."},
+        ],
+    },
     type: 'JSONBin',
     instanceFromKey: true,
     kvKey: { label: 'Label', placeholder: 'My JSONBin' },

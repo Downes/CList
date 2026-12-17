@@ -3,6 +3,55 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['CListBin'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your CListBin account",
+                "text": "Choose a CListBin server. Open its site and check whether it accepts your existing CList login or requires access from its operator. There is no universal public registration route across deployments.",
+                "links": [
+                    {
+                        "label": "Open CListBin instance",
+                        "path": ""
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Copy the instance URL into Account, enter a label, keep storage permission and save. This adapter has no separate API-key field. If access is refused, confirm the server’s authentication policy with its operator.",
+                "links": [
+                    {
+                        "label": "Open instance access information",
+                        "path": ""
+                    }
+                ]
+            },
+            "instance": {
+                "label": "Instance or server URL",
+                "placeholder": "https://your-server.example",
+                "suggestions": [
+                    {
+                        "label": "https://pastebin.mooc.ca",
+                        "value": "https://pastebin.mooc.ca"
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Instance URL", "text": "The URL of the CListBin instance used to store published content."},
+            {"label": "Label", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new CListBin settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this CListBin account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New CListBin Account", "text": "Create another CListBin account while keeping this form available."},
+        ],
+    },
     type: 'CListBin',
     instanceFromKey: true,
     kvKey: { label: 'Instance URL', placeholder: 'https://pastebin.mooc.ca' },

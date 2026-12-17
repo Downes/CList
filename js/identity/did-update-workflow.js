@@ -15,12 +15,13 @@ async function prepareDidAccountUpdate(snapshot,session,deps){
     const stored=await deps.getIdentityKey();deps.assertCurrent();if(!stored)throw new Error('No stored identity key. Refresh identity.');
     const identity=await deps.derive(stored.value,encKey);deps.assertCurrent();assertDidUpdateKey(profile,identity);
     const metadata=rotationMetadata(profile),entries=[],managedIds=new Set([profile.id+'#pages-opml',profile.id+'#pages-outbox']),managedAliases=new Set(),selectedServices=[],selectedAliases=[];
-    const typeMap={Mastodon:'SocialWebAccount',WordPress:'Blog',Blogger:'Blog',Annotate:'AnnotationService',Hypothesis:'AnnotationService'},eligible=new Set([...Object.keys(typeMap),'Bluesky']);
+    const typeMap={Mastodon:'SocialWebAccount',WordPress:'Blog',Blogger:'Blog',Annotate:'AnnotationService',Hypothesis:'AnnotationService'},aliasHandlers=deps.aliasHandlers||{},eligible=new Set([...Object.keys(typeMap),'Bluesky',...Object.keys(aliasHandlers)]);
     for(const choice of snapshot.items){
         const record=records.find(record=>record.key===choice.key);if(!record||record.value!==choice.sourceValue)throw new Error('An account changed. Refresh accounts before retrying.');
         let data;try{data=JSON.parse(await deps.decrypt(encKey,record.value));}catch(error){deps.assertCurrent();throw new Error('An account could not be read. Refresh accounts before updating.');}deps.assertCurrent();if(!eligible.has(data?.type))throw new Error('An account type changed. Refresh accounts.');
         const desired={...data,public:choice.public};const newValue=data.public===choice.public?record.value:await deps.encrypt(encKey,JSON.stringify(desired));deps.assertCurrent();
         entries.push({key:choice.key,originalValue:record.value,newValue,saved:newValue===record.value});
+        if(aliasHandlers[data.type]){const alias=aliasHandlers[data.type](data);if(typeof alias!=='string'||!alias)throw new Error('The account identity URL is invalid.');managedAliases.add(alias);if(choice.public)selectedAliases.push(alias);continue;}
         if(data.type==='Bluesky'){const alias='at://'+(data.instance||choice.key);managedAliases.add(alias);if(choice.public)selectedAliases.push(alias);continue;}
         const id=profile.id+'#'+choice.key.replace(/[^a-zA-Z0-9]/g,'-');if(managedIds.has(id))throw new Error('Account service identifiers conflict. Rename the conflicting accounts before updating.');managedIds.add(id);
         if(choice.public)selectedServices.push({...metadata.service.find(item=>item.id===id),id,type:typeMap[data.type],serviceEndpoint:data.type==='Hypothesis'&&data.username?data.instance+'/users/'+data.username:data.instance||choice.key});

@@ -1,5 +1,8 @@
 // Actual selection/startup/session/account/reader controllers; script effects mocked.
 function socialPilotFixture(types=[],guest=false){
+    if(document.body){
+        globalThis.showModal=(content,options)=>{const modal=document.createElement('div');modal.id='generic-modal';modal.appendChild(content);document.body.appendChild(modal);};globalThis.showStackedModal=globalThis.showModal;
+    }
     const groups=[{id:'catalog',foundation:true,requires:[],scripts:['catalog.js']},
         {id:'storage',foundation:true,requires:['catalog'],scripts:['storage.js']},
         {id:'runtime',requires:['storage'],scripts:['runtime.js']},

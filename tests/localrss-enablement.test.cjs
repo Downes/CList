@@ -14,7 +14,7 @@ test.after(()=>console.log('LocalRSS enablement shared assertions:',count));
 test('all 128 profiles preserve order; public feeds never pull in the personal LocalRSS group',()=>{
     const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups),all=Array.from(plan.scripts);
     const types=['Mastodon','Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS'],counts=[9,5,9,3,6,10,13];
-    assert.equal(all.length,386);assert.equal(plan.foundation.scripts.length,8);
+    assert.equal(all.length,393);assert.equal(plan.foundation.scripts.length,8);
     for(let mask=0;mask<128;mask++){
         const enabled=['Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate',...types.filter((_type,i)=>mask&(1<<i))],omitted=new Set(groups.filter(g=>g.onDemand||(g.accountType&&!enabled.includes(g.accountType))).flatMap(g=>g.scripts));
         assert.deepEqual(Array.from(plan.forAccountTypes(enabled).scripts),all.filter(url=>!omitted.has(url)));

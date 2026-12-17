@@ -24,7 +24,7 @@ const collabHeaderCases=[
     ['header view preserves structural IDs and standard controls',async check=>{
         const f=headerFixture();
         check(['collab-doc-picker','collab-doc-id','collab-doc-warning','collab-format-toolbar','collab-who','collab-status'].every(id=>!!f.menu.querySelector('#'+id)),'existing title/format/presence/status slots retained');
-        check(f.menu.querySelector('input').type==='hidden'&&f.menu.querySelector('#collab-invite-btn').className==='btn btn-small'&&f.menu.querySelector('#collab-annotate-btn').title==='Annotate this document','existing control patterns');f.dispose();
+        check(f.menu.querySelector('input').type==='hidden'&&f.menu.querySelector('#collab-invite-btn').className==='btn-small btn-interior'&&f.menu.querySelector('#collab-annotate-btn').title==='Annotate this document','existing control patterns');f.dispose();
     }],
     ['Share captures document and keeps presentation free of credentials',async check=>{
         const f=headerFixture();check(await f.share(),'existing document sharing dispatched');

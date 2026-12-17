@@ -9,7 +9,7 @@ export function mountObjectFormat(root) {
   const imagePanel=root.querySelector('[data-panel="images"]'),imageControls=imagePanel?.querySelector('.control-section-body')
   if(imageControls){imageControls.classList.add('slide-image-properties');const description=imageControls.querySelector('textarea');if(description)description.rows=1;group.append(imageControls);imagePanel.remove()}
   group.append(colours,commands);appearance.remove();arrange.remove();lower.append(group)
-  const button=document.createElement('button');button.className='btn-small';button.textContent='Arrange';button.title='Arrange selected objects';button.dataset.control='arrange-objects'
+  const button=document.createElement('button');button.className='btn-small btn-interior';button.textContent='Arrange';button.title='Arrange selected objects';button.dataset.control='arrange-objects'
   top.insertBefore(button,root.querySelector('.slide-menu-right'))
   let selection=[],owner=null,showColours=false,disposed=false
   function render(){

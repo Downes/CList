@@ -1,11 +1,18 @@
+// Persistent identity inspection control, separate from mutable operation feedback.
+function renderDidDocumentLink(root,url){
+    const status=root.querySelector('#did-status');let links=root.querySelector('#did-document-links');
+    if(!links){links=document.createElement('div');links.id='did-document-links';links.className='me-status';status.parentNode.insertBefore(links,status.nextSibling);}
+    links.textContent='';links.hidden=!url;if(!url)return;
+    const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='View DID document';links.appendChild(link);
+}
 // Identity read presentation. Legacy write controllers keep their existing handlers.
 window.CList.ui.didIdentity={
     status(root,model){
         const status=root.querySelector('#did-status');status.textContent='';status.className='me-status';
+        renderDidDocumentLink(root,model.kind==='published'?model.url:null);
         const line=(label,value)=>{const text=document.createElement('span');text.textContent=label;const code=document.createElement('code');code.textContent=value;status.append(text,code,document.createElement('br'));};
         if(model.kind==='published'){
             line('DID: ',model.id);if(model.alsoKnownAs.length)line('also known as: ',model.alsoKnownAs.join(', '));
-            const link=document.createElement('a');link.href=model.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='View DID document';status.appendChild(link);
         }else if(model.kind==='local'){
             line('did:key: ',model.didKey);const note=document.createElement('span');note.textContent='Stored locally only — no public DID document, since this account has no server to publish one to.';status.appendChild(note);
         }else status.textContent=model.kind==='unpublished'?'An identity key is already stored on this account (likely copied in via import) but not published on this server yet.':model.local?'No identity key yet.':'No DID registered yet.';
@@ -13,7 +20,7 @@ window.CList.ui.didIdentity={
     accounts(root,items,warnings,options={}){
         const list=root.querySelector('#account-list');list.textContent='';list.className='me-status';
         if(warnings.length){const message=document.createElement('p');message.className='error-message';message.textContent=warnings.join(' ');list.appendChild(message);}
-        if(!items.length){const empty=document.createElement('p');empty.textContent='No social or blog accounts found. Add Mastodon, Bluesky, WordPress, or Blogger accounts via the Accounts panel.';list.appendChild(empty);}
+        if(!items.length){const empty=document.createElement('p');empty.textContent='No social or blog accounts found. Add ORCID, Mastodon, Bluesky, WordPress, or Blogger accounts via the Accounts panel.';list.appendChild(empty);}
         items.forEach((item,index)=>{
             const row=document.createElement('div');row.className='account-row';const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.id='did-public-'+index;checkbox.dataset.key=item.key;checkbox.checked=options.selection?.has(item.key)?options.selection.get(item.key):item.public;checkbox.disabled=!!options.busy;checkbox.onchange=()=>options.onChange?.(item.key,checkbox.checked);
             const label=document.createElement('label');label.htmlFor=checkbox.id;const title=document.createElement('strong');title.textContent=item.title;
@@ -52,9 +59,14 @@ function createDidManagementView() {
     div.innerHTML = `
         <button class="btn-small back-btn" id="did-back-btn">&#8592; Back</button>
 
+        <div class="me-section">
+            <button class="btn-small" id="orcid-open-btn">ORCID</button>
+            <div id="orcid-tools"></div>
+        </div>
+
         <div class="me-section" id="public-accounts-section" style="display:none;">
-            <h3>Public Accounts</h3>
-            <p>Checked accounts are listed in your public DID document and discoverable by others. Click 'Update DID' to register your list in your DID document. Other existing public links are retained.</p>
+            <h3>Also Known As</h3>
+            <p>ORCID is included as a profile link in alsoKnownAs. Checked accounts are listed in your public DID document and discoverable by others. Click 'Update DID' to register your list in your DID document. Other existing public links are retained.</p>
             <div id="account-list" class="me-status">Loading…</div>
             <div class="kv-action-buttons">
                 <button class="btn-small kv-action-btn kv-save-btn" id="did-update-btn">Update DID</button>
@@ -68,6 +80,7 @@ function createDidManagementView() {
                 <p>${didExplainerHtml}</p>
             </details>
             <div id="did-status" class="me-status">Checking…</div>
+            <div id="did-document-links" class="me-status" hidden></div>
             <div class="kv-action-buttons">
                 <button class="btn-small kv-action-btn kv-save-btn" id="did-btn">Generate Identity Key</button>
             </div>
@@ -91,12 +104,12 @@ function createDidManagementView() {
                 <p>A did:key is self-certifying: the public key is the identifier. If an account on another server publishes the same did:key as this one, you can prove it's the same identity by signing a challenge with this account's private key and checking the signature against that account's publicly-published key. Nothing is sent anywhere except the signature and the challenge text — your private key never leaves this device.</p>
             </details>
             <div style="margin:0.6em 0;">
-                <label style="display:block; font-size:0.85em; color:#555; margin-bottom:0.2em;">Other account's server URL</label>
+                <label>Other account's server URL</label>
                 <input type="text" id="prove-other-url" placeholder="https://kvstore.downes.ca"
                     style="width:100%; box-sizing:border-box; padding:0.35em 0.5em; font-size:0.9em; border:1px solid #ccc; border-radius:4px;">
             </div>
             <div style="margin:0.6em 0;">
-                <label style="display:block; font-size:0.85em; color:#555; margin-bottom:0.2em;">Username on that server</label>
+                <label>Username on that server</label>
                 <input type="text" id="prove-other-username" placeholder="username"
                     style="width:100%; box-sizing:border-box; padding:0.35em 0.5em; font-size:0.9em; border:1px solid #ccc; border-radius:4px;">
             </div>
@@ -122,3 +135,20 @@ function createDidManagementView() {
 
     return div;
 }
+
+
+// Reuse the same mounted controls and controller captures in the shared modal shell.
+window.CList.ui.didIdentity.dialog = function(panel) {
+    if (!panel) return;
+    panel.classList.remove('kvcontainer');
+    panel.querySelector('#did-back-btn').hidden = true;
+    panel.querySelector('#orcid-open-btn').parentElement.hidden = true;
+    panel.querySelector('#migrate-section').hidden = true;
+    const identity = panel.querySelector('#did-status').closest('.me-section');
+    const aliases = panel.querySelector('#public-accounts-section');
+    const proof = panel.querySelector('#prove-identity-section');
+    const sections = [{label:'DID',content:identity}];
+    if (!window.CList.isLocalMode?.()) sections.push({label:'Also Known As',content:aliases});
+    sections.push({label:'Prove Same Identity',content:proof});
+    showModal(panel,{wide:true,title:'DID',sections});
+};

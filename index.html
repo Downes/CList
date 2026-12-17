@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="css/shell.css?v=2026-12-13.21">
-    <script id="app-feature-styles" type="application/json">["css/interface.css?v=2026-12-13.21","css/reader.css?v=2026-11-24.1","css/kvlist.css?v=2026-11-24.1","css/sidebar.css?v=2026-11-24.1","css/material-icons.css?v=2026-11-27.8"]</script>
+    <link rel="stylesheet" href="css/shell.css?v=2026-12-17.43">
+    <script id="app-feature-styles" type="application/json">["css/interface.css?v=2026-12-17.43","css/reader.css?v=2026-11-24.1","css/kvlist.css?v=2026-12-17.42","css/sidebar.css?v=2026-11-24.1","css/material-icons.css?v=2026-11-27.8"]</script>
     <script> <!-- Beacuse my stupid server defaults to http -->
     const _h = window.location.hostname;
     if (window.location.protocol === "http:" && _h !== "localhost" && _h !== "127.0.0.1") {
@@ -81,7 +81,7 @@
 
     <!-- Default base URLs for remote services, admin-configurable via the paired
          kvstore instance's App Settings panel; overridden per-account below. -->
-    <script src="defaults.js"></script>
+    <script src="defaults.js?v=2026-12-16.3"></script>
 
     <script>
         (function () {
@@ -125,7 +125,7 @@
 <!-- Minimal pane controls execute before account/session modules. -->
     <script src="js/core/pane-state.js?v=2026-12-13.3" defer></script>
     <script src="js/core/pane-view.js?v=2026-12-13.3" defer></script>
-    <script src="js/core/panes.js?v=2026-12-13.3" defer data-pane-shell></script>
+    <script src="js/core/panes.js?v=2026-12-17.35" defer data-pane-shell></script>
     <script src="js/core/session-source.js?v=2026-12-13.12" defer></script>
     <script src="js/accounts/session-lifecycle-workflow.js?v=2026-11-27.11" defer></script>
     <script src="js/accounts/auth-panel-state.js?v=2026-12-13.12" defer></script>
@@ -282,7 +282,7 @@
 
                 <div id="editor-state-row">
                     <div id="collection-return-bar" class="list-tip" style="display:none">
-                        <button id="collection-back-button" class="btn btn-small" onclick="backToCollectionEditor()">&larr; Back to collection</button>
+                        <button id="collection-back-button" class="btn btn-small" onclick="backToCollectionEditor()">&larr; Back</button>
                     </div>
                     <div id="loaded-page-indicator" class="list-tip" style="display:none">
                         <span id="loaded-page-filename"></span>
@@ -350,10 +350,10 @@
   "js/accounts/local-kvstore.js?v=2026-12-13.12",
   "js/core/utilities.js?v=2026-12-13.12",
   "js/core/ui.js?v=2026-12-14.24",
-  "js/accounts/kvstore.js?v=2026-12-13.12",
+  "js/accounts/kvstore.js?v=2026-12-17.40",
   "js/accounts/session-lifecycle-view.js?v=2026-12-14.32",
   "js/accounts/session-lifecycle.js?v=2026-12-14.34",
-  "js/core/interface.js?v=2026-12-14.35"
+  "js/core/interface.js?v=2026-12-17.37"
 ]
 </script>
 <script id="app-feature-scripts" type="application/json">
@@ -362,7 +362,7 @@
     "id": "catalog",
     "requires": [],
     "scripts": [
-      "js/core/service-catalog.js?v=2026-12-15.4"
+      "js/core/service-catalog.js?v=2026-12-15.11"
     ],
     "foundation": true
   },
@@ -414,9 +414,15 @@
     ],
     "scripts": [
       "js/accounts/account-reauthorization.js?v=2026-12-06.7",
-      "js/accounts/account-form.js?v=2026-12-06.7",
-      "js/accounts/account-panel.js?v=2026-12-14.32"
+      "js/accounts/account-form.js?v=2026-12-17.44",
+      "js/accounts/account-panel.js?v=2026-12-17.37"
     ]
+  },
+  {
+    "id": "proxyp-account",
+    "accountType": "Proxyp",
+    "requires": [],
+    "scripts": ["js/services/proxyp/proxyp_account.js?v=2026-12-17.41"]
   },
   {
     "id": "personal-options",
@@ -427,9 +433,9 @@
     "scripts": [
       "js/accounts/personal-options-workflow.js?v=2026-11-23.13",
       "js/accounts/service-preferences.js?v=2026-12-08.1",
-      "js/accounts/service-preferences-view.js?v=2026-12-07.23",
-      "js/accounts/personal-options.js?v=2026-12-07.20",
-      "js/accounts/personal-options-view.js?v=2026-12-07.20",
+      "js/accounts/service-preferences-view.js?v=2026-12-17.21",
+      "js/accounts/personal-options.js?v=2026-12-17.19",
+      "js/accounts/personal-options-view.js?v=2026-12-17.22",
       "js/accounts/personal-options-transfer.js?v=2026-12-06.6"
     ]
   },
@@ -482,8 +488,8 @@
     "scripts": [
       "js/administration/admin-settings-apps.js?v=2026-11-20.20",
       "js/administration/admin-settings-workflow.js?v=2026-11-20.20",
-      "js/administration/admin-settings-view.js?v=2026-11-20.20",
-      "js/administration/admin-settings.js?v=2026-12-11.1"
+      "js/administration/admin-settings-view.js?v=2026-12-17.22",
+      "js/administration/admin-settings.js?v=2026-12-16.10"
     ]
   },
   {
@@ -504,9 +510,9 @@
       "storage-account-data"
     ],
     "scripts": [
-      "js/identity/did-identity-workflow.js?v=2026-11-20.13",
-      "js/identity/did-identity-view.js?v=2026-12-11.1",
-      "js/identity/did-identity.js?v=2026-12-11.1",
+      "js/identity/did-identity-workflow.js?v=2026-12-16.6",
+      "js/identity/did-identity-view.js?v=2026-12-17.42",
+      "js/identity/did-identity.js?v=2026-12-16.6",
       "js/identity/did-proof-workflow.js?v=2026-11-20.11",
       "js/identity/did-proof-view.js?v=2026-11-20.7",
       "js/identity/did-proof.js?v=2026-11-20.11",
@@ -522,9 +528,32 @@
       "js/identity/did-removal-workflow.js?v=2026-11-20.12",
       "js/identity/did-removal-view.js?v=2026-11-20.12",
       "js/identity/did-removal.js?v=2026-11-20.12",
-      "js/identity/did-update-workflow.js?v=2026-11-20.13",
-      "js/identity/did-update-view.js?v=2026-11-20.13",
-      "js/identity/did-update.js?v=2026-11-20.13"
+      "js/identity/did-update-workflow.js?v=2026-12-16.6",
+      "js/identity/did-update-view.js?v=2026-12-16.7",
+      "js/identity/did-update.js?v=2026-12-16.7"
+    ]
+  },
+  {
+    "id": "orcid-account",
+    "accountType": "ORCID",
+    "requires": ["storage-account-data"],
+    "scripts": ["js/services/orcid/orcid_account.js?v=2026-12-17.45"]
+  },
+  {
+    "id": "orcid-openid",
+    "onDemand": true,
+    "requires": ["orcid-account"],
+    "scripts": ["js/services/orcid/orcid_openid.js?v=2026-12-16.5"]
+  },
+  {
+    "id": "orcid",
+    "onDemand": true,
+    "requires": ["identity", "orcid-account"],
+    "scripts": [
+      "js/services/orcid/orcid_association_workflow.js?v=2026-12-16.1",
+      "js/services/orcid/orcid_profile.js?v=2026-12-16.1",
+      "js/services/orcid/orcid_association_view.js?v=2026-12-17.38",
+      "js/services/orcid/orcid_association.js?v=2026-12-17.30"
     ]
   },
   {
@@ -535,7 +564,7 @@
     ],
     "scripts": [
       "js/migration/migration-preparation-workflow.js?v=2026-11-20.15",
-      "js/migration/migration-preparation-view.js?v=2026-12-11.1",
+      "js/migration/migration-preparation-view.js?v=2026-12-17.42",
       "js/migration/migration-preparation.js?v=2026-11-20.15",
       "js/migration/migration-identity-workflow.js?v=2026-11-20.15",
       "js/migration/migration-execution-workflow.js?v=2026-11-20.15",
@@ -550,7 +579,7 @@
     ],
     "scripts": [
       "js/identity/following-workflow.js?v=2026-12-11.11",
-      "js/identity/following-view.js?v=2026-12-11.11",
+      "js/identity/following-view.js?v=2026-12-17.23",
       "js/identity/following.js?v=2026-12-11.11"
     ]
   },
@@ -561,19 +590,19 @@
     ],
     "scripts": [
       "js/editors/editors.js?v=2026-12-07.9",
-      "js/editors/editor-feature-catalog.js?v=2026-12-08.3",
+      "js/editors/editor-feature-catalog.js?v=2026-12-17.1",
       "js/editors/editor-state.js?v=2026-11-20.1",
-      "js/editors/editor-switch-view.js?v=2026-12-14.16",
-      "js/editors/editor-switch.js?v=2026-12-14.17",
+      "js/editors/editor-switch-view.js?v=2026-12-17.11",
+      "js/editors/editor-switch.js?v=2026-12-17.1",
       "js/editors/editor-controls-state.js?v=2026-11-20.1",
-      "js/editors/editor-controls-view.js?v=2026-12-07.7",
+      "js/editors/editor-controls-view.js?v=2026-12-17.22",
       "js/editors/editor-controls.js?v=2026-12-14.26",
       "js/editors/editor-panes-state.js?v=2026-11-20.1",
       "js/editors/editor-panes-view.js?v=2026-11-20.1",
       "js/editors/editor-panes.js?v=2026-12-12.7",
       "js/editors/editor-load-state.js?v=2026-12-14.21",
-      "js/editors/editor-load-view.js?v=2026-11-24.1",
-      "js/editors/editor-load.js?v=2026-12-14.26"
+      "js/editors/editor-load-view.js?v=2026-12-17.1",
+      "js/editors/editor-load.js?v=2026-12-17.1"
     ]
   },
   {
@@ -585,7 +614,7 @@
       "js/reader/reader-state.js",
       "js/reader/action-menu-view.js?v=2026-11-20.23",
       "js/reader/action-menu.js?v=2026-11-20.23",
-      "js/reader/menu-shell-view.js?v=2026-11-21.2",
+      "js/reader/menu-shell-view.js?v=2026-12-17.22",
       "js/reader/menu-shell.js?v=2026-11-21.1",
       "js/reader/reader-view.js?v=2026-11-24.1",
       "js/reader/reader.js?v=2026-12-15.3"
@@ -679,7 +708,7 @@
       "translation-entry"
     ],
     "scripts": [
-      "js/services/mastodon/mastodon.js?v=2026-11-23.16",
+      "js/services/mastodon/mastodon.js?v=2026-12-17.45",
       "js/services/mastodon/mastodon_publish.js?v=2026-12-06.12",
       "js/services/mastodon/mastodon_requests.js?v=2026-12-06.12",
       "js/services/mastodon/mastodon_view.js?v=2026-11-20.1",
@@ -706,7 +735,7 @@
     ],
     "scripts": [
       "js/services/mastodon/mastodon_setup.js?v=2026-11-23.8",
-      "js/services/mastodon/mastodon_setup_view.js?v=2026-11-23.8",
+      "js/services/mastodon/mastodon_setup_view.js?v=2026-12-17.45",
       "js/services/mastodon/mastodon_account.js?v=2026-11-23.16"
     ]
   },
@@ -719,7 +748,7 @@
       "translation-entry"
     ],
     "scripts": [
-      "js/services/bluesky/bluesky.js?v=2026-12-06.12",
+      "js/services/bluesky/bluesky.js?v=2026-12-17.41",
       "js/services/bluesky/bluesky_publish.js?v=2026-12-06.12",
       "js/services/bluesky/bluesky_requests.js?v=2026-12-06.12",
       "js/services/bluesky/bluesky_view.js?v=2026-11-20.1",
@@ -734,7 +763,7 @@
       "account-management"
     ],
     "scripts": [
-      "js/services/discord/discord.js?v=2026-12-07.4",
+      "js/services/discord/discord.js?v=2026-12-17.41",
       "js/services/discord/discord_view.js?v=2026-11-20.1",
       "js/services/discord/discord_reader.js?v=2026-12-14.35",
       "js/services/discord/discord_setup_requests.js?v=2026-12-07.4",
@@ -768,7 +797,7 @@
       "localrss-shared"
     ],
     "scripts": [
-      "js/services/localrss/localrss.js?v=2026-12-07.8",
+      "js/services/localrss/localrss.js?v=2026-12-17.41",
       "js/services/localrss/localrss_requests.js?v=2026-12-07.8",
       "js/services/localrss/localrss_view.js?v=2026-11-20.1",
       "js/services/localrss/localrss_row_view.js?v=2026-11-20.1",
@@ -790,7 +819,7 @@
       "localrss-shared"
     ],
     "scripts": [
-      "js/reader/public-feeds.js?v=2026-12-14.23"
+      "js/reader/public-feeds.js?v=2026-12-17.41"
     ]
   },
   {
@@ -905,16 +934,16 @@
       "js/files/page-store.js?v=2026-11-23.1",
       "js/files/page-store-save-workflow.js?v=2026-11-22.3",
       "js/files/page-store-save-view.js?v=2026-11-22.3",
-      "js/files/page-store-save.js?v=2026-11-22.3",
+      "js/files/page-store-save.js?v=2026-12-17.1",
       "js/files/page-store-browser-workflow.js?v=2026-11-22.4",
       "js/files/page-store-browser-view.js?v=2026-11-24.1",
       "js/files/page-store-bundle-workflow.js?v=2026-11-22.5",
-      "js/files/page-store-bundle-view.js?v=2026-11-22.5",
+      "js/files/page-store-bundle-view.js?v=2026-12-17.22",
       "js/files/page-store-bundle.js?v=2026-11-22.5",
       "js/files/page-store-browser.js?v=2026-11-22.5",
-      "js/files/file-recognition.js?v=2026-12-14.21",
+      "js/files/file-recognition.js?v=2026-12-17.1",
       "js/files/files.js?v=2026-12-14.26",
-      "js/files/file-save-workflow.js?v=2026-11-20.1",
+      "js/files/file-save-workflow.js?v=2026-12-17.1",
       "js/files/file-save-view.js?v=2026-11-20.1",
       "js/files/file-save.js?v=2026-11-20.1"
     ]
@@ -931,8 +960,8 @@
       "js/services/wordpress/wordpress_auth.js?v=2026-12-07.6",
       "js/services/wordpress/wordpress_auth_view.js?v=2026-11-23.6",
       "js/services/wordpress/wordpress_setup.js?v=2026-12-07.6",
-      "js/services/wordpress/wordpress_setup_view.js?v=2026-11-23.9",
-      "js/services/wordpress/wordpress.js?v=2026-12-07.6"
+      "js/services/wordpress/wordpress_setup_view.js?v=2026-12-17.45",
+      "js/services/wordpress/wordpress.js?v=2026-12-17.45"
     ]
   },
   {
@@ -943,8 +972,8 @@
     ],
     "scripts": [
       "js/services/blogger/blogger_setup.js?v=2026-11-23.8",
-      "js/services/blogger/blogger_setup_view.js?v=2026-11-23.8",
-      "js/services/blogger/blogger.js?v=2026-12-07.5"
+      "js/services/blogger/blogger_setup_view.js?v=2026-12-17.44",
+      "js/services/blogger/blogger.js?v=2026-12-17.44"
     ]
   },
   {
@@ -981,7 +1010,7 @@
       "js/services/etherpad/etherpad_document_view.js?v=2026-11-25.17",
       "js/services/etherpad/etherpad_connection.js?v=2026-12-07.23",
       "js/services/etherpad/etherpad_connection_view.js?v=2026-11-22.12",
-      "js/services/etherpad/etherpad.js?v=2026-12-07.23"
+      "js/services/etherpad/etherpad.js?v=2026-12-17.41"
     ]
   },
   {
@@ -990,7 +1019,7 @@
       "editor-framework"
     ],
     "scripts": [
-      "js/services/collab/collab_opening_workflow.js?v=2026-12-12.1",
+      "js/services/collab/collab_opening_workflow.js?v=2026-12-16.25",
       "js/services/collab/collab_creation_workflow.js?v=2026-12-11.9",
       "js/services/collab/collab-entry.js?v=2026-12-12.16"
     ]
@@ -1005,33 +1034,33 @@
     ],
     "scripts": [
       "js/services/collab/collab_documents_requests.js?v=2026-12-12.18",
-      "js/services/collab/collab_documents_view.js?v=2026-12-13.3",
+      "js/services/collab/collab_documents_view.js?v=2026-12-17.4",
       "js/services/collab/collab_documents.js?v=2026-12-12.16",
       "js/services/collab/collab_connection_preparation.js?v=2026-12-11.6",
       "js/services/collab/collab_connection_view.js?v=2026-12-12.1",
       "js/services/collab/collab_connection.js?v=2026-12-12.1",
-      "js/services/collab/collab_format_view.js?v=2026-11-21.22",
+      "js/services/collab/collab_format_view.js?v=2026-12-17.4",
       "js/services/collab/collab_format.js?v=2026-11-21.22",
       "js/services/collab/collab_title_requests.js?v=2026-12-11.6",
-      "js/services/collab/collab_title_view.js?v=2026-11-21.23",
+      "js/services/collab/collab_title_view.js?v=2026-12-17.4",
       "js/services/collab/collab_title.js?v=2026-11-21.23",
-      "js/services/collab/collab_share_requests.js?v=2026-12-11.6",
-      "js/services/collab/collab_share_view.js?v=2026-12-13.1",
-      "js/services/collab/collab_share.js?v=2026-12-12.14",
-      "js/services/collab/collab_composer_view.js?v=2026-12-11.10",
+      "js/services/collab/collab_share_requests.js?v=2026-12-16.25",
+      "js/services/collab/collab_share_view.js?v=2026-12-17.3",
+      "js/services/collab/collab_share.js?v=2026-12-16.19",
+      "js/services/collab/collab_composer_view.js?v=2026-12-17.4",
       "js/services/collab/collab_composer.js?v=2026-12-11.10",
-      "js/services/collab/collab_opening_view.js?v=2026-12-12.15",
-      "js/services/collab/collab_opening.js?v=2026-12-12.15",
+      "js/services/collab/collab_opening_view.js?v=2026-12-17.4",
+      "js/services/collab/collab_opening.js?v=2026-12-16.25",
       "js/services/collab/collab_creation_view.js?v=2026-12-11.9",
       "js/services/collab/collab_creation.js?v=2026-12-11.9",
-      "js/services/collab/collab_header_view.js?v=2026-11-21.28",
+      "js/services/collab/collab_header_view.js?v=2026-12-17.4",
       "js/services/collab/collab_header.js?v=2026-11-21.28",
       "js/services/collab/collab_content_workflow.js?v=2026-11-22.1",
       "js/services/collab/collab_content_view.js?v=2026-11-22.1",
       "js/services/collab/collab_content.js?v=2026-11-22.1",
-      "js/services/collab/collab_mount_view.js?v=2026-12-11.6",
+      "js/services/collab/collab_mount_view.js?v=2026-12-17.5",
       "js/services/collab/collab_mount.js?v=2026-11-22.2",
-      "js/services/collab/collab.js?v=2026-12-12.16"
+      "js/services/collab/collab.js?v=2026-12-17.18"
     ]
   },
   {
@@ -1053,7 +1082,7 @@
       "js/services/collab/collab_setup_workflow.js?v=2026-11-23.10",
       "js/services/collab/collab_setup.js?v=2026-11-23.11",
       "js/services/collab/collab_setup_view.js?v=2026-11-23.10",
-      "js/services/collab/collab_account.js?v=2026-12-10.32"
+      "js/services/collab/collab_account.js?v=2026-12-17.41"
     ]
   },
   {
@@ -1064,13 +1093,13 @@
     ],
     "scripts": [
       "js/editors/latex/latex_connection_preparation.js?v=2026-11-22.13",
-      "js/editors/latex/latex_resource.js?v=2026-12-11.6",
+      "js/editors/latex/latex_resource.js?v=2026-12-17.1",
       "js/editors/latex/latex_resource_view.js?v=2026-11-22.14",
-      "js/editors/latex/latex_controls_workflow.js?v=2026-11-22.16",
-      "js/editors/latex/latex_content.js?v=2026-11-22.16",
+      "js/editors/latex/latex_controls_workflow.js?v=2026-12-16.25",
+      "js/editors/latex/latex_content.js?v=2026-12-17.1",
       "js/editors/latex/latex_controls.js?v=2026-12-12.8",
-      "js/editors/latex/latex_controls_view.js?v=2026-12-12.8",
-      "js/editors/latex/latex.js?v=2026-12-12.16"
+      "js/editors/latex/latex_controls_view.js?v=2026-12-17.6",
+      "js/editors/latex/latex.js?v=2026-12-17.18"
     ]
   },
   {
@@ -1087,7 +1116,7 @@
       "js/editors/slides/slides_io_workflow.js?v=2026-11-23.2",
       "js/editors/slides/slides_io.js?v=2026-11-23.2",
       "js/editors/slides/slides_io_view.js?v=2026-11-23.2",
-      "js/editors/slides/slides.js?v=2026-12-12.14"
+      "js/editors/slides/slides.js?v=2026-12-17.11"
     ]
   },
   {
@@ -1113,7 +1142,7 @@
     ],
     "scripts": [
       "js/services/annotate/annotate_publish.js?v=2026-12-08.1",
-      "js/services/annotate/annotate.js?v=2026-12-07.27"
+      "js/services/annotate/annotate.js?v=2026-12-17.41"
     ]
   },
   {
@@ -1163,10 +1192,10 @@
       "js/collections/collection-workflow.js?v=2026-11-20.1",
       "js/collections/collection-members-view.js?v=2026-11-20.1",
       "js/collections/collection-members.js?v=2026-12-10.46",
-      "js/collections/collection-browser-view.js?v=2026-11-20.1",
+      "js/collections/collection-browser-view.js?v=2026-12-17.22",
       "js/collections/collection-browser.js?v=2026-12-10.27",
       "js/collections/collection-import-workflow.js?v=2026-11-20.1",
-      "js/collections/collection-import-view.js?v=2026-11-24.1",
+      "js/collections/collection-import-view.js?v=2026-12-17.22",
       "js/collections/collection-import.js?v=2026-11-20.1",
       "js/collections/collection-opening-workflow.js?v=2026-11-20.1",
       "js/collections/collection-opening-view.js?v=2026-11-20.1",
@@ -1199,7 +1228,7 @@
       "calendar-events"
     ],
     "scripts": [
-      "js/calendar/calendar-subscription.js?v=2026-11-21.1",
+      "js/calendar/calendar-subscription.js?v=2026-12-17.41",
       "js/calendar/calendar-subscriptions.js?v=2026-12-07.24"
     ]
   },
@@ -1241,7 +1270,7 @@
       "storage-account-data"
     ],
     "scripts": [
-      "js/services/jsonbin/jsonbin.js?v=2026-12-07.16"
+      "js/services/jsonbin/jsonbin.js?v=2026-12-17.41"
     ],
     "accountType": "JSONBin"
   },
@@ -1252,7 +1281,7 @@
       "storage-account-data"
     ],
     "scripts": [
-      "js/services/gist/gist.js?v=2026-12-07.17"
+      "js/services/gist/gist.js?v=2026-12-17.41"
     ]
   },
   {
@@ -1262,7 +1291,7 @@
       "storage-account-data"
     ],
     "scripts": [
-      "js/services/0x0/0x0.js?v=2026-12-07.18"
+      "js/services/0x0/0x0.js?v=2026-12-17.41"
     ]
   },
   {
@@ -1273,7 +1302,7 @@
       "collections"
     ],
     "scripts": [
-      "js/services/clistbin/clistbin.js?v=2026-12-11.12"
+      "js/services/clistbin/clistbin.js?v=2026-12-17.41"
     ]
   },
   {
@@ -1284,7 +1313,7 @@
       "local-pages-files"
     ],
     "scripts": [
-      "js/services/dropbox/dropbox.js?v=2026-12-07.7",
+      "js/services/dropbox/dropbox.js?v=2026-12-17.45",
       "js/services/dropbox/dropbox_session.js?v=2026-12-07.7",
       "js/services/dropbox/dropbox_save_workflow.js?v=2026-11-20.1",
       "js/services/dropbox/dropbox_save_view.js?v=2026-11-20.1",
@@ -1292,7 +1321,7 @@
       "js/services/dropbox/dropbox_picker_view.js?v=2026-11-24.1",
       "js/services/dropbox/dropbox_picker.js?v=2026-11-20.1",
       "js/services/dropbox/dropbox_setup.js?v=2026-12-07.7",
-      "js/services/dropbox/dropbox_setup_view.js?v=2026-11-23.3",
+      "js/services/dropbox/dropbox_setup_view.js?v=2026-12-17.45",
       "js/services/dropbox/dropbox_account.js?v=2026-11-23.16"
     ]
   },
@@ -1303,7 +1332,7 @@
       "annotation-shared"
     ],
     "scripts": [
-      "js/services/hypothesis/hypothesis.js?v=2026-12-07.14",
+      "js/services/hypothesis/hypothesis.js?v=2026-12-17.41",
       "js/services/hypothesis/hypothesis_publish.js"
     ]
   },
@@ -1316,7 +1345,7 @@
       "external-libraries"
     ],
     "scripts": [
-      "js/services/grsshopper/grsshopper_publish.js?v=2026-12-07.13",
+      "js/services/grsshopper/grsshopper_publish.js?v=2026-12-17.41",
       "js/services/grsshopper/grsshopper-editor.js?v=2026-12-07.13"
     ]
   },
@@ -1326,7 +1355,7 @@
       "editor-framework"
     ],
     "scripts": [
-      "js/ai/chatgpt.js?v=2026-12-07.15"
+      "js/ai/chatgpt.js?v=2026-12-17.41"
     ]
   },
   {
@@ -1337,7 +1366,7 @@
     "scripts": [
       "js/ai/chatgpt_requests.js?v=2026-12-07.15",
       "js/ai/chatgpt_template_requests.js?v=2026-12-07.15",
-      "js/ai/chatgpt_template_view.js?v=2026-11-24.1",
+      "js/ai/chatgpt_template_view.js?v=2026-12-17.22",
       "js/ai/chatgpt_template_form.js?v=2026-12-07.15"
     ],
     "accountType": "AI"
@@ -1379,7 +1408,7 @@
       "storage-account-data"
     ],
     "scripts": [
-      "js/services/discussions/discussions-account.js?v=2026-12-10.14"
+      "js/services/discussions/discussions-account.js?v=2026-12-17.41"
     ]
   },
   {
@@ -1443,19 +1472,19 @@
     ],
     "scripts": [
       "js/publishing/publishing-workflow.js?v=2026-12-11.10",
-      "js/publishing/publishing-view.js?v=2026-11-24.1",
+      "js/publishing/publishing-view.js?v=2026-12-16.9",
       "js/publishing/web-page-records.js",
-      "js/publishing/web-page-workflow.js?v=2026-12-07.16",
+      "js/publishing/web-page-workflow.js?v=2026-12-16.8",
       "js/files/my-pages-state.js?v=2026-11-20.1",
       "js/files/my-pages-workflow.js?v=2026-11-20.1",
-      "js/files/my-pages-view.js?v=2026-11-20.1",
+      "js/files/my-pages-view.js?v=2026-12-16.10",
       "js/files/my-pages.js?v=2026-12-07.16",
       "js/publishing/web-page-view.js?v=2026-11-24.1",
-      "js/publishing/web-page-publishing.js?v=2026-12-07.16",
+      "js/publishing/web-page-publishing.js?v=2026-12-16.9",
       "js/publishing/save-state.js?v=2026-11-20.1",
       "js/publishing/save-view.js?v=2026-12-07.7",
       "js/publishing/save-panel.js?v=2026-12-10.29",
-      "js/publishing/publish.js?v=2026-12-11.10"
+      "js/publishing/publish.js?v=2026-12-16.9"
     ]
   },
   {

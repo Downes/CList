@@ -66,7 +66,7 @@ window.CList.ui.editorControls = {
     },
     back(container, onClick) {
         const button = document.createElement('button');
-        button.className = 'btn btn-secondary back-button'; button.textContent = 'Back';
+        button.className = 'btn btn-secondary back-button'; button.textContent = '← Back';
         button.onclick = () => onClick(); container.appendChild(button);
         return button;
     },

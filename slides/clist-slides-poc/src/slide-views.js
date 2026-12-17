@@ -1,3 +1,4 @@
+import { createKeyedPartList } from '../../../js/editors/shared/keyed-part-list.js'
 export const slideViewModes = [
   ['slide', 'View slide only'], ['notes', 'Slide + notes'], ['outline', 'Outline'], ['sorter', 'Slide sorter'],
 ]
@@ -16,28 +17,24 @@ export function mountSlideViews({ root, getSlides, selectSlide, canChange = () =
   const outline = document.createElement('section')
   outline.className = 'slide-outline'; outline.setAttribute('aria-label', 'Presentation outline')
   root.querySelector('.workspace').append(outline)
-  const list = root.querySelector('[data-control="slide-list"]'), rows = new Map()
-  function refresh() {
-    if (disposed || mode !== 'outline') return
-    const slides = getSlides(), ids = new Set(slides.map(slide => slide.id))
-    for (const [id, row] of rows) if (!ids.has(id)) { row.section.remove(); rows.delete(id) }
-    let cursor = outline.firstElementChild
-    slides.forEach((slide, index) => {
-      let row = rows.get(slide.id)
-      if (!row) {
-        const section = document.createElement('section'), button = document.createElement('button'), text = document.createElement('div')
-        button.className = 'btn-small'; button.title = 'Select this slide'; text.className = 'slide-outline-text'
-        button.addEventListener('click', () => { if (!disposed && canChange()) selectSlide(slide.id) })
-        section.append(button, text); row = { section, button, text }; rows.set(slide.id, row)
-      }
+  const list = root.querySelector('[data-control="slide-list"]')
+  const partList = createKeyedPartList({
+    container: outline,
+    createRow(slide, {isCurrent}) {
+      const section = document.createElement('section'), button = document.createElement('button'), text = document.createElement('div')
+      button.className = 'btn-small btn-interior'; button.title = 'Select this slide'; text.className = 'slide-outline-text'
+      button.addEventListener('click', () => { if (!disposed && isCurrent() && canChange()) selectSlide(slide.id) })
+      section.append(button, text)
+      return {element: section, focusTarget: button, button, text}
+    },
+    updateRow(row, slide, index) {
       row.button.textContent = 'Slide ' + (index + 1)
       row.button.setAttribute('aria-current', String(slide.active))
       const text = slide.text || '(No text on this slide)'
       if (row.text.textContent !== text) row.text.textContent = text
-      if (cursor === row.section) cursor = cursor.nextElementSibling
-      else outline.insertBefore(row.section, cursor)
-    })
-  }
+    },
+  })
+  function refresh() { if (!disposed && mode === 'outline') partList.sync(getSlides()) }
   function choose(next) {
     if (disposed || !canChange() || !slideViewModes.some(([id]) => id === next)) { picker.value = mode; return false }
     mode = next; root.dataset.slideView = mode; picker.value = mode
@@ -59,10 +56,10 @@ export function mountSlideViews({ root, getSlides, selectSlide, canChange = () =
   choose(mode)
   return {
     refresh, setMode: choose, get mode() { return mode },
-    focus(id) { rows.get(id)?.button.focus({ preventScroll: true }) },
+    focus(id) { partList.focus(id) },
     destroy() {
       disposed = true; picker.removeEventListener('change', change); list.removeEventListener('dblclick', edit); list.removeEventListener('keydown', edit, true)
-      label.remove(); outline.remove(); rows.clear(); delete root.dataset.slideView
+      label.remove(); partList.destroy(); outline.remove(); delete root.dataset.slideView
     },
   }
 }

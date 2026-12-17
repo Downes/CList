@@ -36,6 +36,7 @@ function createPersonalOptionsController(deps, view) {
             }).finally(() => { pending = null; if (current()) { model.busy = false; render(); } });
             return pending;
         },
+        services() { if (current()) deps.services(); },
         back() { if (current()) deps.back(); },
         export() { if (current()) { try { return deps.export(); } catch (error) { deps.log(error); view.report(error.message, [], true); } } },
         import() { if (current()) { try { view.pickFile(); } catch (error) { deps.log(error); view.report(error.message, [], true); } } },
@@ -56,9 +57,9 @@ function createPersonalOptionsPanel() {
             else if (typeof setWebmentionEnabled === 'function') setWebmentionEnabled(value);
             else localStorage.setItem(window.CList.keys.WEBMENTION_ENABLED, value ? 'true' : 'false');
         },
+        services: () => view.showServices(panelCurrent => createServicePreferencesPanel(() => owned() && panelCurrent())),
         applyTheme: value => applyPersonalOptionsTheme(value), state: value => { window.CList.state.personalOptions = value; },
         log: error => console.error('[Personal Options]', error), back: () => history.back(), export: transfer.export, import: transfer.import,
     }, view);
-    view.services.appendChild(createServicePreferencesPanel(owned));
     controller.initialize(); return view.element;
 }

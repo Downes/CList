@@ -18,7 +18,7 @@ function bundleFixture(){
         panel(){return _showImportPagesPicker(outer);},
         file(payload){return{name:'synthetic.json',async text(){calls.push(['file']);if(behavior.file)await behavior.file();return typeof payload==='string'?payload:JSON.stringify(payload);}};},
         select(file,policy='skip'){const input=outer.querySelector('input');Object.defineProperty(input,'files',{configurable:true,value:file?[file]:[]});outer.querySelector('select').value=policy;input.onchange();},
-        import:()=>button('Import').onclick(),check:()=>button('Check import result').onclick(),back:()=>button('Back to local pages').onclick(),
+        import:()=>button('Import').onclick(),check:()=>button('Check import result').onclick(),back:()=>button('← Back').onclick(),
         expire(){window.CList.state.authEpoch++;},switch(){globalThis.currentEditor='other';window.CList.state.editorSwitching.id++;},
         dispose(){outer.remove();feedback.remove();}};
 }

@@ -83,7 +83,7 @@ function createAdminSettingsPicker(options){
     },options);
 }
 function kvstoreAppSettingsPanel(){return createAdminSettingsPicker({back:()=>history.back()});}
-function openAppSettingsModal(){const root=createAdminSettingsPicker({desktop:true,back:closeAppSettingsModal});showModal(root,{wide:true});}
+function openAppSettingsModal(){const root=createAdminSettingsPicker({desktop:true,back:closeAppSettingsModal});showModal(root,{wide:true,title:'App Settings'});}
 function closeAppSettingsModal(){document.getElementById('generic-modal')?.remove();}
 function openAdminSettingsHelpModal(label,schema){return window.CList.ui.adminSettings.help(label,schema);}
 function closeAdminSettingsHelpModal(){closeStackedModal();}

@@ -16,7 +16,7 @@ const hypothesisEnablementCases=[
     ['shared control retains records and filters write choices',async check=>{
         const f=await hypothesisEnabledFixture(),guard=f.C.serviceAccess.capture('Hypothesis');
         f.C.accounts.push({key:'hypothesis',value:JSON.stringify(f.account)});
-        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.textContent.startsWith('Hypothesis:')).length===1,'Exactly one control');
+        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.title==='Enable Hypothesis'||node.title==='Disable Hypothesis').length===1,'Exactly one control');
         await f.click('Hypothesis');check(f.saved().disabledTypes.includes('Hypothesis')&&!guard.current(),'Encrypted disable and expired capture');
         check(availableServiceAccounts(f.C.accounts).length===1&&writableAnnotationEditorAccounts(f.C.accounts,parseAccountValue).length===0&&f.C.accounts.length===2,'Disabled actions hidden, account retained');
         await f.click('Hypothesis');check(!guard.current()&&f.C.serviceAccess.capture('Hypothesis').current(),'Fresh use after enable');f.dispose();

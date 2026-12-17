@@ -40,8 +40,8 @@ export function mountCropRectangle({container,source,ratio,initial,current=()=>t
   for(const corner of ['nw','ne','sw','se']){const handle=document.createElement('span');handle.className='slide-crop-handle '+corner;handle.dataset.corner=corner;handle.setAttribute('aria-hidden','true');selection.append(handle)}
   const actions=document.createElement('div');actions.className='slide-picker-actions'
   const done=document.createElement('button'),cancel=document.createElement('button')
-  done.className='btn-small';done.textContent='Done';done.title='Apply the selected crop';done.dataset.control='crop-done'
-  cancel.className='btn-small btn-secondary';cancel.textContent='Cancel crop';cancel.title='Cancel cropping';cancel.dataset.control='crop-cancel'
+  done.className='btn-small btn-interior';done.textContent='Done';done.title='Apply the selected crop';done.dataset.control='crop-done'
+  cancel.className='btn-small btn-interior btn-secondary';cancel.textContent='Cancel crop';cancel.title='Cancel cropping';cancel.dataset.control='crop-cancel'
   actions.append(done,cancel);stage.append(image,selection);container.append(stage);actionsContainer.append(actions)
   const draw=()=>{selection.style.left=rect.x*100+'%';selection.style.top=rect.y*100+'%';selection.style.width=rect.width*100+'%';selection.style.height=rect.height*100+'%'}
   const release=()=>{if(gesture&&selection.hasPointerCapture?.(gesture.id))selection.releasePointerCapture(gesture.id);gesture=null}

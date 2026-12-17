@@ -12,7 +12,7 @@ const etherpadEnablementCases = [
         const f=await serviceSettingsFixture(),guard=f.C.serviceAccess.capture('Etherpad');let calls=0;
         const deps={fetch:async()=>{calls++;return {ok:true,json:async()=>({code:0,data:{padIDs:[]}}),text:async()=>'<body>Guest</body>'};}};
         const target={instance:'https://pad.invalid/api/1',apiKey:'key',proxy:'https://relay.invalid',headers:{},webBase:'https://pad.invalid',pad:'one'};
-        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.textContent.startsWith('Etherpad:')).length===1,'Exactly one shared Etherpad control');await f.click('Etherpad');
+        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.title==='Enable Etherpad'||node.title==='Disable Etherpad').length===1,'Exactly one shared Etherpad control');await f.click('Etherpad');
         check(f.saved().disabledTypes.includes('Etherpad')&&!guard.current(),'Encrypted setting expires old captures');
         for(const run of [()=>readEtherpadPads(target,deps),()=>requestEtherpadDocument(target,'createPad',{},deps)]) {
             const error=await etherpadEnableError(run);check(error?.code==='ServiceUseExpired'&&error.definite,'Definite pre-dispatch rejection');

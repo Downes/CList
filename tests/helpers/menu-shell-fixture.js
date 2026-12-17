@@ -33,7 +33,7 @@ const menuShellCases = [
         check(f.menu.children[0] === f.action && edited.value === 'draft', 'existing command/input nodes survive');
         check(f.modal().getAttribute('role') === 'dialog' && f.modal().getAttribute('aria-label') === '<b>Feed menu</b>', 'dialog label is literal');
         check(document.activeElement === f.action && f.trigger.hidden, 'initial focus enters enabled command');
-        f.buttons()[0].onclick();
+        f.buttons().find(button => button.title === 'Back to reader').onclick();
         check(f.shell.phase() === 'inline' && f.area.children[1] === f.menu && f.area.children[2] === f.after, 'Back restores exact position');
         check(!f.modal() && document.activeElement === f.trigger && !f.observing(), 'Back restores trigger focus and removes observer');
     }],
@@ -41,13 +41,13 @@ const menuShellCases = [
         const f = menuShellFixture(); f.trigger.onclick();
         const first = f.buttons()[0], last = f.action; first.focus(); check(f.key('Tab', { shiftKey: true }).prevented && document.activeElement === last, 'Shift+Tab wraps to last');
         last.focus(); check(f.key('Tab').prevented && document.activeElement === first, 'Tab wraps to first');
-        const oldClose = f.buttons()[1].onclick;
+        const oldClose = f.buttons().find(button => button.title === 'Close pop-out').onclick;
         f.key('Escape'); check(!f.modal() && document.activeElement === f.trigger, 'Escape closes and restores focus');
         f.trigger.onclick(); oldClose(); check(f.shell.phase() === 'popout' && !!f.modal(), 'old Close cannot dismiss a later pop-out');
-        f.buttons()[1].focus(); f.buttons()[1].onclick(); check(!f.modal() && f.menu.parentNode === f.area, 'Close returns to reader');
+        f.buttons().find(button => button.title === 'Close pop-out').focus(); f.buttons().find(button => button.title === 'Close pop-out').onclick(); check(!f.modal() && f.menu.parentNode === f.area, 'Close returns to reader');
     }],
     ['a replacement modal is retained and external removal returns menu without focus theft', async check => {
-        const f = menuShellFixture(); f.trigger.onclick(); const oldBack = f.buttons()[0].onclick;
+        const f = menuShellFixture(); f.trigger.onclick(); const oldBack = f.buttons().find(button => button.title === 'Back to reader').onclick;
         const replacement = document.createElement('input'); showStackedModal(replacement, { hideDefaultClose: true }); replacement.focus();
         f.mutate(); check(f.menu.parentNode === f.area && f.modal().contains(replacement), 'replacement survives original shell cleanup');
         oldBack(); check(document.activeElement === replacement && f.modal().contains(replacement), 'stale Back cannot close or steal focus');
@@ -55,7 +55,7 @@ const menuShellCases = [
         check(f.shell.phase() === 'inline' && f.menu.parentNode === f.area && !f.observing(), 'external removal returns original nodes');
     }],
     ['dispose closes only owned modal and never refocuses obsolete controls', async check => {
-        const f = menuShellFixture(); f.trigger.onclick(); const oldOpen = f.trigger.onclick, oldClose = f.buttons()[1].onclick;
+        const f = menuShellFixture(); f.trigger.onclick(); const oldOpen = f.trigger.onclick, oldClose = f.buttons().find(button => button.title === 'Close pop-out').onclick;
         const other = document.createElement('button'); f.area.appendChild(other); other.focus(); f.shell.dispose();
         oldOpen(); oldClose(); check(f.shell.phase() === 'disposed' && !f.modal() && !f.trigger.parentNode, 'captured controls expire on disposal');
         check(document.activeElement === other && f.menu.parentNode === f.area && !f.observing(), 'dispose preserves newer focus and original menu');
@@ -71,7 +71,7 @@ const menuShellCases = [
         let resolve, calls = 0; const pending = new Promise(done => { resolve = done; });
         const commands = createActionMenu([{ id: 'refresh', label: 'Refresh', run() { calls++; return pending; } }], createActionMenuView(host), error => f.errors.push(error.message));
         const button = host.children[0], work = button.onclick(); f.trigger.onclick(); await button.onclick();
-        check(calls === 1 && button.disabled, 'pop-out keeps pending lock and node'); f.buttons()[0].onclick(); await button.onclick();
+        check(calls === 1 && button.disabled, 'pop-out keeps pending lock and node'); f.buttons().find(button => button.title === 'Back to reader').onclick(); await button.onclick();
         check(calls === 1 && button.disabled && f.menu.parentNode === f.area, 'Back retains the same lock');
         resolve(); await work; check(!button.disabled, 'completion releases original command'); commands.dispose();
     }],

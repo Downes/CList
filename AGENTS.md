@@ -65,6 +65,13 @@ satisfy a general error-feedback rule.
 - Preserve the plain JavaScript architecture and open-ended member/account
   properties. Keep encrypted records, decrypted JSON, and parsed objects distinct.
 
+## Document filenames
+
+Dated AI handoffs, implementation requests, reports and similar chronological
+documents use `YYYY-MM-DD-HHMM-description.md`, with date/time in America/Toronto.
+Put the timestamp first so filenames sort chronologically. Keep stable essential
+context and ongoing plan filenames unchanged unless explicitly requested.
+
 ## Line endings
 
 Use LF for all text edits and new files, including on Windows. Follow
@@ -172,6 +179,7 @@ btn.textContent = 'Label';
 
 - `.btn` — standard labelled action; `--highlight-color` background, `--highlight-text-color` (white) text
 - `.btn-small` — compact variant for buttons inside panels, pickers, and inline controls; same shared appearance/padding as `.btn`, with `0.8rem` text; do not add container-specific button sizing
+- `.btn-interior` — user-approved neutral action style for interior pages/editors; combine with `.btn-small` to reuse its sizing. Light mode uses light gray, a thin black border and dark text; dark mode uses theme variables. Use for sharing-dialog action buttons; keep account-list navigation as `.btn-small.account-button`.
 - `.btn-secondary` — grey (`#888`) override; combine with `.btn` or `.btn-small` for cancel / destructive-abort actions
 - **Do not** invent new button styles. Do not add service-specific CSS classes or inline style attributes for buttons.
 

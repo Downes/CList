@@ -1,3 +1,4 @@
+import { reconcilePartSelection, selectPart } from '../../../js/editors/shared/collaborative-part-selection.js'
 import { createSlidePresentation } from './presentation.js'
 import { mountSlideFormat } from './slide-format.js'
 import { mountObjectFormat } from './object-format.js'
@@ -45,7 +46,7 @@ const $ = id => root.querySelector(`[data-control="${id}"]`)
 for (const button of root.querySelectorAll('.tools button')) setToolbarIcon(button)
 for (const definition of shapeCatalog.values()) {
   const button = document.createElement('button')
-  button.className = 'btn-small'
+  button.className = 'btn-small btn-interior'
   button.dataset.control = 'add-' + definition.id
   button.title = 'Add ' + definition.label
   setToolbarIcon(button, definition)
@@ -389,16 +390,11 @@ function markThumbnailChanges(transaction) {
     }
   }
 }
+function slideSelectionState() { return { activeId: activeSlide, selectedIds: [...selectedSlides], anchorId: slideAnchor } }
 function reconcileSlideSelection(ids = slideIds()) {
-  if (!ids.includes(activeSlide)) activeSlide = ids[0]
-  if (slideSelectionActive !== activeSlide) {
-    selectedSlides = new Set([activeSlide]); slideAnchor = activeSlide
-  } else {
-    selectedSlides = new Set(ids.filter(id => selectedSlides.has(id)))
-    if (!selectedSlides.size) selectedSlides.add(activeSlide)
-  }
+  const next = reconcilePartSelection(ids, slideSelectionState(), { reset: slideSelectionActive !== activeSlide })
+  activeSlide = next.activeId; selectedSlides = new Set(next.selectedIds); slideAnchor = next.anchorId
   slideSelectionActive = activeSlide
-  if (!ids.includes(slideAnchor)) slideAnchor = activeSlide
 }
 function selectedSlideIds() { reconcileSlideSelection(); return slideIds().filter(id => selectedSlides.has(id)) }
 function setSlideSelection(ids, active = ids[0], anchor = active) {
@@ -410,16 +406,10 @@ function selectSlide(id, event = {}) {
   const ids = slideIds()
   if (presenting || !ids.includes(id)) return
   stopDrag(); reconcileSlideSelection(ids)
-  if (event.shiftKey) {
-    const from = ids.indexOf(slideAnchor), to = ids.indexOf(id)
-    const range = ids.slice(Math.min(from,to), Math.max(from,to)+1)
-    setSlideSelection(event.ctrlKey || event.metaKey ? [...selectedSlides,...range] : range,id,slideAnchor)
-  } else if (event.ctrlKey || event.metaKey) {
-    const next = new Set(selectedSlides)
-    if (next.has(id) && next.size > 1) next.delete(id)
-    else next.add(id)
-    setSlideSelection([...next],next.has(id) ? id : next.has(activeSlide) ? activeSlide : [...next][0],id)
-  } else setSlideSelection([id],id)
+  const next = selectPart(ids, slideSelectionState(), id, {
+    range: !!event.shiftKey, additive: !!(event.ctrlKey || event.metaKey), toggle: !!(event.ctrlKey || event.metaKey),
+  })
+  setSlideSelection(next.selectedIds,next.activeId,next.anchorId)
   render()
   focusActiveSlide()
 }
@@ -440,7 +430,7 @@ function renderObjectList() {
     let button = objectButtons.get(id)
     if (!button) {
       button = document.createElement('button')
-      button.className = 'btn-small'
+      button.className = 'btn-small btn-interior'
       button.dataset.objectId = id
       button.addEventListener('click', event => {
         if (presenting) return
@@ -1115,7 +1105,7 @@ $('delete-slide').addEventListener('click', () => {
     dialog.append(body)
     for (const [label,secondary,action] of [['Cancel',true,()=>{}],['Delete slides',false,remove]]) {
       const button = document.createElement('button')
-      button.className = secondary ? 'btn-small btn-secondary' : 'btn-small'; button.textContent = label
+      button.className = secondary ? 'btn-small btn-interior btn-secondary' : 'btn-small btn-interior'; button.textContent = label
       button.addEventListener('click', () => { dialog.close(); dialog.remove(); action() })
       dialog.append(button)
     }
@@ -2294,7 +2284,7 @@ insertPickers = mountInsertPickers({ root, shapes: [...shapeCatalog.values()], r
   log: error => console.error('Slides insertion failed:',error),
 })
 if (typeof options.onShare === 'function') {
-  const button = document.createElement('button'); button.className = 'btn btn-small'
+  const button = document.createElement('button'); button.className = 'btn btn-small btn-interior'
   button.textContent = 'Share'; button.title = 'Share this presentation'; button.dataset.control = 'share'
   button.addEventListener('click', async () => {
     if (button.disabled) return

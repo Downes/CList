@@ -17,14 +17,14 @@ function createCollabTitleView(doc = document, ui = window.CList.ui.view) {
             hide(); warning.style.display = 'block';
             const text = doc.createElement('span'); text.textContent = 'Document already exists. '; warning.appendChild(text);
             if (hasContent) { const strong = doc.createElement('strong'); strong.textContent = 'Your current content will be lost. '; warning.appendChild(strong); }
-            const button = doc.createElement('button'); button.id = 'collab-load-existing'; button.className = 'btn btn-small'; button.textContent = 'Load it';
+            const button = doc.createElement('button'); button.id = 'collab-load-existing'; button.className = 'btn-small btn-interior'; button.textContent = 'Load it';
             button.onclick = () => { if (alive() && button.parentNode === warning) return load(); }; warning.appendChild(button);
         },
         normalize(value) { input.value = value; if (title) title.textContent = value; },
         error(error, retry) {
             console.error('Collab title action failed:', error); hide(); warning.style.display = 'block'; warning.classList.add('error-message');
             const text = doc.createElement('span'); text.textContent = error.message || String(error); warning.appendChild(text);
-            const button = doc.createElement('button'); button.className = 'btn btn-small'; button.textContent = 'Retry';
+            const button = doc.createElement('button'); button.className = 'btn-small btn-interior'; button.textContent = 'Retry';
             button.onclick = () => { if (alive() && button.parentNode === warning) return retry(); }; warning.appendChild(button);
         }
     };

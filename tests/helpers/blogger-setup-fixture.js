@@ -39,10 +39,10 @@ const bloggerSetupCases = [
         }
         const f = bloggerSetupFixture(); await f.save(); check(JSON.parse(f.account.records.get('123456').slice(10)).title === '123456', 'original title fallback'); f.dispose();
     }],
-    ['setup help preserves origin and safe links using real DOM controls', async check => {
+    ['setup fields remain without duplicate inline setup help', async check => {
         const f = bloggerSetupFixture();
-        check(f.root.querySelector('code').textContent === window.location.origin, 'literal current JavaScript origin');
-        const links = f.root.querySelectorAll('a'); check(links.length === 5 && Array.from(links).every(link => link.target === '_blank' && link.rel === 'noopener noreferrer'), 'preserved setup links'); f.dispose();
+        check(!f.root.querySelector('details'), 'setup guide is in the modal Help section');
+        check(!!f.root.querySelector('#blogger-blog-id') && !!f.root.querySelector('#blogger-client-id'), 'connection inputs remain available'); f.dispose();
     }],
     ['Back, new session, remount and changed raw values stop encryption-time writes', async check => {
         for (const mode of ['back', 'session', 'remount', 'input']) {

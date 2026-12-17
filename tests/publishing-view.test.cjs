@@ -95,3 +95,11 @@ test('Post view consumes explicit selection/busy values and callbacks without ap
     assert.equal(f.button('anno').getAttribute('aria-pressed'), 'false');
     assert.deepEqual(selected, ['anno']); assert.ok(f.calls.some(call => call[0] === 'busy' && call[1] === true));
 });
+
+test('Post contains no repeated ORCID choice and delegates without identity options',()=>{
+ const f=panelFixture(),calls=[];
+ const list=f.context.makeWebPageOption((...args)=>calls.push(args));
+ assert.equal(list.querySelector('input'),null);assert.equal(list.querySelector('select'),null);
+ const button=list.querySelector('button');button.listeners.click();assert.equal(calls[0].length,0);
+ list.isConnected=false;button.listeners.click();assert.equal(calls.length,1);
+});

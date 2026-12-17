@@ -10,9 +10,21 @@
         const urlParams = new URLSearchParams(window.location.search);
         const state = urlParams.get('state');
 
-        // OAuth provider callbacks now go to callback.html.
-        // This page handles only kvstore login redirects.
-        window.onload = setLoginCookiesAndUpdateLocalStorage;
+        // Keep the existing kvstore query callback; ORCID uses a signed fragment.
+        window.onload = async () => {
+            const fragment = new URLSearchParams(window.location.hash.slice(1));
+            if (fragment.has('id_token') || (fragment.has('state') && fragment.has('error'))) {
+                try {
+                    await import('./js/services/orcid/orcid_callback.js?v=2026-12-16.5');
+                } catch (error) {
+                    history.replaceState({}, document.title, window.location.pathname);
+                    console.error('[ORCID redirect]', error);
+                    document.getElementById('msg').textContent = 'Could not complete ORCID sign-in. Return to CList and try again.';
+                }
+                return;
+            }
+            setLoginCookiesAndUpdateLocalStorage();
+        };
 
         function getFlaskSiteUrl() {
             const currentUrl = new URL(window.location.href);
@@ -44,6 +56,6 @@
 </head>
 <body>
     <h1>Processing Login...</h1>
-    <p>If this page doesn't close automatically, please close it manually.</p>
+    <p id="msg">If this page doesn't close automatically, please close it manually.</p>
 </body>
 </html>

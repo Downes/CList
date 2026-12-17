@@ -7,9 +7,9 @@ function createCollabComposerView(target, doc = document) {
     const instructions = doc.createElement('p'); instructions.className = 'overlay-instructions'; instructions.textContent = "Create a message to share this link, then Post it to any of your accounts using 'Post'. " + (target.mode === 'edit' ? 'Anyone holding this editing link can edit the document.' : 'This link grants reading access.');
     const textarea = doc.createElement('textarea'); textarea.id = 'collab-share-post-editor-' + ++_collabComposerId;
     const toolbar = doc.createElement('div'); toolbar.className = 'overlay-toolbar';
-    const post = doc.createElement('button'); post.id = 'collab-share-post-btn'; post.className = 'btn btn-small'; post.textContent = 'Post';
-    const cancel = doc.createElement('button'); cancel.id = 'collab-share-close-btn'; cancel.className = 'btn btn-small btn-secondary'; cancel.textContent = 'Cancel';
-    const retry = doc.createElement('button'); retry.className = 'btn btn-small'; retry.textContent = 'Retry rich editor'; retry.hidden = true;
+    const post = doc.createElement('button'); post.id = 'collab-share-post-btn'; post.className = 'btn-small btn-interior'; post.textContent = 'Post';
+    const cancel = doc.createElement('button'); cancel.id = 'collab-share-close-btn'; cancel.className = 'btn-small btn-interior btn-secondary'; cancel.textContent = 'Cancel';
+    const retry = doc.createElement('button'); retry.className = 'btn-small btn-interior'; retry.textContent = 'Retry rich editor'; retry.hidden = true;
     const message = doc.createElement('p'); message.className = 'feed-status-message'; toolbar.append(post,cancel,retry); root.append(instructions,textarea,toolbar,message);
     const alive = () => root.isConnected && root.parentNode === container && doc.getElementById(root.id) === root;
     return {

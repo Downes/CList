@@ -12,6 +12,99 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['Blogger'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your Blogger account",
+                "text": "Use a Google account to create a blog in Blogger. If you already have a blog, sign in to its dashboard.",
+                "links": [
+                    {
+                        "label": "Create or open a Blogger blog",
+                        "url": "https://www.blogger.com/about/"
+                    },
+                    {
+                        "label": "Create a Google account",
+                        "url": "https://accounts.google.com/signup"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. How to set up a Blogger account",
+                "text": "Follow these steps, then return to Account to save the Blog ID, Client ID and blog title.",
+                "links": [],
+                "steps": [
+                    {
+                        "text": "Open your blog. Its dashboard URL contains blogID=XXXXXXXXXX; copy those digits into Blog ID.",
+                        "links": [
+                            {
+                                "label": "Blogger dashboard",
+                                "url": "https://www.blogger.com"
+                            }
+                        ]
+                    },
+                    {
+                        "text": "Create a Google Cloud project.",
+                        "links": [
+                            {
+                                "label": "Create project",
+                                "url": "https://console.cloud.google.com/projectcreate"
+                            }
+                        ]
+                    },
+                    {
+                        "text": "Enable the Blogger API v3 for that project.",
+                        "links": [
+                            {
+                                "label": "Enable Blogger API",
+                                "url": "https://console.cloud.google.com/apis/library/blogger.googleapis.com"
+                            }
+                        ]
+                    },
+                    {
+                        "text": "Create an OAuth client ID for a Web application.",
+                        "links": [
+                            {
+                                "label": "Credentials",
+                                "url": "https://console.cloud.google.com/apis/credentials"
+                            }
+                        ]
+                    },
+                    {
+                        "text": "Under Authorized JavaScript origins, add: {appOrigin}."
+                    },
+                    {
+                        "text": "Copy the Client ID into the Client ID field in Account."
+                    },
+                    {
+                        "text": "Under Test users, add your own Google email address.",
+                        "links": [
+                            {
+                                "label": "Audience",
+                                "url": "https://console.cloud.google.com/auth/audience"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Blog ID", "text": "The Blogger blog ID to publish to."},
+            {"label": "Blog Title", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "Client ID", "text": "The public Google application client ID used to authorize Blogger access."},
+            {"label": "Make public", "text": "Include this account as an Also Known As link in your public DID document. This does not publish its credentials."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new Blogger settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this Blogger account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New Blogger Account", "text": "Create another Blogger account while keeping this form available."},
+        ],
+    },
     type: 'Blogger',
     instanceFromKey: true,
     kvKey: { label: 'Blog ID', placeholder: '1234567890' },

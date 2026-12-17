@@ -7,6 +7,6 @@ let count=0;for(const [name,run] of vm.runInContext('demandLoadingCases',context
 test.after(()=>console.log('Demand loading shared assertions:',count));
 test('production manifest marks selected independent implementations demand-only',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
- assert.deepEqual(groups.filter(group=>group.onDemand).map(group=>group.id),['auth-credentials','auth-post-login','auth-onboarding','admin-settings','identity','migration','public-feeds','public-feed-membership','search-google','search-duckduckgo','search-commons','search-oasis','search-openalex','html-editor','collab-core','latex','slides','annotation-editor','calendar-tools','summarization','translation','chat','editor-sharing']);const plan=context.createFeaturePlan(groups);
- assert.equal(plan.scripts.length,386);assert.equal(plan.foundation.scripts.length,8);assert.equal(plan.forAccountTypes([]).scripts.length,165);
+ assert.deepEqual(groups.filter(group=>group.onDemand).map(group=>group.id),['auth-credentials','auth-post-login','auth-onboarding','admin-settings','identity','orcid-openid','orcid','migration','public-feeds','public-feed-membership','search-google','search-duckduckgo','search-commons','search-oasis','search-openalex','html-editor','collab-core','latex','slides','annotation-editor','calendar-tools','summarization','translation','chat','editor-sharing']);const plan=context.createFeaturePlan(groups);
+ assert.equal(plan.scripts.length,393);assert.equal(plan.foundation.scripts.length,8);assert.equal(plan.forAccountTypes([]).scripts.length,165);
 });

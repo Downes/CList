@@ -3,12 +3,53 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['gRSShopper'] = {
+    accountHelp: {
+        onboarding: {
+            "instance": {"label": "Instance or server URL", "placeholder": "https://your-server.example", "suggestions": []},
+            "create": {
+                "label": "1. Create or access your gRSShopper account",
+                "text": "Choose your gRSShopper site. Open it and use its account-registration option if offered, or ask the site administrator for publishing access. Sites may use different registration and administration routes.",
+                "links": [
+                    {
+                        "label": "Open gRSShopper site",
+                        "path": ""
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Obtain the site’s CList API token from its account/administration settings or from the operator. In Account enter the same site URL, a title, that API Token and desired permissions, then save. There is no verified universal developer-page route for every gRSShopper installation; the site button opens your selected site rather than guessing one.",
+                "links": [
+                    {
+                        "label": "Open site account/administration",
+                        "path": ""
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Site URL", "text": "The base URL of your gRSShopper site."},
+            {"label": "Title", "text": "The name shown for this account in CList menus."},
+            {"label": "API Token", "text": "The gRSShopper credential used for API requests. Keep it private; use the eye control to reveal hidden text."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+        ],
+        create: [
+            {"label": "Add Account", "text": "Save the new gRSShopper settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this gRSShopper account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New gRSShopper Account", "text": "Create another gRSShopper account while keeping this form available."},
+        ],
+    },
     type: 'gRSShopper',
     instanceFromKey: true,
     kvKey: { label: 'Site URL', placeholder: 'https://www.downes.ca' },
     fields: [
         { key: 'title',       label: 'Title',       editable: true, inputType: 'text', placeholder: 'gRSShopper', default: 'gRSShopper' },
-        { key: 'apiToken',    label: 'API Token',   editable: true, inputType: 'text', placeholder: 'Your gRSShopper CList API token', default: '' },
+        { key: 'apiToken',    label: 'API Token',   editable: true, inputType: 'password', placeholder: 'Your gRSShopper CList API token', default: '' },
         { key: 'permissions', label: 'Permissions', editable: true, inputType: 'text', placeholder: 'rw', default: 'rw' },
     ]
 };

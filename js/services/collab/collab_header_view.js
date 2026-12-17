@@ -2,7 +2,7 @@ function createCollabHeaderView(menu, doc = document) {
     menu.innerHTML = '';
     const node = (tag, id) => { const element = doc.createElement(tag); element.id = id; return element; };
     const picker = node('div', 'collab-doc-picker'), input = node('input', 'collab-doc-id'); input.type = 'hidden';
-    const button = (id, text, title) => { const element = node('button', id); element.className = 'btn btn-small'; element.textContent = text; element.title = title; return element; };
+    const button = (id, text, title) => { const element = node('button', id); element.className = 'btn-small btn-interior'; element.textContent = text; element.title = title; return element; };
     const share = button('collab-invite-btn', 'Share', 'Share this document');
     const annotate = button('collab-annotate-btn', 'Annotate', 'Annotate this document');
     picker.append(input, share, annotate);

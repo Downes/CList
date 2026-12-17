@@ -123,24 +123,26 @@
         } : null,
         loadLatex: async current => {
             if (!await window.CList.startup.ensureGroups(['latex'],current) || !current()) throw new Error('The reading request expired.')
-            return {createReader:(element,{document:doc,current:owned})=>createLatexReaderController({
-                text:doc.getText('latex-source'),current:owned,
-                compile:async (source,isCurrent)=>{
-                    if (!isCurrent()) throw new Error('The reading request expired.')
-                    const session=readerSession()
-                    if (!session.token) throw new Error('Log in to CList to render the PDF. You can still read the shared source.')
-                    return compileLatexSource({url:'https://texcompile.mooc.ca/compile',token:session.token,source},{fetch})
-                },
-                url:blob=>URL.createObjectURL(blob),revoke:url=>URL.revokeObjectURL(url),
-                log:error=>console.error('Could not render shared LaTeX:',error)
-            },createLatexReaderView(element))}
+            const {createLatexProjectReader}=await import('../../editors/latex/latex_project_reader.mjs?v=2026-12-17.18')
+            const compile=async (source,isCurrent)=>{
+                if(!isCurrent())throw new Error('The reading request expired.')
+                const session=readerSession()
+                if(!session.token)throw new Error('Log in to CList to export a PDF. You can still read the shared source.')
+                return compileLatexSource({url:'https://texcompile.mooc.ca/compile',token:session.token,
+                    ...(typeof source==='string'?{source}:{project:source})},{fetch})
+            }
+            return {waitForSync:true,createReader:(element,{document:doc,current:owned,Y})=>{
+                const operations={current:owned,compile,url:blob=>URL.createObjectURL(blob),revoke:url=>URL.revokeObjectURL(url),log:error=>console.error('Could not render shared LaTeX:',error)}
+                return createLatexProjectReader({document:doc,Y,element,...operations,createPdfReader:createLatexReaderController,createPdfView:createLatexReaderView})
+                    || createLatexReaderController({...operations,text:doc.getText('latex-source')},createLatexReaderView(element))
+            }}
         },
         loadSlides: async () => {
-            const cssUrl = new URL('slides/clist-slides-poc/dist-embed/editor.css?v=2026-12-12.5', document.baseURI).href
+            const cssUrl = new URL('slides/clist-slides-poc/dist-embed/editor.css?v=2026-12-17.10', document.baseURI).href
             if (![...document.querySelectorAll('link[rel="stylesheet"]')].some(link => link.href === cssUrl)) {
                 const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = cssUrl; document.head.append(link)
             }
-            return import('../../../slides/clist-slides-poc/dist-embed/editor.js?v=2026-12-12.5')
+            return import('../../../slides/clist-slides-poc/dist-embed/editor.js?v=2026-12-17.10')
         }, capture:()=>captureReaderSurface('shared-document')
     })
 

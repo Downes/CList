@@ -4,10 +4,10 @@
 async function prepareLocalFile(request, deps) {
     const { handler, page, references, title, editor } = request;
     const raw = typeof handler?.getFileContent === 'function' || !!handler?.fileExtension || (page?.kind === 'file' && !references.length);
-    let value, nativeType = null;
+    let value, nativeType = null, nativeName;
     if (typeof handler?.getFileContent === 'function') {
         const native = await handler.getFileContent();
-        value = native.value; nativeType = native.type;
+        value = native.value; nativeType = native.type; nativeName = native.name;
     } else if (raw) value = await handler.getContent();
     else {
         const content = await handler.getContent();
@@ -17,7 +17,9 @@ async function prepareLocalFile(request, deps) {
     }
     if (value == null) return null;
     if (typeof value !== 'string') throw new Error('The editor did not return text content.');
-    const name = nativeType ? (page?.kind === 'file' ? page.title : 'annotation.json')
+    const nativeExtension=nativeName?.match(/\.[^.]+$/)?.[0]?.toLowerCase();
+    const savedNativeName=nativeExtension&&page?.kind==='file'&&page.title?.toLowerCase().endsWith(nativeExtension)?page.title:nativeName;
+    const name = nativeType ? (savedNativeName || (page?.kind === 'file' ? page.title : 'annotation.json'))
         : handler?.fileExtension ? (page?.kind === 'file' ? page.title : 'presentation.' + handler.fileExtension)
             : raw ? page.title : undefined;
     const mimeType = nativeType || (raw ? handler?.contentTypes?.[0] || 'text/plain' : 'text/html');

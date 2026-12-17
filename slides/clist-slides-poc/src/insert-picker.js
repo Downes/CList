@@ -16,7 +16,7 @@ export function mountInsertPickers(deps) {
     const body = node('div', undefined, 'clist-slides slide-insert-picker')
     const heading = node('h2', title), content = node('div'), feedback = node('p'), actions = node('div', undefined, 'slide-picker-actions')
     feedback.setAttribute('role','status'); feedback.dataset.control = 'picker-feedback'
-    const close = node('button', 'Cancel', 'btn-small btn-secondary'); close.title = 'Cancel insertion'
+    const close = node('button', 'Cancel', 'btn-small btn-interior btn-secondary'); close.title = 'Cancel insertion'
     body.append(heading, content, feedback, actions); actions.append(close)
     const modal = deps.openModal(body); opened = modal
     const current = () => !disposed && generation === id && target() && modal.current()
@@ -47,7 +47,7 @@ export function mountInsertPickers(deps) {
   }
   function image() {
     const view = dialog('Insert image'), sources = node('div',undefined,'slide-picker-actions')
-    const upload = node('button','Choose image file','btn-small'), library = node('button','Image libraries','btn-small btn-secondary')
+    const upload = node('button','Choose image file','btn-small btn-interior'), library = node('button','Image libraries','btn-small btn-interior btn-secondary')
     upload.title = 'Choose a PNG, JPEG, GIF or WebP image'; library.disabled = true; library.title = 'Image libraries are not available yet'
     const file = node('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/gif,image/webp'; file.hidden = true; file.dataset.control = 'picker-file'
     const libraryNote = node('p','Image library connections can be added here in the future.')
@@ -55,7 +55,7 @@ export function mountInsertPickers(deps) {
     const preview=node('div',undefined,'slide-image-preview'),fields=node('div',undefined,'slide-image-fields')
     preview.hidden=fields.hidden=true
     const altLabel=node('label','Description (alt text)'),alt=node('input');alt.type='text';alt.maxLength=2000;alt.dataset.control='picker-alt';altLabel.append(alt);fields.append(altLabel)
-    const insert=node('button','Insert image','btn-small'),adjust=node('button','Adjust crop','btn-small')
+    const insert=node('button','Insert image','btn-small btn-interior'),adjust=node('button','Adjust crop','btn-small btn-interior')
     insert.title='Insert this image';insert.disabled=true;insert.dataset.control='picker-insert'
     adjust.title='Adjust the crop rectangle';adjust.hidden=true;adjust.dataset.control='picker-adjust-crop'
     view.actions.insertBefore(insert,view.actions.firstElementChild);view.actions.insertBefore(adjust,insert)

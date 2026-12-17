@@ -27,8 +27,8 @@ export function mountSlideLinkPicker(deps) {
       const tabLabel=document.createElement('label'),newTab=document.createElement('input');newTab.type='checkbox';newTab.checked=captured.values.newTab;newTab.dataset.linkField='newTab';tabLabel.append(newTab,document.createTextNode('Open in new tab'));body.append(tabLabel)
       const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.dataset.control='link-feedback';body.append(feedback)
       const actions=document.createElement('div');actions.className='slide-picker-actions'
-      const submit=document.createElement('button');submit.type='submit';submit.className='btn-small';submit.textContent='Apply link';submit.title='Apply link';submit.dataset.control='submit-link'
-      const cancel=document.createElement('button');cancel.type='button';cancel.className='btn-small btn-secondary';cancel.textContent='Cancel';cancel.title='Cancel link editing';cancel.dataset.control='cancel-link-dialog';actions.append(submit,cancel);body.append(actions)
+      const submit=document.createElement('button');submit.type='submit';submit.className='btn-small btn-interior';submit.textContent='Apply link';submit.title='Apply link';submit.dataset.control='submit-link'
+      const cancel=document.createElement('button');cancel.type='button';cancel.className='btn-small btn-interior btn-secondary';cancel.textContent='Cancel';cancel.title='Cancel link editing';cancel.dataset.control='cancel-link-dialog';actions.append(submit,cancel);body.append(actions)
       const modal=deps.openModal(body);opened=modal;let busy=false
       const current=()=>!disposed&&serial===generation&&modal.current()&&captured.current()
       body.addEventListener('submit',event=>{

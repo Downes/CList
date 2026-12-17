@@ -57,17 +57,17 @@ function mountMigrationControls(root) {
     form.innerHTML = `
             <div id="migrate-step-1">
                 <div style="margin:0.6em 0;">
-                    <label style="display:block; font-size:0.85em; color:#555; margin-bottom:0.2em;">Destination server URL</label>
+                    <label>Destination server URL</label>
                     <input type="text" id="migrate-new-url" value="https://kvstore.mooc.ca"
                         style="width:100%; box-sizing:border-box; padding:0.35em 0.5em; font-size:0.9em; border:1px solid #ccc; border-radius:4px;">
                 </div>
                 <div style="margin:0.6em 0;">
-                    <label style="display:block; font-size:0.85em; color:#555; margin-bottom:0.2em;">Username on destination server</label>
+                    <label>Username on destination server</label>
                     <input type="text" id="migrate-new-username" placeholder="username"
                         style="width:100%; box-sizing:border-box; padding:0.35em 0.5em; font-size:0.9em; border:1px solid #ccc; border-radius:4px;">
                 </div>
                 <div style="margin:0.6em 0;">
-                    <label style="display:block; font-size:0.85em; color:#555; margin-bottom:0.2em;">Password on destination server</label>
+                    <label>Password on destination server</label>
                     <input type="password" id="migrate-new-password" placeholder="password"
                         style="width:100%; box-sizing:border-box; padding:0.35em 0.5em; font-size:0.9em; border:1px solid #ccc; border-radius:4px;">
                 </div>

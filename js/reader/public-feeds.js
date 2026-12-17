@@ -15,6 +15,49 @@
 (function () {
     window.CList.schemas = window.CList.schemas || {};
     window.CList.schemas.PublicFeed = {
+    accountHelp: {
+        onboarding: {
+            "instance": {"label": "Instance or server URL", "placeholder": "https://your-server.example", "suggestions": []},
+            "create": {
+                "label": "1. Create or access your PublicFeed account",
+                "text": "Choose the server hosting a public feed collection. Public reading normally does not require a new remote account; confirm that the collection is actually public.",
+                "links": [
+                    {
+                        "label": "Open collection service",
+                        "path": ""
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "From the service or its operator, obtain the collection service URL and collection identifier. In Account select or enter that collection, give it a title and save. This adds a CList connection to the collection; it does not register a remote user.",
+                "links": [
+                    {
+                        "label": "Find public collections",
+                        "path": ""
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Account Name", "text": "The saved name of this public feed collection."},
+            {"label": "Title", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "Collection Service URL", "text": "The LocalRSS service endpoint hosting this feed collection."},
+            {"label": "Collection", "text": "The identifier of the public collection on the collection service."},
+        ],
+        create: [
+            {"label": "Collection", "text": "Select or edit the feed collection using the collection controls."},
+            {"label": "Add Account", "text": "Save the new PublicFeed settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this PublicFeed account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New PublicFeed Account", "text": "Create another PublicFeed account while keeping this form available."},
+        ],
+    },
         type: 'PublicFeed',
         instanceFromKey: true,
         kvKey: { label: 'Account Name', placeholder: 'Public collection' },

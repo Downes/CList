@@ -31,8 +31,8 @@ window.CList.ui.adminSettings={
     },
     picker(apps,select,{desktop=false,back}={}){
         const root=document.createElement('div');root.className='kvcontainer';
-        const title=document.createElement('h2');title.textContent='App Settings';root.appendChild(title);
-        const close=document.createElement('button');close.className='btn-small btn-secondary';close.textContent=desktop?'Close':'Back';close.onclick=back;root.appendChild(close);
+        const title=document.createElement('h2');title.textContent='App Settings';if(desktop)title.className='modal-source-title';root.appendChild(title);
+        if(!desktop){const close=document.createElement('button');close.className='btn-small btn-secondary';close.textContent='← Back';close.onclick=back;root.appendChild(close);}
         const body=document.createElement('div');if(desktop)body.style.cssText='display:flex;gap:24px;min-height:0;overflow:auto;';
         const nav=document.createElement('div'),detail=document.createElement('div');detail.id=desktop?'app-settings-modal-detail':'app-settings-detail';
         const p=document.createElement('p');p.textContent='Pick an app to view or change its admin-editable settings.';detail.appendChild(p);

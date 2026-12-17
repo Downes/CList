@@ -139,3 +139,13 @@ do not create progress reports or publish logs merely to document an integration
 - Appropriate Node checks pass; user fixture/manual/live evidence stated accurately.
 - Update service integration, startup and testing guidance only where behavior changes.
   Keep further optimization separate until deployed-phone evidence justifies it.
+
+
+Account modal help belongs in accountHelp on the schema in the owning account-type
+module, alongside its fields. The shared account form only renders supplied help.
+Keep help registration metadata-only and in the existing service readiness group;
+never load all services to build help. Proxyp's account registration is now in
+js/services/proxyp/proxyp_account.js under the type-scoped proxyp-account group,
+excluded from foundation and guest runtime.
+
+New-account setup guides are accountHelp.onboarding metadata in the same service module. The common renderer prepares registration/settings links locally after explicit instance selection; it must not fetch suggested instances or load additional service modules just to display Help. The two stages cover remote account creation/access and obtaining the values needed by the existing CList setup.

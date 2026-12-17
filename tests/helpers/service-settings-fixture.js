@@ -21,7 +21,7 @@ async function serviceSettingsFixture({local=false,disabledTypes=[]}={}) {
         root.appendChild(createServicePreferencesPanel(()=>root.isConnected));return root;
     }
     let root=panel();await foundationFlush();
-    const button=label=>Array.from(root.querySelectorAll('button')).find(node=>node.textContent.startsWith(label));
+    const button=label=>Array.from(root.querySelectorAll('button')).find(node=>node.title==='Enable '+label||node.title==='Disable '+label||node.title===label+': Unavailable'||node.textContent.startsWith(label));
     return {...f,writes,reads,choices,behavior,button,
         root:()=>root,text:()=>root.textContent,
         click:label=>button(label)?.onclick(),
@@ -34,9 +34,9 @@ const serviceSettingsCases=[
     ['initial controls render restored flags without writes in either store mode',async check=>{
         for(const local of [false,true]){
             const f=await serviceSettingsFixture({local,disabledTypes:['Bluesky']});
-            check(f.button('Mastodon').textContent==='Mastodon: Enabled'&&f.button('Bluesky').textContent==='Bluesky: Disabled','Restored flags');
+            check(f.button('Mastodon').getAttribute('aria-pressed')==='true'&&f.button('Bluesky').getAttribute('aria-pressed')==='false','Restored flags');
             check(f.writes.length===0&&!f.button('Mastodon').disabled,'No initialization write');
-            check(f.button('Mastodon').className==='btn-small','Shared text button pattern');f.dispose();
+            check(f.button('Mastodon').className==='btn-small account-button','Shared text button pattern');f.dispose();
         }
     }],
     ['disable saves one encrypted flag, adopts policy and preserves account data',async check=>{
@@ -47,7 +47,7 @@ const serviceSettingsCases=[
         check(!old.current()&&!f.C.serviceAccess.capture('Mastodon').current(),'Runtime authorization disabled');
         check(JSON.stringify(f.C.accounts)===account,'All accounts retained');
         check(availableServiceAccounts(f.C.accounts).length===0,'Action choices omit disabled account');
-        check(f.button('Mastodon').textContent==='Mastodon: Disabled'&&f.choices.length===2,'View and existing choice controllers refreshed');
+        check(f.button('Mastodon').getAttribute('aria-pressed')==='false'&&f.choices.length===2,'View and existing choice controllers refreshed');
         check(!JSON.stringify(f.C.state.servicePreferences).includes('test:')&&!JSON.stringify(f.C.state.servicePreferences).includes('mock-key'),'Presentation state excludes ciphertext and key');f.dispose();
     }],
     ['missing metadata uses add-if-absent and never stores an account record',async check=>{
@@ -76,7 +76,7 @@ const serviceSettingsCases=[
         const f=await serviceSettingsFixture(),gate=foundationGate(),old=f.C.serviceAccess.capture('Mastodon');
         f.behavior.write=()=>gate.promise;const pending=f.click('Mastodon');await foundationFlush();
         check(f.writes.length===1,'Write dispatched once');await f.rebuild();gate.resolve();await pending;
-        check(f.button('Mastodon').textContent==='Mastodon: Disabled'&&!old.current(),'Original scope adopts accepted policy into replacement view');
+        check(f.button('Mastodon').getAttribute('aria-pressed')==='false'&&!old.current(),'Original scope adopts accepted policy into replacement view');
         f.behavior.write=null;await f.click('Mastodon');
         check(!old.current()&&f.C.serviceAccess.capture('Mastodon').current(),'Only a new operation is authorized after re-enable');f.dispose();
     }],
@@ -92,7 +92,7 @@ const serviceSettingsCases=[
         check(f.button('Check saved change')&&f.button('Bluesky').disabled,'Uncertainty locks further changes');
         check(serviceTypePreferenceSnapshot().phase==='failed'&&!f.C.serviceAccess.capture('Bluesky').current(),'Unknown saved policy fails closed');
         await f.rebuild();await f.click('Check saved change');
-        check(f.writes.length===1&&f.button('Mastodon').textContent==='Mastodon: Disabled','Read-only verification adopts accepted record');
+        check(f.writes.length===1&&f.button('Mastodon').getAttribute('aria-pressed')==='false','Read-only verification adopts accepted record');
         check(!f.button('Bluesky').disabled,'Confirmed receipt releases lock');f.dispose();
     }],
     ['ciphertext mismatch never becomes permission to repeat an uncertain write',async check=>{

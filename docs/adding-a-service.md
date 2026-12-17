@@ -776,3 +776,174 @@ To make an audited service's loading account-aware:
 See [Startup sequence](startup.md) and [Selective loading](selective-loading.md) for the
 full mechanism and the history of services audited so far.
 
+## LocalRSS selective loading checkpoint (2026-12-07)
+
+Personal LOCALRSS joins the shared service-preference list and thirteen-file optional
+manifest group. PublicFeed remains independent: both use policy-neutral
+`localrss_shared.js` for auth headers, without loading personal LocalRSS modules.
+Shared core filtering/guards control availability; service code captures those guards
+for local/hosted resolution, rows, Options, OPML and shared collection operations.
+Disabled personal subscriptions are omitted from collection choices; existing account
+management remains available. Public metadata requests remain independent.
+
+Accepted OPML/database and partial membership receipts stay private to operations;
+expired operations cannot reconcile into replacement UI or automatically replay writes.
+No stored account shape changes. This does not cancel already dispatched requests.
+Manifest380/foundation15, common325; all128 seven-service profile/order combinations
+pass Node. See [testing](testing.md) for separate automated and pending user evidence.
+
+## Hypothesis optional service and discovered reads (2026-12-07)
+
+The existing two-file Hypothesis group is account-aware and uses the shared Services
+policy/controller. Unconfigured/disabled startup omits it. Followed identities can
+supply transient Hypothesis pseudo-accounts without a saved account; explicit annotation
+reads/count checks use `ensureAnnotationReadService` and the existing startup loader
+for that independent reason. It captures original service/session/caller ownership,
+checks before/after loading and rejects disabled/expired reads. No new loader/cache.
+
+Combined annotation-source choices filter configured and discovered Hypothesis sources
+through shared policy; native sources remain available. Raw profile, own/followed-user
+DID discovery, search/feed/count and Create boundaries capture policy before requests.
+Read inputs/credentials are detached before awaits, with original lifetime checks before
+new requests and before returning data. Expiry propagates to existing callers; accepted
+Create results retain private permissions and receipts without a post-write rejection.
+The existing convergent annotation workflow retains its original service guard across
+targets, preserving accepted targets and stopping later writes.
+
+Shared native/identity discovery remains independent of Hypothesis's runtime module;
+no dispatched request is cancelled. No stored account/reference/publication shape change,
+new reader registry handler, automatic write retry, live authentication or performance
+guarantee. Current manifest381/foundation15/common314,1024 profile combinations checked.
+See testing documents for541 focused Node tests and pending38-check user fixture.
+
+## AI loading and permission-based capabilities (2026-12-07)
+
+The common `ai-entry` group retains chatgpt.js schema, loader metadata and lazy entry
+functions. Four template request/form/view modules are account-aware in ai-assistant;
+configured AI accounts load them at startup, while explicit generation can load them
+through shared ensureGroups even when a legacy permission-bearing account has another
+type. No parallel script loader. The explicit entry captures its original source/
+service lifetime before loading; template generation/form ownership also carries it.
+
+Core AI Services policy blocks template, summary and translation requests. Permission
+letters g/z/t retain their separate selection meanings; disabled audited account types
+are excluded from shared permission lookup. Existing account/flag defaults are retained;
+loading code does not send content. All requests require their existing invocation.
+Summary/translation modules remain common because reader controls depend on their
+entry functions and permission-bearing accounts need not have type AI. Their later
+code-omission boundary belongs to S10, not a misleading account-only group tag.
+
+Original service guards stop template continuations, summary delivery and translation
+follow-up requests after disable/re-enable; old form/output callbacks do not revive.
+The translation preference is independent and retained. Already dispatched requests
+may still complete/bill remotely; no automatic replay/cancellation claim. No account
+shape, credential storage format, AI prompt/model or persisted preference migration.
+Manifest381/foundation15/common310;2048 profiles checked. See testing for591 focused
+Node results and pending28-check browser fixture; no live provider calls performed.
+
+## Independent bin groups and JSONBin policy (2026-12-07)
+
+Former bins group is split into jsonbin/gist/zero-bin/clistbin, each retaining its
+existing storage-account-data prerequisite and script order. Only jsonbin currently
+has accountType metadata; other providers remain eager until individually audited.
+JSONBin uses the shared Services switch, account filtering and access generations.
+Direct create/update/delete assert policy before HTTP; accepted results are not
+rejected solely because policy changes after dispatch.
+
+Collection workflows now apply their existing original captureService guards to bin
+adapters as well as social publishers before writes after flattening. Standalone page
+controller captures the original destination policy before asynchronous content/key/
+choice stages and supplies it to the DOM-free workflow through optional captureService.
+CListWebPageDependencies documents that transient dependency; no stored data changes.
+Accepted publication and metadata failure remain separate outcomes.
+
+My Pages deletion captures the original service lifetime before target validation and
+asserts it before remote deletion. Definite rejections do not set uncertain-write locks.
+Accepted-delete metadata-only recovery remains possible without repeating remote delete.
+Saved public URL reads/listing remain independent; disabling credentialed service use
+does not erase existing pages/accounts. No dispatched HTTP cancellation or automatic
+write retry. Manifest381/foundation15/common309;4096 profiles checked. See testing for
+679 focused Node results and pending24-check user fixture, not live-service evidence.
+
+## CListBin default metadata and optional transport (2026-12-07)
+
+CListBin's one-file group is account-aware and uses the shared Services policy,
+filtering and original bin-workflow guards. Its default account descriptor factory
+moves to common post-login.js: login can prepare existing default record metadata
+before optional adapter evaluation. The descriptor shape and add-if-absent setup
+protocol remain unchanged; preparing metadata does not contact a CListBin endpoint.
+
+Raw create/update/delete assert policy before HTTP and retain accepted results.
+Local-entry publishing captures its original CListBin lifetime before asynchronous
+account/key/blob reads and passes it into the shared page workflow. Catalogue fallback
+selection respects disabled CListBin policy, and collection completion carries its
+original catalogue guard instead of adopting a re-enabled session later.
+
+CListBin catalogue transport and private last-operation receipt move from collections.js
+into clistbin.js; the group explicitly depends on collections for shared OPML/AP
+serializers. Capture original policy/account before reads, assert between OPML,
+ActivityPub and encrypted metadata writes, retain accepted per-resource results before
+later checks, and attach catalogReceipt on errors. This is a transient last-operation
+receipt, not durable recovery or cancellation of already dispatched writes. Existing
+catalogue concurrency/remote comparison behavior is unchanged; no automatic retry added.
+Saved public URL listing/reads and accepted-delete metadata-only recovery remain
+independent of new credentialed writes. No persisted shape changes. All bin providers
+now have independent account-aware groups. Current381/foundation15/common306;
+32768 profiles checked. See testing for separate Node/user/live evidence.
+
+
+## Account modal content and help ownership
+
+Define account fields and accountHelp metadata in the service's own schema module
+(for example js/services/orcid/orcid_account.js). CListAccountHelp has fields,
+create and edit arrays of {label,text} explanations. Include service-specific setup
+controls and options, not just generic saved fields. Help is static presentation
+metadata: never include entered values, tokens or credentials. Service-specific
+modal actions and views stay in the same service directory.
+
+The common createAccountModalView/account panel owns placement, navigation, draft
+lifetime and nested return behaviour. createAccountHelpView renders the supplied
+strings literally; it does not infer descriptions or dispatch by service type.
+The service module registers help with its schema on its existing loading path;
+do not preload other services to build Help. Proxyp now uses the type-scoped
+proxyp-account group and js/services/proxyp/proxyp_account.js, rather than kvstore.js.
+
+
+### New-account onboarding Help
+
+Each built-in schema now supplies accountHelp.onboarding with create and connect
+stages ({label,text,links}), plus optional instance {label,placeholder,suggestions}.
+Each link has a label and exactly one of url (an absolute web URL) or path (relative
+to the confirmed instance). Suggestions are service-owned {label,value} hints, not
+availability guarantees. Do not infer signup, developer or token routes in shared
+code. If no standard remote registration exists, explain access/operator requirements
+and label the instance-home button accurately. Never invent a registration page.
+
+Stage one explains creating/accessing the remote account; stage two explains where
+to obtain each connection value and which existing CList setup action uses it.
+Keep application registration distinct from a personal service account. Link to
+credential/developer settings where known. Account creation remains on the external
+service: Help does not create accounts, authenticate, fetch pages or submit secrets.
+Text may use {appOrigin} for the current CList origin in callback instructions.
+
+The shared view renders stages before field/action reference text. Instance-based
+links are absent until the user enters/selects a server and chooses Use this instance.
+Editing the address removes old links. Only HTTP/HTTPS addresses without embedded
+credentials are accepted; instance-relative links cannot switch to another origin.
+Help retains its selected instance while switching modal sections. This selection
+prepares documentation links only; it does not overwrite an unfinished account form.
+
+Onboarding stages may supply an ordered steps array of {text,links?}. Use this for service-specific setup sequences, such as Blogger’s seven Google Cloud/dashboard steps. Keep the sequence in the schema module and remove duplicate inline help dropdowns from the service form. {appOrigin} resolves at display time, so instructions use the current hosted/local CList origin.
+
+
+### Consolidating existing setup guidance
+
+Keep remote-registration, credential-generation and developer/callback instructions
+in the service's accountHelp.onboarding. Remove duplicate explanatory dropdowns or
+paragraphs from account entry forms after preserving their steps and reference links.
+Do not remove details sections containing actual manual fields, advanced options or
+administration actions, and do not move runtime errors/recovery messages into static
+Help. Preserve deliberately separate action dialogues: ORCID's dedicated Sign in /
+edit on ORCID retains its requested guidance; ordinary ORCID forms use New Account
+Help for those instructions. No changes to OAuth handlers or registration operations
+are needed just to relocate guidance.

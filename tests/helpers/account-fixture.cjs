@@ -11,7 +11,18 @@ class Element {
         this.style = {}; this.dataset = {}; this.listeners = {}; this.value = '';
         this.disabled = false; this.isConnected = true;
     }
+    get classList() {
+        if(this._classList)return this._classList;
+        const contains=name=>(this.className||'').split(' ').includes(name);
+        const add=(...names)=>{this.className=[...new Set((this.className||'').split(' ').filter(Boolean).concat(names))].join(' ');};
+        const remove=(...names)=>{this.className=(this.className||'').split(' ').filter(value=>!names.includes(value)).join(' ');};
+        return {contains,add,remove,toggle:(name,force)=>{const enabled=force===undefined?!contains(name):force;enabled?add(name):remove(name);return enabled;}};
+    }
+    set classList(value) { this._classList=value; }
+    closest(selector) { for (let node=this;node;node=node.parentNode) if(selector.startsWith('#') && node.id===selector.slice(1))return node;return null; }
+    replaceWith(node) { const parent=this.parentNode;if(parent){parent.insertBefore(node,this);this.remove();} }
     appendChild(child) { child.remove(); child.parentNode = this; this.children.push(child); return child; }
+    replaceChildren(...children) { for(const child of [...this.children])child.remove(); this.text="";this.append(...children); }
     append(...children) { children.forEach(child => this.appendChild(child)); }
     remove() {
         if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(child => child !== this);
@@ -77,6 +88,7 @@ function fixture({ panel = false } = {}) {
             remove: async key => { if (failWrite) throw Error('delete offline'); writes.push(['remove', key]); records.delete(key); },
         } },
     };
+    const body=new Element('body'), modals=[];
     const sandbox = {
         window: { CList: cList }, console: { error() {}, log() {}, warn() {} }, structuredClone, URL,
         getSiteSpecificCookie: () => 'token', getEncKey: async () => 'key',
@@ -86,7 +98,8 @@ function fixture({ panel = false } = {}) {
         fetch: async () => { throw Error('unexpected network request'); },
     };
     if (panel) Object.assign(sandbox, {
-        document: { createElement: tag => new Element(tag) },
+        document: { body, getElementById: id => body.querySelector('#'+id), createElement: tag => new Element(tag) },
+        showModal: (content, options) => { const modal=new Element();modal.id='generic-modal';modal.options=options;modal.appendChild(content);body.appendChild(modal);modals.push(modal); },
         history: { pushState: value => history.push(value) }, confirm: () => true,
         showErrorModal: (message, options) => errors.push({ message, ...options }),
         showStatusMessage: message => messages.push(message),
@@ -95,11 +108,13 @@ function fixture({ panel = false } = {}) {
         },
         populatePostOptions() {}, populateReadAccountList() {}, updateUIVisibility() {},
     });
+    if(panel)sandbox.showStackedModal=(content,options)=>{const modal=new Element();modal.id='generic-modal-stacked';modal.options=options;modal.appendChild(content);body.appendChild(modal);modals.push(modal);};
     const ctx = vm.createContext(sandbox);
     const load = name => vm.runInContext(source(name), ctx, { filename: name });
     load('service-catalog.js');
     load('service-preferences-state.js'); load('service-preferences-workflow.js'); load('account-state.js');
     if (panel) { load('oauth_callback.js'); load('account-reauthorization.js'); load('account-form.js'); load('account-panel.js'); }
+    if(panel){const create=ctx.kvstoreAccountsPanel;ctx.kvstoreAccountsPanel=options=>{const root=create(options);body.appendChild(root);return root;};}
     const session = { storeUrl: cList.config.flaskSiteUrl, token: 'token', encKey: 'key' };
     const add = (key, data) => records.set(key, 'encrypted:' + JSON.stringify(data));
     const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -112,7 +127,7 @@ function fixture({ panel = false } = {}) {
                 { key: 'permissions', label: 'Permissions', editable: true, default: 'rw' }],
         };
     };
-    return { ctx, cList, records, writes, errors, messages, refreshErrors, history, session, add, load, flush, schema,
+    return { ctx, body, modals, cList, records, writes, errors, messages, refreshErrors, history, session, add, load, flush, schema,
         failList: value => { failList = value; }, failWrite: value => { failWrite = value; } };
 }
 

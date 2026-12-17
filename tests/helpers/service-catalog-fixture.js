@@ -34,7 +34,7 @@ const serviceCatalogCases = [
     }],
     ['excludes unknown, structural and inherited-name types without modifying storage', async check => {
         const f = serviceCatalogFixture();
-        for (const type of ['FutureService','LOCALRSS_FEED','openalex','Substack','ORCID','constructor','__proto__','toString',['Mastodon'],{toString:'Mastodon'}]) f.add('record:'+f.records.size,{type, id:'keep'});
+        for (const type of ['FutureService','LOCALRSS_FEED','openalex','Substack','NotYetORCID','constructor','__proto__','toString',['Mastodon'],{toString:'Mastodon'}]) f.add('record:'+f.records.size,{type, id:'keep'});
         f.add('collection:x',{title:'Collection',items:[]});
         f.add('system:x',{type:'setting',value:'keep'});
         window.CList.schemas.FutureService = {}; // A form alone does not authorize recognition.

@@ -16,3 +16,12 @@ test('real interface startup bridge restores once and preserves compatibility al
  assert.equal(ctx.openLeftPane(),f.refs.left);assert.equal(f.writes.length,1);
  assert.equal(vm.runInContext('mainContent',ctx),f.refs.main);assert.equal(vm.runInContext('readPane',ctx),f.refs.read);
 });
+
+
+test('reader reveal can preserve the left drawer on desktop and mobile',()=>{
+ for(const mobile of [false,true]){
+  const f=ctx.panesFixture();f.mobile(mobile);f.controller.open('left');f.geometry.readWidth=0;f.closed.length=0;
+  f.controller.reveal('read',{preserveLeft:true});
+  assert.equal(f.state().leftOpen,true);assert.equal(f.state().surface,'read');assert.equal(f.closed.includes('left'),false);
+ }
+});

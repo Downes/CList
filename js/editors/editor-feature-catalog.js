@@ -25,7 +25,7 @@ for (const [key, group, label, icon, contentTypes, requiresRegistration] of [
     ['texteditor','editor-framework','Text','notes',['text/plain'],false],
     ['tinymce','html-editor','HTML (TinyMCE)','web',['text/html'],false],
     ['collab','collab-core','Collab','group',['text/html'],true],
-    ['latex','latex','LaTeX','functions',['text/plain'],true],
+    ['latex','latex','LaTeX','functions',['text/plain','application/vnd.clist.latex-project+json'],true],
     ['slides','slides','Slides','slideshow',['application/vnd.clist.slides+json','application/vnd.clist.slide-layout+json','application/vnd.openxmlformats-officedocument.presentationml.presentation'],false],
     ['annotate-edit','annotation-editor','Annotate','edit',['text/plain','text/html','application/vnd.clist.annotation+json'],false],
     ['collection','collections','Collection','playlist_add',[],false],

@@ -10,7 +10,7 @@ export function mountImageHandleMode(root, canChange, changed) {
   group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'Image handle behavior')
   let mode = 'resize', disposed = false
   const buttons = ['resize', 'crop'].map(value => {
-    const button = document.createElement('button'); button.className = 'btn-small'
+    const button = document.createElement('button'); button.className = 'btn-small btn-interior'
     button.textContent = value === 'resize' ? 'Resize' : 'Crop'; button.dataset.imageHandleMode = value
     button.title = value === 'resize' ? 'Handles resize the image' : 'Handles crop the image'
     button.addEventListener('click', () => {
@@ -22,7 +22,7 @@ export function mountImageHandleMode(root, canChange, changed) {
   function render() {
     root.dataset.imageHandleMode = mode
     buttons.forEach(button => { const selected = button.dataset.imageHandleMode === mode
-      button.setAttribute('aria-pressed', String(selected)); button.className = selected ? 'btn-small' : 'btn-small btn-secondary'
+      button.setAttribute('aria-pressed', String(selected)); button.className = selected ? 'btn-small btn-interior' : 'btn-small btn-interior btn-secondary'
     })
   }
   root.querySelectorAll('.slide-menu-bar')[1].append(group); render()

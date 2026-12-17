@@ -50,7 +50,7 @@ export function mountFindReplace({ root, Y, getDocument, getEntries, jump, trans
   const toolbar = root.querySelector('.slide-menu-right') || root.querySelector('.tools')
   const lower = root.querySelectorAll('.slide-menu-bar')[1] || root.querySelector('.tools')
   const button = document.createElement('button')
-  button.className = 'clist-action-btn btn-small'; button.type = 'button'
+  button.className = 'clist-action-btn btn-small btn-interior'; button.type = 'button'
   button.dataset.control = 'open-find'
   button.title = 'Find and replace across slides (Ctrl/Cmd+F)'
   button.setAttribute('aria-label',button.title)
@@ -83,7 +83,7 @@ export function mountFindReplace({ root, Y, getDocument, getEntries, jump, trans
   let matches = [], current = -1, anchor = null, timer = null, destroyed = false
   function safe(action) { return () => { if (destroyed) return; try { action() } catch (error) { onError(error) } } }
   function action(label,name,run) {
-    const node = document.createElement('button'); node.type = 'button'; node.className = 'btn btn-small'; node.textContent = label; node.title = label; node.dataset.control = name
+    const node = document.createElement('button'); node.type = 'button'; node.className = 'btn btn-small btn-interior'; node.textContent = label; node.title = label; node.dataset.control = name
     node.addEventListener('click',safe(run)); actions.append(node); return node
   }
   function remember(match) { anchor = match ? Y.createRelativePositionFromTypeIndex(match.text,match.start) : null }
@@ -94,7 +94,7 @@ export function mountFindReplace({ root, Y, getDocument, getEntries, jump, trans
     replaceAll.disabled = !matches.some(match=>!match.entry.locked) || !canEdit()
     results.replaceChildren(); results.hidden = !matches.length
     for (const [index,match] of matches.slice(0,100).entries()) {
-      const item = document.createElement('button'); item.type = 'button'; item.className = 'btn btn-small'
+      const item = document.createElement('button'); item.type = 'button'; item.className = 'btn btn-small btn-interior'
       item.textContent = 'Slide '+match.entry.slideNumber+(match.entry.locked ? ' (locked)' : '')+': '+match.snippet
       item.title = item.textContent; item.setAttribute('aria-pressed',String(index===current))
       item.addEventListener('click',safe(()=>{ refresh(); const found=matches.findIndex(m=>m.text===match.text && m.start===match.start); if(found>=0)go(found) }))

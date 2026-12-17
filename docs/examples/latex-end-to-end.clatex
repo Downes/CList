@@ -1,0 +1,29 @@
+{
+  "format": "clist-latex-project-v1",
+  "title": "LaTeX end-to-end check",
+  "project": {
+    "schemaVersion": 1,
+    "mainFileId": "main",
+    "files": [
+      {
+        "id": "main",
+        "path": "main.tex",
+        "source": "\\documentclass{article}\n\\begin{document}\n\\section{Main source}\nThis text comes from main.tex.\nThe included source is section~\\ref{sec:chapter}.\n\\input{chapter}\n\\end{document}\n",
+        "removed": false
+      },
+      {
+        "id": "chapter",
+        "path": "chapter.tex",
+        "source": "\\newpage\n\\section{Included source}\\label{sec:chapter}\nThis text comes from chapter.tex.\nBoth source files belong to the same project.\n",
+        "removed": false
+      },
+      {
+        "id": "removed-notes",
+        "path": "removed-notes.tex",
+        "source": "Recoverable notes. This text must not appear in the PDF.\n",
+        "removed": true
+      }
+    ]
+  },
+  "references": []
+}

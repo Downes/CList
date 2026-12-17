@@ -10,7 +10,7 @@ const zeroBinEnablementCases=[
     ['shared switch filters bin accounts without removing stored data',async check=>{
         const f=await serviceSettingsFixture(),guard=f.C.serviceAccess.capture('0x0');
         f.C.accounts.push({key:'bin',value:JSON.stringify({type:'0x0',permissions:'b',id:'secret'})});
-        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.textContent.startsWith('0x0:')).length===1,'One 0x0 switch');
+        check(Array.from(f.root().querySelectorAll('button')).filter(node=>node.title==='Enable 0x0'||node.title==='Disable 0x0').length===1,'One 0x0 switch');
         await f.click('0x0');check(f.saved().disabledTypes.includes('0x0')&&!guard.current(),'Encrypted policy and old lifetime');
         check(!findAccountByPermission('b')&&f.C.accounts.length===2,'Disabled destination hidden, account retained');
         await f.click('0x0');check(!!findAccountByPermission('b')&&!guard.current(),'Fresh enabled destination');f.dispose();

@@ -12,6 +12,80 @@
 
 window.CList.schemas = window.CList.schemas || {};
 window.CList.schemas['Mastodon'] = {
+    accountHelp: {
+        onboarding: {
+            "create": {
+                "label": "1. Create or access your Mastodon account",
+                "text": "Choose your Mastodon server first. Open its registration page, create your account and complete any email or approval steps. Some servers require an invitation or do not accept new registrations.",
+                "links": [
+                    {
+                        "label": "Create a Mastodon account",
+                        "path": "/auth/sign_up"
+                    }
+                ]
+            },
+            "connect": {
+                "label": "2. Connect the account to CList",
+                "text": "Return to Account and authorize CList using your server and username. For manual setup, create an access token in the server’s Development applications settings, then enter that token, your username, a title and the requested permissions.",
+                "links": [
+                    {
+                        "label": "Open Development applications",
+                        "path": "/settings/applications"
+                    },
+                    {
+                        "label": "Mastodon account help",
+                        "url": "https://docs.joinmastodon.org/user/signup/"
+                    }
+                ],
+                "steps": [
+                    {
+                        "text": "Return to Account, enter your Mastodon username and server, then choose Authorize with Mastodon and approve access on that server."
+                    },
+                    {
+                        "text": "For manual setup, open Settings → Development → New Application on your selected instance. Grant read and write scopes, then copy the access token.",
+                        "links": [
+                            {
+                                "label": "Open Development applications",
+                                "path": "/settings/applications"
+                            }
+                        ]
+                    },
+                    {
+                        "text": "Expand Advanced: enter access token manually in Account. Fill in Title, Permissions and Access token, then choose Save Account."
+                    }
+                ]
+            },
+            "instance": {
+                "label": "Instance or server URL",
+                "placeholder": "https://your-server.example",
+                "suggestions": [
+                    {
+                        "label": "https://mastodon.social",
+                        "value": "https://mastodon.social"
+                    }
+                ]
+            }
+        },
+        fields: [
+            {"label": "Username", "text": "Your Mastodon username and server, such as you@mastodon.social."},
+            {"label": "Title", "text": "The name shown for this account in CList menus."},
+            {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
+            {"label": "Access Token", "text": "The stored Mastodon authorization. Re-authorize to reconnect, or use manual token entry where offered."},
+            {"label": "Maximum Length", "text": "The maximum post length used when preparing content for this service."},
+            {"label": "Make public", "text": "Include this account as an Also Known As link in your public DID document. This does not publish its credentials."},
+        ],
+        create: [
+            {"label": "Authorize", "text": "Connect to your Mastodon server and grant access. Manual setup accepts your server, account details and access token."},
+            {"label": "Add Account", "text": "Save the new Mastodon settings using CList account storage."},
+            {"label": "Cancel / ← Back", "text": "Return without completing setup. Existing draft-close choices apply if you changed the form."},
+        ],
+        edit: [
+            {"label": "Update Account", "text": "Save changes to this Mastodon account."},
+            {"label": "Delete", "text": "Remove this saved account from CList; this does not delete your account at the external service."},
+            {"label": "Cancel / ← Back", "text": "Return using the existing draft-close choices."},
+            {"label": "New Mastodon Account", "text": "Create another Mastodon account while keeping this form available."},
+        ],
+    },
     type: 'Mastodon',
     instanceFromKey: true,
     kvKey: { label: 'Username', placeholder: 'you@mastodon.social' },

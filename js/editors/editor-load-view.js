@@ -21,22 +21,28 @@ window.CList.ui.editorLoad = {
     chooseCollection(parsed, format, target, select, native, cancel) {
         _offerCollectionChoice(parsed, format, { renderTarget: target, onCollection: select, onNative: native, onCancel: cancel });
     },
-    reviewEditor(canReplace, target, actions) {
+    reviewEditor(canReplace, target, actions, {scope} = {}) {
         const root = target && target.isConnected !== false ? target : window.CList.ui.view.loadOptions;
         if (!root) throw new Error('Editor review is unavailable.');
         root.innerHTML = '';
         const title = document.createElement('p'); title.className = 'list-tip-title';
-        title.textContent = 'Content detected in the destination editor.'; root.appendChild(title);
+        title.textContent = scope==='active-part'?'Content detected in the selected source file.':'Content detected in the destination editor.'; root.appendChild(title);
         const message = document.createElement('p'); message.className = 'list-tip';
-        message.textContent = 'This editor already has content.'; root.appendChild(message);
+        message.textContent = scope==='active-part'?'Replace this source or insert the loaded text into it. Other project files stay unchanged.':'This editor already has content.'; root.appendChild(message);
         const row = document.createElement('div'); row.className = 'published-page-confirm';
         const button = (label, action, secondary = false) => {
             const element = document.createElement('button'); element.className = secondary ? 'btn-small btn-secondary' : 'btn-small';
             element.textContent = label; element.onclick = action; row.appendChild(element);
         };
-        if (canReplace) { button('New (insert into blank editor)', actions.new); button('Replace', actions.replace); }
-        button('Insert', actions.insert); button('Cancel', actions.cancel, true);
+        if (canReplace) {if(scope!=='active-part')button('New (insert into blank editor)', actions.new);button(scope==='active-part'?'Replace selected source':'Replace',actions.replace);}
+        button(scope==='active-part'?'Insert into selected source':'Insert', actions.insert); button('Cancel', actions.cancel, true);
         root.appendChild(row);
+    },
+    reviewDocument(target,open,cancel){
+        const root=target&&target.isConnected!==false?target:window.CList.ui.view.loadOptions;
+        if(!root)throw Error('Document choices are unavailable.');root.textContent='';
+        const message=document.createElement('p');message.textContent='Open this saved project as a new local document? The current shared document will not be overwritten. Save any unsaved local project before continuing.';root.appendChild(message);
+        for(const [caption,run] of [['Open project',open],['Cancel',cancel]]){const button=document.createElement('button');button.className=caption==='Cancel'?'btn-small btn-secondary':'btn-small';button.textContent=caption;button.onclick=run;root.appendChild(button);}
     },
     reviewCollection(open, cancel) {
         const message = document.createElement('p');

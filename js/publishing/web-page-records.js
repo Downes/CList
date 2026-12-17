@@ -2,10 +2,14 @@
 // Web-page identity and encrypted metadata operations; no interface access.
 // Copyright Stephen Downes 2026. CC BY 4.0; provided AS IS, without warranty.
 
-function _embedWebPageIdentity(content, mimeType, title, id) {
+function _embedWebPageIdentity(content, mimeType, title, id,attribution={}) {
     if (!id) return content;
     if (mimeType === 'text/html') {
-        return `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="dcterms.identifier" content="${escapeHtml(id)}">\n<link rel="identifier" href="${escapeHtml(id)}">\n<title>${escapeHtml(title)}</title>\n</head>\n<body>\n${content}\n</body>\n</html>`;
+        // Add a supplemental graph; never rewrite source credits or replace the DID.
+        const creator=attribution.creatorOrcid?{'@type':'Person','@id':attribution.authorDid||attribution.creatorOrcid,...(attribution.authorDid?{sameAs:attribution.creatorOrcid}:{})}:null;
+        const graph=creator?{'@context':'https://schema.org','@type':'CreativeWork',identifier:id,creator}:null;
+        const metadata=graph?'\n<script type="application/ld+json" data-clist-creator>'+JSON.stringify(graph).replace(/</g,'\\u003c')+'</script>':'';
+        return `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="dcterms.identifier" content="${escapeHtml(id)}">\n<link rel="identifier" href="${escapeHtml(id)}">${metadata}\n<title>${escapeHtml(title)}</title>\n</head>\n<body>\n${content}\n</body>\n</html>`;
     }
     return content;
 }

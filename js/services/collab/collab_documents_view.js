@@ -25,7 +25,7 @@ function createCollabDocumentsView(doc = document, ui = window.CList.ui.view) {
         error(error, retry) {
             console.error('Collab document list failed:', error); root.textContent = '';
             showServiceError(root, 'Could not load documents', error.message || String(error));
-            const button = doc.createElement('button'); button.className = 'btn btn-small'; button.textContent = 'Retry';
+            const button = doc.createElement('button'); button.className = 'btn-small btn-interior'; button.textContent = 'Retry';
             button.onclick = () => { if (alive() && button.parentNode === root) return retry(); }; root.appendChild(button);
         },
         openError(error) {

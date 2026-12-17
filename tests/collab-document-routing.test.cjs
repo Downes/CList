@@ -2,8 +2,8 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const {menuShellDocument}=require('./helpers/menu-shell-dom.cjs'),{collabDocumentRoutingCases}=require('./helpers/collab-document-routing-fixture.js');
 test('selected owner documents use authoritative formats, guarded legacy choice and existing opening',async()=>{
  const document=menuShellDocument(),create=document.createElement;document.createElement=tag=>{const node=create(tag);node.click=()=>node.onclick?.();return node};
- const ctx=vm.createContext({document,console,window:{CList:{state:{},ui:{}}}});
- const interfaceSource=fs.readFileSync('js/core/interface.js','utf8'),host=interfaceSource.match(/^function showModal\(content, opts = \{\}\) \{[\s\S]*?^\}/m)[0];
+ const ctx=vm.createContext({document,console,MutationObserver:class{observe(){}disconnect(){}},window:{CList:{state:{},ui:{}}}});
+ const interfaceSource=fs.readFileSync('js/core/interface.js','utf8'),host=interfaceSource.slice(interfaceSource.indexOf('function createModalShell('),interfaceSource.indexOf('function closeStackedModal('));
  vm.runInContext(host,ctx);
  const ui=fs.readFileSync('js/core/ui.js','utf8'),start=ui.indexOf('window.CList.ui.buildDialogModal ='),end=ui.indexOf('window.buildDialogModal =',start);
  vm.runInContext(ui.slice(start,end),ctx);ctx.buildDialogModal=ctx.window.CList.ui.buildDialogModal;
@@ -12,7 +12,7 @@ test('selected owner documents use authoritative formats, guarded legacy choice 
 });
 
 test('actual LaTeX startup suppresses fresh document creation only for existing-document mounts',async()=>{
- const source=fs.readFileSync('js/editors/latex/latex.js','utf8'),start=source.indexOf('            const activationCurrent = latexPreparation().intent()'),end=source.indexOf("            loadPredefinedContent('latex')",start),block=source.slice(start,end);
+ const source=fs.readFileSync('js/editors/latex/latex.js','utf8'),start=source.indexOf('            const activationCurrent = latexPreparation().intent()'),end=source.indexOf("            await loadPredefinedContent('latex')",start),block=source.slice(start,end);
  for(const skip of [true,false]){let generated=0,connected=0;
   const ctx=vm.createContext({options:{openingExistingDocument:skip},latexPreparation:()=>({intent:()=>()=>true,resolve:async slug=>({docId:slug,current:()=>true})}),loadDeps:async()=>{},resourceLifecycle:null,currentDocId:null,cmView:null,setDocTitle:()=>{},generateDocSlug:()=>{generated++;return'new-slug'},connectToDoc:async()=>{connected++},console,showErrorModal:()=>{throw Error('unexpected startup failure')}});
   await vm.runInContext('(async()=>{'+block+'})()',ctx);assert.equal(generated,skip?0:1);assert.equal(connected,skip?0:1);

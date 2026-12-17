@@ -60,9 +60,11 @@ const latexControlsCases = [
     }],
     ['login and service failures remain visible and allow explicit retry', async check => {
         const f = latexControlsFixture(); f.token(''); await f.api.compile(); check(!f.calls.length && f.menu.textContent.includes('Log in'), 'login validation'); f.token('token');
-        for (const [status, expected] of [[413, 'too large'], [504, 'timed out'], [500, '500']]) {
+        for (const [status, expected] of [[413, 'too large'], [503, 'busy or temporarily unavailable'], [504, 'timed out'], [500, '500']]) {
             f.behavior.fetch = async () => ({ ok: false, status }); await f.api.compile(); check(f.menu.textContent.includes(expected), 'HTTP error feedback');
-        } f.dispose();
+        }
+        const count=f.calls.length;await latexControlsFlush();check(f.calls.length===count,'unavailable compiler never automatically retries');
+        check(!f.button('Compile').disabled,'explicit compile remains available after service failure');f.dispose();
     }],
     ['Share uses literal captured metadata, bound Copy locks and stale modal guards', async check => {
         const f = latexControlsFixture(); f.button('Share').click(); const card = f.cards[0], gate = latexControlsGate(); f.behavior.copy = () => gate.promise;

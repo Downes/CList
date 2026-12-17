@@ -5,10 +5,13 @@
 <div id="host"></div><pre id="result">Running slide selection checks...</pre>
 <script type="module">
 import * as dependencies from '../js/vendor/collab-editor-bundle.js'
-import { createSlideEditor } from '../slides/clist-slides-poc/dist-embed/editor.js'
+import { createSlideEditor } from '../slides/clist-slides-poc/dist-embed/editor.js?v=2026-12-15.6'
+import * as partSelection from '../js/editors/shared/collaborative-part-selection.js?v=2026-12-15.6'
+import { partSelectionCases } from './helpers/collaborative-part-selection-fixture.js?v=2026-12-15.6'
 const check=(value,message)=>{if(!value)throw new Error(message)}
 const same=(actual,expected,message)=>check(JSON.stringify(actual)===JSON.stringify(expected),message+': '+JSON.stringify(actual))
 try {
+  for(const[name,run]of partSelectionCases(partSelection))run((ok,label)=>check(ok,name+': '+label))
   const {Y}=dependencies, messages=[]
   const editor=createSlideEditor(document.getElementById('host'),{dependencies,onStatus:text=>messages.push(text)})
   const root=document.querySelector('.clist-slides'), rail=root.querySelector('.rail'), control=id=>root.querySelector(`[data-control="${id}"]`)
@@ -91,7 +94,7 @@ try {
   same(selected(),['b','d'],'drag retains selected slides')
   control('undo').click();same(order(),['first','b','c','d','e'],'one undo restores drag order')
   check(messages.some(text=>text==='3 slides duplicated'),'batch feedback uses host messaging')
-  document.body.dataset.result='PASS: Ctrl/Cmd and range selection, keyboard selection, batch move/duplicate/delete, one-step undo/redo, contents/notes/groups/crops, standard confirmation, group drag and last-slide protection'
+  document.body.dataset.result='PASS: Shared part selection, Ctrl/Cmd and range selection, keyboard selection, batch move/duplicate/delete, one-step undo/redo, contents/notes/groups/crops, standard confirmation, group drag and last-slide protection'
   document.getElementById('result').textContent=document.body.dataset.result
 } catch(error){console.error(error);document.body.dataset.result='FAIL: '+error.message;document.getElementById('result').textContent=document.body.dataset.result}
 </script>

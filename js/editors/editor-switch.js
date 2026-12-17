@@ -329,11 +329,11 @@ function loadPredefinedContent(editorType) {
     })();
     return _editorContentLoad;
 }
-function saveDraft(editorKey, value) {
+function saveDraft(editorKey, value, references = getReferences()) {
     try {
         if (!value?.trim()) return;
         const key = window.CList.keys.EDITOR_DRAFT_PREFIX + editorKey;
-        sessionStorage.setItem(key, value); sessionStorage.setItem(key + '_refs', JSON.stringify(getReferences()));
+        sessionStorage.setItem(key, value); sessionStorage.setItem(key + '_refs', JSON.stringify(references));
     } catch (error) { window.CList.ui.editorSwitch.error(error, 'Draft save failed'); }
 }
 function clearDraft(editorKey) {
@@ -352,7 +352,7 @@ async function offerDraftRestore(editorKey, contentType) {
         const draft = sessionStorage.getItem(key);
         if (!draft) return;
         const rawRefs = sessionStorage.getItem(key + '_refs');
-        const before = JSON.stringify(await handler.getContent());
+        const before = JSON.stringify(await (handler.getNativeContent?.() ?? handler.getContent()));
         const valid = () => generation === _editorDraftGeneration && editorSwitchState().id === id
             && window.CList.state.editorLoading?.id === loadId
             && currentEditor === editorKey && currentEditorAccount === account;
@@ -367,7 +367,7 @@ async function offerDraftRestore(editorKey, contentType) {
                 }
                 if (!restore) { clearDraft(editorKey); return; }
                 const references = parseEditorDraftReferences(rawRefs);
-                const now = JSON.stringify(await handler.getContent());
+                const now = JSON.stringify(await (handler.getNativeContent?.() ?? handler.getContent()));
                 if (!valid()) return;
                 if (now !== before) { showStatusMessage('The editor has changed. The saved draft was kept.'); return; }
                 await handler.loadContent({ type: contentType, value: draft });
