@@ -763,6 +763,15 @@ window.CList.ui.listing = function makeListing(
     actionButton(statusActions, 'Add to collection', 'library_add', () => collectItem(itemID), 'login-only-btn', `collect-btn-${itemID}`);
     actionButton(statusActions, 'Share to chat', 'chat_bubble_outline', () => shareItemToChat(itemID), 'chat-only-btn');
     actionButton(clistActions, 'Write about this', 'arrow_forward', () => clistAnnotate(itemID), '', `anno-btn-${itemID}`);
+    // A post that links to a survey can be answered right here, in the Read pane. Survey
+    // code is onDemand, so it loads on the first click (survey-read.js's surveyTakeFromLink).
+    // A Survey account's own rows offer Preview instead, so they are left out.
+    const surveyLink = service !== 'Survey' && typeof findSurveyLink === 'function'
+        ? findSurveyLink(itemUrl, safeContentHtml, itemDesc) : null;
+    if (surveyLink) actionButton(clistActions, 'Take survey', 'ballot', async () => {
+        if (window.CList.startup?.ensureGroups && !await window.CList.startup.ensureGroups(['survey'], rowIsCurrent)) return;
+        if (rowIsCurrent()) return window.surveyTakeFromLink(surveyLink);
+    });
 
     return statusBox;
 };

@@ -602,6 +602,12 @@
  * @property {function(CListAnnotationReceipt): void} [onTargetResult]
  * @property {function(CListPublisherProgress): void} [onProgress]
  * @property {function(string): void} [onWarning]
+ * @property {CListPoll} [poll] Attach a poll; only for publishers with pollLimits().
+ */
+
+/**
+ * @typedef {{options: string[], multiple: boolean, expiresIn: number}} CListPoll expiresIn in seconds
+ * @typedef {{maxOptions: number, maxOptionLength: number, minExpiration: number, maxExpiration: number, maxCharacters: ?number}} CListPollLimits
  */
 
 /**

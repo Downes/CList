@@ -568,3 +568,34 @@ test('Markdown Cancel loads no parser and conversion failure cannot replace an e
  await f.ctx.loadSavedPage({type:'text/markdown',value:'# Keep'});await assert.rejects(f.choose('Convert Markdown to HTML'),/Parser unavailable/);
  assert.equal(f.events.some(event=>event.loaded||event.switched),false);
 });
+
+test('survey files from other systems are recognized by content and passed on unchanged', () => {
+    const ctx = recognitionFixture(), type = 'application/vnd.clist.survey+json';
+    const lime = '\uFEFFid\trelated_id\tclass\ttype/scale\tname\trelevance\ttext\n\t\tS\t\tlanguage\t\ten';
+    for (const [text, name] of [[lime, 'survey.txt'], [lime, 'survey.md'],
+        ['{"resourceType":"Questionnaire","item":[]}', 'q.json'],
+        ['{"title":"T","pages":[{"name":"p","elements":[{"type":"text","name":"q"}]}]}', 'x.json'],
+        ['{"elements":[{"type":"text","name":"q"}]}', 'x.json']]) {
+        const result = ctx.recognizeSavedContent(text, '', name);
+        assert.equal(result.type, type); assert.match(text, new RegExp('^\uFEFF?' + result.value.replace(/^\uFEFF/, '').slice(0, 5).replace(/[{["]/g, '\\$&')));
+    }
+    for (const text of ['id\tname\ttext\n1\ta\tb', '{"resourceType":"Patient"}', '{"pages":[{"elements":[]}]}', '{"elements":[1]}']) {
+        assert.notEqual(ctx.recognizeSavedContent(text, '', 'x').type, type);
+    }
+});
+
+test('a .survey.json file is a survey by its name, even without the format marker', () => {
+    const ctx = recognitionFixture(), type = 'application/vnd.clist.survey+json';
+    const bare = '\uFEFF{"title":"Feedback","questions":[{"type":"text","prompt":"Why?"}]}';
+    const result = ctx.recognizeSavedContent(bare, '', 'Feedback.survey.json');
+    assert.equal(result.type, type); assert.equal(result.value, bare.slice(1));
+    assert.equal(ctx.recognizeSavedContent(bare, '', 'https://example.org/Feedback.survey.json?x=1').type, type);
+    // Without the extension, the same JSON is not a survey.
+    assert.notEqual(ctx.recognizeSavedContent(bare, '', 'Feedback.json').type, type);
+    // A survey-named file that isn't a survey says so instead of opening as plain text.
+    for (const text of ['not json', '{"title":"No questions"}', '{"questions":"nope"}', '[1,2]']) {
+        assert.throws(() => ctx.recognizeSavedContent(text, '', 'Bad.survey.json'), /needs a list of questions/);
+    }
+    // Another format's marker wins over the name.
+    assert.equal(ctx.recognizeSavedContent('{"format":"clist-collection-v1","title":"C","items":[]}', '', 'C.survey.json').type, 'application/json');
+});

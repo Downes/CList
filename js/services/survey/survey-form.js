@@ -2,12 +2,14 @@
 // Part of CList, the next generation of learning and connecting with your community
 //
 // The form can be placed on any page (blog post, web page) and submits back to the survey
-// instance that owns the survey (POST /s/{id}, field names q{question id}). It works with no
-// script at all — the respondent then lands on the instance's own thank-you page. Where the
-// instance's /service document lists 'json-submit', a small inline script is added that submits
-// in the background and shows the instance's confirmation in place of the form.
+// instance that owns the survey (POST /s/{id}, field names q{question id}). It deliberately has
+// no script, because many publishing platforms refuse or strip scripts: the browser submits the
+// form itself, and the respondent lands on the instance's own thank-you page.
 //
-// Data in, data out: no DOM/UI here (network reads only: /service and /s/{id}.json).
+// It also holds the respondent side used by Take survey / Preview in the Read pane: the
+// anonymous JSON submit, and the required-answer check the instance itself applies.
+//
+// Data in, data out: no DOM/UI here (network: /service and /s/{id}.json reads, POST /s/{id}).
 // Depends on: utilities.js (escapeHtml), window.sanitizeHtml (optional), survey-read.js's
 // _surveyPlainText (same group, called only at run time).
 
@@ -35,6 +37,8 @@ function surveyServiceFeatures(instance) {
     return _surveyServiceCache.get(instance);
 }
 
+function forgetSurveyServiceFeatures(instance) { _surveyServiceCache.delete(instance); }
+
 // The instance's public copy of a survey (GET /s/{id}.json): what a respondent's form must
 // match, read without an owner token so it reflects exactly what the instance will accept.
 async function getPublicSurvey(instance, id) {
@@ -44,6 +48,54 @@ async function getPublicSurvey(instance, id) {
     return res.json();
 }
 
+// Sends one response the way any anonymous respondent's would: no Authorization header and no
+// credentials, so the instance learns nothing from CList about who answered. Resolves to the
+// instance's confirmation message; throws with the instance's own explanation (unanswered
+// required question, closed survey, already answered, invalid answer) otherwise.
+// answers: { q{id}: code | index | [codes] | text, q{id}_other: text }.
+async function submitSurveyResponse(instance, id, answers) {
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    const res = await fetch(`${instance}/s/${encodeURIComponent(id)}`, {
+        method: 'POST',
+        credentials: 'omit',
+        headers,
+        body: JSON.stringify({ answers }),
+    });
+    let body = null;
+    try { body = await res.json(); } catch { body = null; }
+    if (res.ok && body?.ok) return body.message || 'Your response has been recorded.';
+    const error = new Error(body?.message || body?.error || `The survey account returned ${res.status} while sending your response.`);
+    error.status = res.status;
+    throw error;
+}
+
+// The required questions a set of answers leaves blank, by the instance's own rule: Other text
+// counts as an answer, and an Other choice with no text does too.
+function surveyUnansweredRequired(survey, answers) {
+    return (survey.questions || []).filter(question => {
+        if (!question.required) return false;
+        const value = answers[`q${question.id}`];
+        if (question.type === 'text') return !String(value ?? '').trim();
+        if (Array.isArray(value) ? value.length : (value !== undefined && value !== null && value !== '')) return false;
+        return !(question.other && String(answers[`q${question.id}_other`] ?? '').trim());
+    });
+}
+
+function surveyUnansweredMessage(survey, missing) {
+    const questions = survey.questions || [];
+    return `Please answer: ${missing.map(question => `${questions.indexOf(question) + 1}. ${_surveyPlainText(question.prompt) || '(no prompt)'}`).join('; ')}`;
+}
+
+// An editor draft has no question ids until it is posted; Preview numbers them so the form's
+// field names (q{id}) work the same way as on a posted survey.
+function surveyPreviewFromFields(fields) {
+    return {
+        ...fields,
+        is_open: true,
+        questions: (fields.questions || []).map((question, index) => ({ ...question, id: question.id ?? index + 1 })),
+    };
+}
+
 function _surveyFormHtmlText(value) {
     return typeof window.sanitizeHtml === 'function' ? String(window.sanitizeHtml(String(value ?? ''))) : escapeHtml(String(value ?? ''));
 }
@@ -51,6 +103,8 @@ function _surveyFormHtmlText(value) {
 // Compares the editor's fields with the instance's stored survey, ignoring markup the server's
 // sanitizer may have normalized. Any difference means the editor holds unposted changes, so a
 // form built from the server copy would not be what the user is looking at.
+// An older instance returns no required/other/codes, so those are compared only where it does; the
+// editor holds null for a code the instance is to make, which matches whatever was made.
 function surveyFormMatchesEditor(serverSurvey, fields) {
     const plain = value => _surveyPlainText(value ?? '');
     const shape = survey => JSON.stringify({
@@ -60,27 +114,22 @@ function surveyFormMatchesEditor(serverSurvey, fields) {
             options: q.type === 'text' ? [] : (q.options || []).map(plain),
         })),
     });
-    return shape(serverSurvey) === shape(fields);
-}
-
-// The inline enhancement script. Kept ES5 and dependency-free so it runs on any host page;
-// on a network failure it falls back to an ordinary form submission.
-function _surveyFormScript(formId) {
-    return `<script>(function(){var f=document.getElementById(${JSON.stringify(formId)});`
-        + `if(!f||!window.fetch||!window.FormData)return;`
-        + `f.addEventListener('submit',function(e){e.preventDefault();`
-        + `var b=f.querySelector('button[type=submit]');if(b)b.disabled=true;`
-        + `fetch(f.action,{method:'POST',body:new FormData(f),headers:{'Accept':'application/json'}})`
-        + `.then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});})`
-        + `.then(function(x){var m=document.createElement('p');`
-        + `m.textContent=(x.d&&x.d.message)||(x.ok?'Thank you.':'Your response could not be recorded.');`
-        + `if(x.ok){f.parentNode.replaceChild(m,f);}else{f.insertBefore(m,f.firstChild);if(b)b.disabled=false;}})`
-        + `.catch(function(){f.submit();});});})();</script>`;
+    if (shape(serverSurvey) !== shape(fields)) return false;
+    return (fields.questions || []).every((question, index) => {
+        const stored = serverSurvey.questions[index];
+        if (typeof stored.required === 'boolean' && stored.required !== !!question.required) return false;
+        if (typeof stored.other === 'boolean' && stored.other !== !!(question.other && question.type !== 'text')) return false;
+        if (!stored.codes || !question.codes) return true;
+        return question.codes.every((code, at) => !code || code === stored.codes[at]);
+    });
 }
 
 // survey: the instance's stored definition (id, title, description, url, questions with ids).
-// Returns the complete form HTML; withScript adds the in-page submission script.
-function buildSurveyFormHtml(survey, { instance, withScript = false } = {}) {
+// Returns the complete form HTML, with no script in it.
+// Choices are submitted as codes, or as positions when an older instance returns no codes.
+// "Other" is submitted as the reserved code _other, with its text in q{id}_other.
+// Browsers can't enforce "required" on a checkbox group, so there the instance's check applies.
+function buildSurveyFormHtml(survey, { instance }) {
     const action = `${instance}/s/${encodeURIComponent(survey.id)}`;
     const formId = `clist-survey-${String(survey.id).replace(/[^A-Za-z0-9_-]/g, '')}`;
     const parts = [`<form id="${formId}" class="clist-survey-form" method="post" action="${escapeHtml(action)}">`];
@@ -89,18 +138,23 @@ function buildSurveyFormHtml(survey, { instance, withScript = false } = {}) {
     // one fieldset per question, with the instance's own q{id} field names
     (survey.questions || []).forEach((q, index) => {
         const name = `q${q.id}`;
-        parts.push('<fieldset>', `<legend>${index + 1}. ${_surveyFormHtmlText(q.prompt)}</legend>`);
+        const required = q.required ? ' required' : '';
+        parts.push('<fieldset>', `<legend>${index + 1}. ${_surveyFormHtmlText(q.prompt)}${q.required ? ' (required)' : ''}</legend>`);
         if (q.type === 'text') {
-            parts.push(`<textarea name="${name}" rows="3" cols="40"></textarea>`);
+            parts.push(`<textarea name="${name}" rows="3" cols="40"${required}></textarea>`);
         } else {
             const inputType = q.type === 'multiple' ? 'checkbox' : 'radio';
             (q.options || []).forEach((option, optionIndex) => {
-                parts.push(`<label style="display:block"><input type="${inputType}" name="${name}" value="${optionIndex}"> ${_surveyFormHtmlText(option)}</label>`);
+                const value = escapeHtml(String(q.codes?.[optionIndex] ?? optionIndex));
+                parts.push(`<label style="display:block"><input type="${inputType}" name="${name}" value="${value}"${inputType === 'radio' ? required : ''}> ${_surveyFormHtmlText(option)}</label>`);
             });
+            if (q.other) {
+                parts.push(`<div><label><input type="${inputType}" name="${name}" value="_other"${inputType === 'radio' ? required : ''}> Other (please specify):</label> `
+                    + `<input type="text" name="${name}_other" aria-label="Other, please specify"></div>`);
+            }
         }
         parts.push('</fieldset>');
     });
     parts.push('<p><button type="submit">Submit</button></p>', '</form>');
-    if (withScript) parts.push(_surveyFormScript(formId));
     return parts.join('\n');
 }

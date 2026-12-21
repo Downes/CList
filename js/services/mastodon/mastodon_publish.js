@@ -5,6 +5,8 @@
 window.CList.publishers = window.CList.publishers || {};
 window.CList.publishers.Mastodon = {
     acceptedFormats: ['text'],
+    // what a poll (options.poll of publish) may contain on this account's server
+    pollLimits: account => getMastodonPollLimits(extractBaseUrl(account.instance)),
     /** @type {CListPostPublisher['publish']} */
     publish: async (account, title, content, refs = [], options = {}) => {
         const token = account?.id;
@@ -45,6 +47,7 @@ async function publishMastodonStatus(token, baseUrl, text, replyToId = null, opt
     }
     const body = { status, visibility: 'public' };
     if (replyToId) body.in_reply_to_id = replyToId;
+    if (options.poll) body.poll = { options: options.poll.options, expires_in: options.poll.expiresIn, multiple: !!options.poll.multiple };
     assertCurrent();
     let response;
     try {
@@ -68,15 +71,40 @@ async function publishMastodonStatus(token, baseUrl, text, replyToId = null, opt
  * @returns {Promise<number|null>}
  */
 async function getCharacterLimit(instanceUrl) {
+    const limit = (await getMastodonConfiguration(instanceUrl))?.statuses?.max_characters;
+    return typeof limit === 'number' && limit > 0 ? limit : null;
+}
+
+/**
+ * The limits an instance publishes about itself, or null when they can't be read.
+ * @param {string} instanceUrl
+ * @returns {Promise<any>}
+ */
+async function getMastodonConfiguration(instanceUrl) {
     window.CList.serviceAccess?.capture('Mastodon').assert();
     try {
         const response = await fetch(`${instanceUrl}/api/v1/instance`);
         if (!response.ok) return null;
-        const data = await response.json();
-        const limit = data.configuration?.statuses?.max_characters;
-        return typeof limit === 'number' && limit > 0 ? limit : null;
+        return (await response.json()).configuration || null;
     } catch {
         // Optional metadata: retain the text and let the posting API validate it.
         return null;
     }
+}
+
+/**
+ * Falls back to Mastodon's own defaults for anything the instance doesn't state.
+ * @param {string} instanceUrl
+ * @returns {Promise<CListPollLimits>}
+ */
+async function getMastodonPollLimits(instanceUrl) {
+    const configuration = await getMastodonConfiguration(instanceUrl);
+    const polls = configuration?.polls || {};
+    return {
+        maxOptions: polls.max_options || 4,
+        maxOptionLength: polls.max_characters_per_option || 50,
+        minExpiration: polls.min_expiration || 300,
+        maxExpiration: polls.max_expiration || 2629746,
+        maxCharacters: configuration?.statuses?.max_characters || null,
+    };
 }

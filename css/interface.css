@@ -1448,6 +1448,10 @@ label:has(input[type="checkbox"], input[type="radio"]),
   text-transform: none; letter-spacing: normal; font-weight: 400;
   font-size: .85rem; line-height: 1.4;
 }
+/* A line of checkboxes, each centred vertically on its own text. */
+.checkbox-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 8px 0; }
+.checkbox-row > label:has(input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 6px; }
+.checkbox-row input[type="checkbox"] { margin: 0; }
 /* Untitled fields also need breathing room after explanatory text. */
 :is(p, ul, ol) + :is(input:not([type="hidden"], [type="checkbox"], [type="radio"]), textarea, select, .password-input),
 :is(p, ul, ol) + div:has(> :is(label, input:not([type="hidden"], [type="checkbox"], [type="radio"]), textarea, select)) {
@@ -1644,3 +1648,6 @@ html .account-button .material-icons[data-toggle-state="off"] { color: var(--tog
   width: 1.8rem; padding: 0; box-sizing: border-box;
   display: inline-flex; align-items: center; justify-content: center; margin: 0;
 }
+/* Radio choices (survey respondent form) line up like the checkbox rows above. */
+.checkbox-row > label:has(input[type="radio"]) { display: inline-flex; align-items: center; gap: 6px; }
+.checkbox-row input[type="radio"] { margin: 0; }

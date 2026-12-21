@@ -8,7 +8,7 @@
 // exist only as (a) read-pane sources, browsing a survey and its questions via survey-read.js,
 // and (b) Post/Save destinations: a survey account never gates whether this editor can open.
 //
-// Posting a survey to an instance (the form's "Post" button, or the generic Save panel's
+// Posting a survey to an instance (the top menu's Post panel, or the generic Save panel's
 // "Post to Survey account" entry below) and saving a local copy (getContent/loadContent, via
 // the generic "Save to local file"/"Save to CList (local)" buttons) are independent: local
 // save/load just captures or restores whatever's currently in the open form — nothing on any
@@ -39,11 +39,8 @@ function _captureSurveySession() {
     return () => source === snapshot();
 }
 
-function _surveyShowForm(survey, isCurrent) {
-    const formApi = _surveyView.renderForm(survey, {
-        onPost: fields => _surveyPost(_surveyCurrentForm.survey, fields, isCurrent),
-        onCancel: () => _surveyShowForm(null, isCurrent),
-    });
+function _surveyShowForm(survey) {
+    const formApi = _surveyView.renderForm(survey);
     _surveyCurrentForm = { survey, readFields: formApi.readFields, addQuestion: formApi.addQuestion, appendDescription: formApi.appendDescription };
 }
 
@@ -98,10 +95,21 @@ async function _surveyPost(survey, fields, isCurrent, chosenInstance) {
         }
     }
     try {
+        // An instance that doesn't know "Other" would drop the choice without saying so.
+        if ((fields.questions || []).some(question => question.other)
+            && !(await surveyServiceFeatures(instance)).includes('other')) {
+            forgetSurveyServiceFeatures(instance); // look again next time: the server may have been updated
+            throw new Error(`${instance} does not support "Other: please specify" choices, or could not be reached. `
+                + 'Turn that choice off, or post to another survey account.');
+        }
+        if (!isCurrent()) return false;
         const saved = survey?.id ? await updateSurvey(instance, survey.id, fields) : await createSurvey(instance, fields);
         if (!isCurrent()) return false;
         showStatusMessage(survey?.id ? 'Survey posted (updated).' : 'Survey posted.');
-        _surveyShowForm({ ...survey, ...fields, id: saved?.id ?? survey?.id, instance }, isCurrent);
+        // Keep the choice codes the account assigned, so a later edit and re-post preserves them.
+        const questions = (fields.questions || []).map((question, index) => (
+            { ...question, codes: saved?.questions?.[index]?.codes || question.codes }));
+        _surveyShowForm({ ...survey, ...fields, questions, id: saved?.id ?? survey?.id, instance });
         return true;
     } catch (error) {
         console.error('[survey editor] post failed', error);
@@ -118,8 +126,7 @@ async function _surveyPost(survey, fields, isCurrent, chosenInstance) {
 
 window.showSurveyEditorPanel = async function showSurveyEditorPanel(container) {
     _surveyView = createSurveyEditorView(container);
-    const isCurrent = _captureSurveySession();
-    _surveyShowForm(null, isCurrent);
+    _surveyShowForm(null);
 };
 
 async function mountSurveyEditor() {
@@ -167,7 +174,8 @@ async function surveyAddQuestionToEditor(question) {
         showErrorModal('Could not open the Survey editor.', { title: 'Add question' });
         return;
     }
-    _surveyCurrentForm.addQuestion({ type: question.type, prompt: question.prompt, options: question.options || [] });
+    _surveyCurrentForm.addQuestion({ type: question.type, prompt: question.prompt, options: question.options || [],
+        required: question.required, other: question.other, codes: question.codes });
     showStatusMessage('Question added to editor.');
 }
 window.surveyAddQuestionToEditor = surveyAddQuestionToEditor;
@@ -188,7 +196,7 @@ async function surveyLoadSurveyIntoEditor(survey, instance) {
         showErrorModal('Could not open the Survey editor.', { title: 'Load survey' });
         return;
     }
-    _surveyShowForm({ ...survey, instance }, _captureSurveySession());
+    _surveyShowForm({ ...survey, instance });
 }
 window.surveyLoadSurveyIntoEditor = surveyLoadSurveyIntoEditor;
 
@@ -255,24 +263,125 @@ function _surveyGetContent() {
 function _surveyLoadContent({ value } = {}) {
     let data;
     try { data = JSON.parse(value); } catch { data = null; }
-    if (!data || typeof data !== 'object' || !Array.isArray(data.questions)) {
+    if (data && typeof data === 'object' && Array.isArray(data.questions)) {
+        if (_surveyView) _surveyShowForm(data);
+        return;
+    }
+    _surveyImportFile(value);
+}
+
+// Opens another system's survey file as a new draft, then lists what the conversion changed.
+function _surveyImportFile(value) {
+    let imported;
+    try { imported = readSurveyFile(value); } catch (error) {
+        console.error('[survey editor] import failed', error);
+        showErrorModal(`This survey file could not be read: ${error?.message || error}`, { title: 'Could not load survey' });
+        return;
+    }
+    if (!imported) {
         showErrorModal('This file is not a recognized survey.', { title: 'Could not load survey' });
         return;
     }
-    if (_surveyView) _surveyShowForm(data, _captureSurveySession());
+    const { survey, notes, formatName } = imported;
+    if (!survey.questions.length) {
+        showErrorModal(`This ${formatName} file has no questions CList can use. ${notes.join(' ')}`, { title: 'Could not load survey' });
+        return;
+    }
+    if (!_surveyView) return;
+    _surveyShowForm(survey);
+    buildDialogModal('Survey imported', surveyImportBody(formatName, notes), [{ label: 'OK', onClick: close => close() }]);
+}
+
+// Save panel: "Export survey". Shows what each format changes before anything is downloaded.
+function _surveyExportDialog() {
+    const { survey, readFields } = _surveyCurrentForm;
+    const fields = { ...(survey?.id ? { id: survey.id } : {}), ...readFields() };
+    if (!fields.questions.length) throw new Error('Add at least one question before exporting this survey.');
+    const view = createSurveyExportView(SURVEY_FORMATS, formatId => surveyExportNotes(formatId, fields));
+    buildDialogModal('Export survey', view.body, [
+        { label: 'Export', onClick: close => {
+            try {
+                const file = writeSurveyFile(view.format(), fields);
+                const name = slugify(fields.title, { maxLength: 80, fallback: 'survey' });
+                downloadBlob(new Blob([file.text], { type: file.type }), `${name}.${file.suffix}`);
+                close();
+                showStatusMessage('File download requested — check your downloads folder.');
+            } catch (error) {
+                console.error('[survey editor] export failed', error);
+                showErrorModal(error?.message || String(error), { title: 'Could not export survey' });
+            }
+        } },
+        { label: 'Cancel', secondary: true, onClick: close => close() },
+    ]);
+}
+
+// ── Post as poll ──
+
+const _SURVEY_POLL_DURATIONS = [[300, '5 minutes'], [1800, '30 minutes'], [3600, '1 hour'], [21600, '6 hours'], [43200, '12 hours'],
+    [86400, '1 day'], [259200, '3 days'], [604800, '7 days'], [1209600, '14 days'], [2592000, '30 days']];
+
+// Writable accounts whose service can run a poll (its publisher has pollLimits).
+function _surveyPollAccounts() {
+    if (typeof findAccountsByType !== 'function') return [];
+    return Object.entries(window.CList.publishers || {}).filter(([, publisher]) => typeof publisher?.pollLimits === 'function')
+        .flatMap(([type, publisher]) => findAccountsByType(type, { permission: 'w' }).map(entry => ({ ...entry, publisher })));
+}
+
+async function _surveyPostPoll({ parsedValue, publisher }) {
+    if (!_surveyCurrentForm) return;
+    const isCurrent = _captureSurveySession();
+    const fields = _surveyCurrentForm.readFields();
+    const limits = await publisher.pollLimits(parsedValue);
+    if (!isCurrent()) return;
+    const poll = surveyToPoll(fields, limits);
+    const durations = _SURVEY_POLL_DURATIONS.filter(([seconds]) => seconds >= limits.minExpiration && seconds <= limits.maxExpiration);
+    if (!durations.length) throw new Error('This server does not accept any of the poll lengths CList offers.');
+    const view = createSurveyPollView(poll, durations);
+    let posting = false;
+    buildDialogModal(`Post as poll: ${parsedValue.title || parsedValue.instance}`, view.body, [
+        { label: 'Post', onClick: async close => {
+            if (posting) return;
+            const { text, expiresIn } = view.read();
+            if (!text) { view.showError('Enter the text of the post.'); return; }
+            // same count as the publisher, which would otherwise cut the text short
+            if (limits.maxCharacters && text.length > limits.maxCharacters) {
+                view.showError(`This server allows ${limits.maxCharacters} characters in a post, and this has ${text.length}.`);
+                return;
+            }
+            posting = true;
+            view.showError('');
+            try {
+                const url = await publisher.publish(parsedValue, '', escapeHtml(text), [], {
+                    poll: { options: poll.options, multiple: poll.multiple, expiresIn },
+                    assertCurrent: () => { if (!isCurrent()) throw new Error('The editor or account changed, so the poll was not posted.'); },
+                });
+                close();
+                showStatusMessage('Poll posted.');
+                window.CList.ui.publishing?.notice(url ? `Poll posted: ${url}`
+                    : 'The server returned no link for the poll. Check your posts before trying again.');
+            } catch (error) {
+                console.error('[survey editor] poll failed', error);
+                view.showError(error?.message || String(error)); // the dialog stays open, keeping the text
+            } finally { posting = false; }
+        } },
+        { label: 'Cancel', secondary: true, onClick: close => close() },
+    ]);
 }
 
 // Post panel, step 1: until the survey lives on a survey account, the only destinations are
 // Survey accounts (only its own instance's, once it has one). After it is posted, the usual
 // destinations appear as well, and publishing there places the survey as a form (step 2).
+// A survey of one choice question can also be posted as a poll, which needs no survey account.
 function _surveyPostOptions() {
     if (!_surveyCurrentForm) return null;
     const survey = _surveyCurrentForm.survey;
     const posted = !!(survey?.id && survey?.instance);
     const all = typeof findAccountsByType === 'function' ? findAccountsByType('Survey') : [];
     const accounts = survey?.instance ? all.filter(entry => entry.parsedValue.instance === survey.instance) : all;
+    const polls = surveyCanBePoll(_surveyCurrentForm.readFields()) ? _surveyPollAccounts() : [];
     return {
-        actionsTip: posted ? 'Update the survey on its survey account' : 'Post this survey to a survey account',
+        actionsTip: (posted ? 'Update the survey on its survey account' : 'Post this survey to a survey account')
+            + (polls.length ? ', or post it as a poll' : ''),
         actions: accounts.map(({ account, parsedValue }) => ({
             key: account.key,
             label: parsedValue.title || parsedValue.instance,
@@ -284,7 +393,12 @@ function _surveyPostOptions() {
                 // redraw the panel so the now-posted survey offers the form destinations
                 if (ok && isCurrent() && typeof populatePostOptions === 'function') populatePostOptions(window.CList.accounts);
             },
-        })),
+        })).concat(polls.map(entry => ({
+            key: `poll:${entry.account.key}`,
+            label: `Post as poll: ${entry.parsedValue.title || entry.parsedValue.instance}`,
+            icon: 'ballot',
+            run: () => _surveyPostPoll(entry),
+        }))),
         emptyMessage: survey?.instance
             ? `No Survey account for ${survey.instance} is configured. Add one in New Account to post this survey.`
             : 'No Survey accounts are configured. Add one in New Account to post this survey.',
@@ -308,12 +422,7 @@ async function _surveyFormForPublishing() {
         throw new Error('This survey has changes that haven\'t been posted to its survey account yet. '
             + 'Post it there first, so the form matches the survey server.');
     }
-    const withScript = (await surveyServiceFeatures(survey.instance)).includes('json-submit');
-    if (!withScript) {
-        window.CList.ui.publishing?.notice('This survey server does not support in-page confirmation, '
-            + 'so respondents will be taken to its own thank-you page after submitting.');
-    }
-    return { title: server.title || 'Survey', html: buildSurveyFormHtml(server, { instance: survey.instance, withScript }) };
+    return { title: server.title || 'Survey', html: buildSurveyFormHtml(server, { instance: survey.instance }) };
 }
 
 if (typeof editorHandlers === 'undefined') {
@@ -328,6 +437,15 @@ if (typeof editorHandlers === 'undefined') {
         initialize: () => mountSurveyEditor(),
         getContent: _surveyGetContent,
         loadContent: _surveyLoadContent,
+        // editor-menu buttons. Preview shows the draft as respondents will see it, in the Read
+        // pane, posted or not; nothing is sent (survey-read.js's surveyOpenRespondForm).
+        editorFunctions: {
+            Preview: async () => {
+                if (!_surveyCurrentForm) throw new Error('Open a survey to preview it.');
+                const survey = surveyPreviewFromFields(_surveyCurrentForm.readFields());
+                await surveyOpenRespondForm(async () => survey, _surveyCurrentForm.survey?.instance || '', { preview: true });
+            },
+        },
         // "Write about this" (annotation-quotes.js's clistAnnotate) on a Read-pane row, routed by
         // the row's referenceExtra.surveyRow (ui.js passthrough; see survey-read.js):
         //   'list'     — load the survey (asking first if the editor already has content)
@@ -358,7 +476,7 @@ if (typeof editorHandlers === 'undefined') {
 }
 
 // Generic Save panel entry: "save the survey to any available survey account" — the same
-// underlying post as the in-form Post button, offered from the Save panel for symmetry with
+// underlying post as the Post panel's account buttons, offered from the Save panel for symmetry with
 // Dropbox/CList(local)/etc. Only ever visible while the Survey editor is open and at least one
 // Survey account exists, since a survey can only be posted to a Survey account.
 window.CList.savers ||= [];
@@ -374,5 +492,20 @@ window.CList.savers.push({
         const isCurrent = _captureSurveySession();
         const posted = await _surveyPost(_surveyCurrentForm.survey, _surveyCurrentForm.readFields(), isCurrent);
         return posted ? { status: 'saved' } : { status: 'cancelled', keepOpen: true };
+    },
+});
+
+window.CList.savers.push({
+    label: 'Export survey (LimeSurvey, SurveyJS, FHIR, Qualtrics)',
+    icon: 'download',
+    requiresLogin: false,
+    requiresAccount: false,
+    visible: () => currentEditor === 'survey' && !!_surveyCurrentForm,
+    save: async () => {
+        try { _surveyExportDialog(); } catch (error) {
+            console.error('[survey editor] export failed', error);
+            showErrorModal(error?.message || String(error), { title: 'Could not export survey' });
+        }
+        return { keepOpen: true };
     },
 });

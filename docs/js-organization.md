@@ -38,8 +38,9 @@ Native Annotate service modules are in `js/services/annotate/`; the local annota
 editor is in `js/editors/annotation/`. Shared annotation functions remain in
 `js/annotations/`. Room directory account metadata is in `js/services/discussions/`.
 The Survey editor (form panel, editor handler) is in `js/editors/survey/`; the Survey
-account schema, instance I/O, read-pane reader and "Publish as form" builder are in
-`js/services/survey/`. All six files stay in the one onDemand `survey` group (2026-12-20).
+account schema, instance I/O, read-pane reader, "Publish as form" builder and file-format
+converters (`survey-formats.js`) are in `js/services/survey/`. All seven files stay in the one
+onDemand `survey` group (2026-12-21).
 Collab account/core/entry files share a directory but keep independent load groups.
 Directory membership does not determine loading or enabled-service policy.
 

@@ -308,6 +308,28 @@ function _rssSanitizeHtml(html) {
 // Export sanitizer for use by other modules (public-feeds.js, annotate.js, localrss.js, hypothesis.js)
 window.sanitizeHtml = _rssSanitizeHtml;
 
+// A survey's public address (https://host/s/<id>, or its .json copy) as { instance, id, url },
+// else null. Lives here, not in the onDemand survey group, because feed rows need to spot
+// survey links before any survey code has loaded. The instance is the address's origin.
+function parseSurveyLink(text) {
+    let url;
+    try { url = new URL(String(text ?? '').trim()); } catch { return null; }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    const match = url.pathname.match(/^\/s\/([A-Za-z0-9]{6,64})(?:\.json)?\/?$/);
+    return match ? { instance: url.origin, id: match[1], url: `${url.origin}/s/${match[1]}` } : null;
+}
+
+// The first survey address found in any of the given texts (plain text or HTML), else null.
+function findSurveyLink(...texts) {
+    for (const text of texts) {
+        for (const found of String(text ?? '').matchAll(/https?:\/\/[^\s"'<>()]+/g)) {
+            const link = parseSurveyLink(found[0].replace(/[.,;:!?]+$/, ''));
+            if (link) return link;
+        }
+    }
+    return null;
+}
+
 // ============================================================================
 // 3. Cookies & site-specific storage
 // ============================================================================

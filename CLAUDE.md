@@ -809,11 +809,62 @@ Mechanism (generic, optional editor hooks):
   stops there.
 - Survey's `getPublicationDraft` / `getPublishContent` build the form from the instance's public
   copy (`getPublicSurvey`), refusing if the survey is closed or the editor has unposted changes
-  (`surveyFormMatchesEditor`). The small inline submit script is added only when the instance's
-  `/service` lists `json-submit` (`surveyServiceFeatures`, cached per instance); otherwise a
-  notice says respondents go to the instance's thank-you page.
-Open question (ROADMAP): many hosts strip `<form>`/`<script>`; no per-destination capability check yet.
+  (`surveyFormMatchesEditor`). The form has **no script** (removed 2026-12-21: publishing
+  platforms refuse or strip it), so respondents go to the instance's thank-you page. Don't add one
+  back. `surveyServiceFeatures` (cached `/service` features) is still used for the `other` check.
+Open question (ROADMAP): many hosts strip `<form>`; no per-destination capability check yet.
 
 Node: survey 43, publishing-view +1, and the other focused publishing/feature-group suites —
 103/103; file-recognition/editor-metadata/file-save 68/68 (two file-recognition fixtures lacked
 `slugify`, left over from the filename-from-title change; test-only fix). Browser checks pending.
+
+## Survey choice codes + required flag (2026-12-21)
+
+Survey questions carry optional `required` and `codes` (one per option, parallel to `options`) in
+the editor, the `clist-survey-v1` file, Post, the reader and the published form. The editor has a
+Required checkbox but no code field: the survey account makes codes from the option text.
+`survey-view.js` keeps existing codes matched to their option text and sends null for new or
+reworded options ("make one"); after a post the account's codes are kept in the form. Published
+forms submit codes, falling back to option positions when an older instance returns none.
+Any new code that copies a question must copy both fields: a post replaces the whole question set,
+so an omitted field is lost. Server rules: /srv/apps/survey/CLAUDE.md "Choice codes and required
+questions" (features `choice-codes` and `required` in `/service`).
+
+## Survey Other, file formats and polls (2026-12-21)
+
+- **Other:** a choice question may carry `other: true` ("Other: please specify"). Forms submit the
+  value `_other` plus text in `q{id}_other`. Posting such a survey needs the feature `other` in the
+  instance's `/service`; otherwise the post is refused with a message.
+- **File formats:** `js/services/survey/survey-formats.js` (no DOM) reads and writes LimeSurvey
+  tab-separated `.txt`, SurveyJS JSON and FHIR Questionnaire JSON, and writes Qualtrics `.txt`.
+  Add a format as an entry in `SURVEY_FORMATS`. Every conversion returns `notes` naming what was
+  changed or left out, and the editor shows them; never drop something without a note.
+  `file-recognition.js` detects these files by content. A file named `*.survey.json` is a survey
+  if it has a `questions` array, even without `"format": "clist-survey-v1"`; if it has no
+  `questions` array it is refused, unless it carries another format's marker. Import always starts a new draft; export
+  is the "Export survey" saver.
+- **LimeSurvey ids:** questions and sub-questions share one id sequence. Rows without ids are
+  numbered from 1 by LimeSurvey's importer and can take over another question's answers.
+- **Polls:** a survey with one choice question can be posted as a poll through any publisher that
+  has `pollLimits(account)` and accepts `options.poll` (types `CListPoll`, `CListPollLimits`).
+  Only Mastodon does so far. Votes stay on that service; they don't reach the survey account.
+- **Editor form:** it has no Post/Cancel buttons; posting and saving are in the top menu, as in
+  other editors. Checkboxes sit on a `.checkbox-row` line at the start of each question, and the
+  survey's own "Open for responses" shares the first question's line.
+
+## Survey responding: Take and Preview (2026-12-21)
+
+- **Discovery is by link only.** `parseSurveyLink`/`findSurveyLink` (`utilities.js`) spot a
+  `/s/{id}` survey address in a feed item; `makeListing` (`ui.js`) adds a "Take survey" row button,
+  and the Read panel has "Open a survey" for a pasted link. No directory or extra infrastructure.
+- **Take / Preview** open `createSurveyRespondView` (`survey-view.js`) from `surveyOpenRespondForm`
+  (`survey-read.js`). Preview never sends anything; the user's own survey rows get Preview only.
+  `submitSurveyResponse(instance, id, answers)` (`survey-form.js`) uses `credentials:'omit'`
+  and no `Authorization` header.
+- **One response per network address** is enforced by the survey server (see
+  /srv/apps/survey/CLAUDE.md); a repeat gets 409 "Already answered", shown to the respondent.
+  Responses never carry the CList sign-in or any credential, whatever the survey claims: a
+  survey address can come from anyone, and the local-consent rule above forbids sending account
+  credentials to a remote-chosen origin. (A "Require sign-in" option was built and removed on
+  2026-12-21 for that reason; don't reinstate it without a scoped, non-credential token.)
+- Tests: `tests/survey-respond.test.cjs`. Not yet browser-tested; `div.survey-respond` has no CSS.

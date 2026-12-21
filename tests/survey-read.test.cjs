@@ -121,7 +121,7 @@ test('the survey title and Expand open the detail view through context.navigate'
 
     vm.runInContext('bindSurveyRow', f.ctx)({ surveyRow: 'list', survey, instance: INSTANCE }, row, context);
     const buttons = row.querySelectorAll('button');
-    assert.deepEqual(buttons.map(button => button.title), ['Expand', 'Load into editor', 'View results', 'Copy link', 'Delete']);
+    assert.deepEqual(buttons.map(button => button.title), ['Expand', 'Load into editor', 'Preview (try the form; nothing is sent)', 'View results', 'Copy link', 'Delete']);
 
     await buttons[0].onclick();
     assert.deepEqual(rendered.map(item => item.surveyRow), ['content', 'question']);
@@ -142,7 +142,7 @@ test('the detail content entry offers Back to the survey list', async () => {
 
     vm.runInContext('bindSurveyRow', f.ctx)({ surveyRow: 'content', survey: { id: '1' }, instance: INSTANCE }, row, context);
     const buttons = row.querySelectorAll('button');
-    assert.deepEqual(buttons.map(button => button.title), ['Back to survey list', 'Load into editor']);
+    assert.deepEqual(buttons.map(button => button.title), ['Back to survey list', 'Load into editor', 'Preview (try the form; nothing is sent)']);
     await buttons[0].onclick();
     assert.deepEqual(rendered.map(item => item.title), ['Pets', 'Two']);
 });

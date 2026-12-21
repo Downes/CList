@@ -16,7 +16,14 @@
 // (referenceExtra.summary overrides the quoted text; the attribution falls back to the feed,
 // i.e. the instance, because author is left blank).
 //
-// Depends on: survey-io.js (this group), reader.js/ui.js (context.render/navigate, makeListing,
+// Answering (Take survey / Preview) replaces the pane with the whole survey as one form; see
+// "Answering a survey in the Read pane" below. Others' surveys are reached by address only:
+// the Read panel's "Open a survey" button, or the Take survey button on a feed post that links
+// to one (ui.js, using utilities.js's findSurveyLink).
+//
+// Depends on: survey-io.js (this group), survey-form.js (submitSurveyResponse,
+// surveyUnansweredRequired), survey-view.js (createSurveyRespondView), utilities.js
+// (parseSurveyLink), reader.js (captureReaderSurface), panes.js (revealReaderPane), reader.js/ui.js (context.render/navigate, makeListing,
 // buildDialogModal, showModal, showErrorModal, showStatusMessage, copyToClipboard, SafeHtml,
 // sanitizeHtml), survey-view.js (createSurveyEditorView, reused here only for renderResults),
 // survey.js (surveyLoadSurveyIntoEditor, surveyAddQuestionToEditor).
@@ -85,9 +92,11 @@ function _surveyContentNormalizeItem(survey, instance) {
 
 // The expand panel's body: the question's full prompt plus its response options (if any).
 function _surveyQuestionFullContent(question) {
+    const otherHtml = question.other ? '<li>Other (please specify)</li>' : '';
     const optionsHtml = Array.isArray(question.options) && question.options.length
-        ? `<ul>${question.options.map(opt => `<li>${_surveyContentHtml(opt)}</li>`).join('')}</ul>` : '';
-    return new SafeHtml(`<p>${_surveyContentHtml(question.prompt || '(no prompt)')}</p>${optionsHtml}`);
+        ? `<ul>${question.options.map(opt => `<li>${_surveyContentHtml(opt)}</li>`).join('')}${otherHtml}</ul>` : '';
+    const requiredHtml = question.required ? '<p><em>Required</em></p>' : '';
+    return new SafeHtml(`<p>${_surveyContentHtml(question.prompt || '(no prompt)')}</p>${requiredHtml}${optionsHtml}`);
 }
 
 // Detail view, one entry per question: the row shows only the prompt text, truncated; the
@@ -177,6 +186,98 @@ function _surveyConfirmDelete(instance, survey, row, context) {
     ]);
 }
 
+// ── Answering a survey in the Read pane ──
+// Take: the instance's public copy (GET /s/{id}.json), answered as one form, sent with no
+// credentials (survey-form.js's submitSurveyResponse). Preview: the same form and the same
+// required-answer check, but nothing is sent. A real response would count in the results,
+// lock the questions against editing, and use up the one response allowed from this address.
+// load: () => Promise<survey>, so the pane is claimed (and stale clicks lose) before the fetch.
+async function surveyOpenRespondForm(load, instance, { preview = false } = {}) {
+    const context = captureReaderSurface(preview ? 'survey-preview' : 'survey-respond');
+    const target = window.CList.ui.view.feedContainer;
+    if (!target) return;
+    if (typeof revealReaderPane === 'function') revealReaderPane({ preserveLeft: true });
+    context.commit(() => {
+        target.innerHTML = '';
+        const loading = document.createElement('p');
+        loading.className = 'feed-status-message';
+        loading.textContent = 'Loading survey\u2026';
+        target.appendChild(loading);
+    });
+    let survey;
+    try { survey = await load(); }
+    catch (error) {
+        console.error('[Survey] could not open survey', error);
+        context.commit(() => { target.innerHTML = ''; showServiceError(target, 'Could not open survey', error?.message || String(error)); });
+        return;
+    }
+    if (!context.isCurrent()) return;
+    const view = createSurveyRespondView(target, { contentHtml: _surveyContentHtml });
+    let host = '';
+    try { host = new URL(instance).host; } catch { host = String(instance || 'the survey account'); }
+    const form = view.render(survey, {
+        preview, host, closed: !preview && survey.is_open === false,
+        onSubmit: async answers => {
+            if (!context.isCurrent()) return;
+            const missing = surveyUnansweredRequired(survey, answers);
+            if (missing.length) { form.showError(surveyUnansweredMessage(survey, missing)); return; }
+            if (preview) { form.showDone('These answers would be accepted. Nothing was sent.'); return; }
+            form.setBusy(true);
+            try {
+                const message = await submitSurveyResponse(instance, survey.id, answers);
+                if (context.isCurrent()) form.showDone(message, { final: true });
+            } catch (error) {
+                console.error('[Survey] response not sent', error);
+                if (!context.isCurrent()) return;
+                form.setBusy(false);
+                form.showError(error?.message || String(error));
+            }
+        },
+    });
+}
+
+// Take a survey from its address (pasted, or found in a feed post).
+function surveyTakeFromLink(link) {
+    const parsed = typeof link === 'string' ? parseSurveyLink(link) : link;
+    if (!parsed) throw new Error('That is not a survey address.');
+    return surveyOpenRespondForm(() => getPublicSurvey(parsed.instance, parsed.id), parsed.instance);
+}
+window.surveyTakeFromLink = surveyTakeFromLink;
+
+// Read panel's "Open a survey" button: asks for the address, then opens the form.
+function surveyOpenLinkDialog() {
+    const body = document.createElement('div');
+    const label = document.createElement('label');
+    label.textContent = 'Survey address: ';
+    const input = document.createElement('input');
+    input.type = 'url';
+    input.className = 'input-field';
+    input.placeholder = 'https://survey.mooc.ca/s/\u2026';
+    label.appendChild(input);
+    const error = document.createElement('p');
+    error.className = 'error-message';
+    error.style.display = 'none';
+    body.append(label, error);
+    buildDialogModal('Open a survey', body, [
+        { label: 'Open', onClick: close => {
+            const link = parseSurveyLink(input.value);
+            if (!link) {
+                error.textContent = 'That is not a survey address. Survey addresses look like https://survey.mooc.ca/s/ followed by the survey\u2019s id.';
+                error.style.display = 'block';
+                return;
+            }
+            close();
+            surveyTakeFromLink(link).catch(failure => {
+                console.error('[Survey] could not open survey', failure);
+                showErrorModal(failure?.message || String(failure), { title: 'Could not open survey' });
+            });
+        } },
+        { label: 'Cancel', secondary: true, onClick: close => close() },
+    ]);
+    input.focus?.();
+}
+window.surveyOpenLinkDialog = surveyOpenLinkDialog;
+
 // Same closure-button idiom as localrss_row_view.js's localrssRowButton: real actions
 // wired here, never stringified onclick HTML.
 function surveyRowButton(row, context, title, icon, action) {
@@ -205,6 +306,7 @@ function bindSurveyRow(item, row, context) {
     if (item.surveyRow === 'content') {
         surveyRowButton(row, context, 'Back to survey list', 'arrow_back', () => _surveyBackToList(context));
         surveyRowButton(row, context, 'Load into editor', 'edit', () => surveyLoadSurveyIntoEditor(survey, instance));
+        surveyRowButton(row, context, 'Preview (try the form; nothing is sent)', 'preview', () => surveyOpenRespondForm(async () => survey, instance, { preview: true }));
         return;
     }
     // Survey list entry: the title and Expand both open the detail view (replacing the list).
@@ -218,6 +320,7 @@ function bindSurveyRow(item, row, context) {
     };
     surveyRowButton(row, context, 'Expand', 'zoom_out_map', () => _surveyOpenDetail(survey, instance, context));
     surveyRowButton(row, context, 'Load into editor', 'edit', () => surveyLoadSurveyIntoEditor(survey, instance));
+    surveyRowButton(row, context, 'Preview (try the form; nothing is sent)', 'preview', () => surveyOpenRespondForm(async () => survey, instance, { preview: true }));
     surveyRowButton(row, context, 'View results', 'bar_chart', () => _surveyViewResults(instance, survey));
     surveyRowButton(row, context, 'Copy link', 'link', () => window.CList.ui.copyToClipboard(surveyShareUrl(instance, survey), { isCurrent: context.isCurrent }));
     surveyRowButton(row, context, 'Delete', 'delete', () => _surveyConfirmDelete(instance, survey, row, context));

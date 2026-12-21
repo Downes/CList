@@ -48,7 +48,7 @@ function fixture({ token = 'tok-123', responses = [], accounts = [], pendingCont
     const editorMenu = element(); editorMenu.id = 'editor-menu';
     root.appendChild(editorMenu);
     const calls = [];
-    const errors = [], statuses = [], dialogs = [], notices = [], redraws = [];
+    const errors = [], statuses = [], dialogs = [], notices = [], redraws = [], downloads = [];
     let fetchQueue = responses.slice();
     let switchCounter = 0;
     const ctx = {
@@ -80,7 +80,11 @@ function fixture({ token = 'tok-123', responses = [], accounts = [], pendingCont
         showStatusMessage: text => statuses.push(text),
         showErrorModal: (message, opts) => errors.push({ message, ...opts }),
         buildDialogModal: (title, body, buttons) => dialogs.push({ title, body, buttons }),
-        findAccountsByType: type => (type === 'Survey' ? accounts.map(account => ({ account, parsedValue: account })) : []),
+        findAccountsByType: type => accounts.filter(account => (account.type || 'Survey') === type)
+            .map(account => ({ account, parsedValue: account })),
+        slugify: (text, { fallback = '' } = {}) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || fallback,
+        Blob: class { constructor(parts, options) { this.text = parts.join(''); this.type = options.type; } },
+        downloadBlob: (blob, name) => downloads.push({ name, text: blob.text, type: blob.type }),
         switchToEditor: async type => {
             ctx.window.CList.state.editorSwitching = { id: ++switchCounter };
             if (type === 'survey') await vm.runInContext('editorHandlers.survey.initialize()', ctx);
@@ -101,12 +105,13 @@ function fixture({ token = 'tok-123', responses = [], accounts = [], pendingCont
     vm.runInContext(source('survey-account'), ctx);
     vm.runInContext(source('survey-io'), ctx);
     vm.runInContext(source('survey-form'), ctx);
+    vm.runInContext(source('survey-formats'), ctx);
     vm.runInContext(source('survey-view'), ctx);
     vm.runInContext(source('survey'), ctx);
     vm.runInContext(source('survey-read'), ctx);
 
     return {
-        ctx, root, editorMenu, calls, errors, statuses, dialogs, notices, redraws,
+        ctx, root, editorMenu, calls, errors, statuses, dialogs, notices, redraws, downloads,
         handlers: vm.runInContext('editorHandlers', ctx),
         savers: vm.runInContext('window.CList.savers', ctx),
         panel: () => root.querySelector('#surveyEditorDiv'),
@@ -293,12 +298,39 @@ test('loadContent rejects malformed/unrecognized content with an error modal ins
 
 // ── Posting: destination resolution ──
 
+// The form has no Post button; this is the Save panel's entry, which resolves the destination.
+const postSurvey = f => f.savers.find(s => s.label === 'Post to Survey account').save();
+
+test('the form leaves posting to the top menu, and puts the survey checkbox on the first question line', async () => {
+    const f = fixture();
+    await f.handlers.survey.initialize();
+    const texts = selector => f.panel().querySelectorAll(selector).map(el => el.textContent.trim());
+    const rows = () => f.panel().querySelectorAll('.checkbox-row').map(r => r.querySelectorAll('label').map(el => el.textContent.trim()));
+    assert.deepEqual(texts('button'), ['Add question']);
+    const survey = ['Open for responses'];
+    assert.deepEqual(rows(), [survey]);
+
+    const open = f.panel().querySelectorAll('input').find(el => el.type === 'checkbox');
+    open.checked = false;
+    const add = () => f.panel().querySelectorAll('button').find(b => b.textContent === 'Add question').onclick();
+    add(); add();
+    const own = ['Add an "Other: please specify" choice', 'Required'];
+    assert.deepEqual(rows(), [[...survey, ...own], own]);
+    assert.deepEqual(texts('button'), ['Delete question', 'Delete question', 'Add question']);
+
+    f.panel().querySelectorAll('button')[0].onclick(); // the survey checkbox moves to the next question
+    assert.deepEqual(rows(), [[...survey, ...own]]);
+    f.panel().querySelectorAll('button')[0].onclick();
+    assert.deepEqual(rows(), [survey]);
+    assert.equal(JSON.parse(f.handlers.survey.getContent()).is_open, false);
+});
+
 test('posting with no Survey accounts configured shows an error modal and never calls fetch', async () => {
     const f = fixture({ accounts: [] });
     await f.handlers.survey.initialize();
     const panel = f.panel();
     panel.querySelectorAll('input')[0].value = 'My survey';
-    panel.querySelectorAll('button').find(b => b.textContent === 'Post').onclick();
+    postSurvey(f);
     await new Promise(resolve => setImmediate(resolve));
 
     assert.equal(f.calls.length, 0);
@@ -312,7 +344,7 @@ test('posting with exactly one Survey account configured posts directly, with no
     await f.handlers.survey.initialize();
     const panel = f.panel();
     panel.querySelectorAll('input')[0].value = 'Created';
-    panel.querySelectorAll('button').find(b => b.textContent === 'Post').onclick();
+    postSurvey(f);
     await new Promise(resolve => setImmediate(resolve));
 
     assert.equal(f.dialogs.length, 0);
@@ -331,7 +363,7 @@ test('posting with multiple Survey accounts configured prompts a destination cho
     await f.handlers.survey.initialize();
     const panel = f.panel();
     panel.querySelectorAll('input')[0].value = 'Created';
-    panel.querySelectorAll('button').find(b => b.textContent === 'Post').onclick();
+    postSurvey(f);
 
     assert.equal(f.dialogs.length, 1);
     assert.equal(f.dialogs[0].title, 'Choose where to post this survey');
@@ -353,7 +385,7 @@ test('cancelling the destination chooser leaves the survey unposted', async () =
     await f.handlers.survey.initialize();
     const panel = f.panel();
     panel.querySelectorAll('input')[0].value = 'Created';
-    panel.querySelectorAll('button').find(b => b.textContent === 'Post').onclick();
+    postSurvey(f);
 
     f.dialogs[0].buttons.find(b => b.label === 'Cancel').onClick(() => {});
     await new Promise(resolve => setImmediate(resolve));
@@ -372,7 +404,7 @@ test('a survey loaded with its own recorded instance posts straight back there, 
         description: 'From a file', is_open: false, questions: [{ type: 'text', prompt: 'Why?' }] });
     f.handlers.survey.loadContent({ type: 'application/vnd.clist.survey+json', value });
 
-    f.panel().querySelectorAll('button').find(b => b.textContent === 'Post').onclick();
+    postSurvey(f);
     await new Promise(resolve => setImmediate(resolve));
 
     assert.equal(f.dialogs.length, 0);
@@ -388,7 +420,7 @@ test('a 409 on post shows the distinct "Cannot edit questions" error, not the ge
     await f.handlers.survey.initialize();
     const value = JSON.stringify({ format: 'clist-survey-v1', id: '3', instance: INSTANCE, title: 'Has responses', questions: [] });
     f.handlers.survey.loadContent({ type: 'application/vnd.clist.survey+json', value });
-    f.panel().querySelectorAll('button').find(b => b.textContent === 'Post').onclick();
+    postSurvey(f);
     await new Promise(resolve => setImmediate(resolve));
 
     assert.equal(f.errors.length, 1);
@@ -556,7 +588,7 @@ const POSTED = { id: 'abc', instance: INSTANCE, title: 'Lunch <poll>', descripti
     ] };
 const SERVICE_DOC = { specs: { 'https://survey.mooc.ca/spec/survey': [{ version: '1.0', features: ['public-json', 'json-submit'] }] } };
 
-test('buildSurveyFormHtml posts to the instance with q{id} fields, escapes the title, and adds the script only on request', () => {
+test('buildSurveyFormHtml posts to the instance with q{id} fields, escapes the title, and has no script', () => {
     const f = fixture();
     f.ctx.posted = POSTED;
     const plain = vm.runInContext(`buildSurveyFormHtml(posted, {instance: '${INSTANCE}'})`, f.ctx);
@@ -567,8 +599,6 @@ test('buildSurveyFormHtml posts to the instance with q{id} fields, escapes the t
     assert.match(plain, /<textarea name="q13"/);
     assert.match(plain, /<button type="submit">Submit<\/button>/);
     assert.doesNotMatch(plain, /<script/);
-    const scripted = vm.runInContext(`buildSurveyFormHtml(posted, {instance: '${INSTANCE}', withScript: true})`, f.ctx);
-    assert.match(scripted, /<script>[\s\S]*getElementById\("clist-survey-abc"\)[\s\S]*<\/script>$/);
 });
 
 test('surveyFormMatchesEditor ignores markup differences but catches changed text or options', () => {
@@ -582,6 +612,82 @@ test('surveyFormMatchesEditor ignores markup differences but catches changed tex
     assert.equal(vm.runInContext(`surveyFormMatchesEditor(posted, {...posted, title: 'Dinner'})`, f.ctx), false);
     assert.equal(vm.runInContext(
         `surveyFormMatchesEditor(posted, {...posted, questions: [{...posted.questions[0], options: ['Soup']}, ...posted.questions.slice(1)]})`, f.ctx), false);
+});
+
+// ── Choice codes and the required flag ──
+
+const CODED = { ...POSTED, questions: [
+    { id: 11, type: 'single', prompt: 'Main?', options: ['Soup', 'Salad'], codes: ['soup', 'veg'], required: true },
+    { id: 12, type: 'multiple', prompt: 'Sides?', options: ['Fries', 'Rice'], codes: ['fries', 'rice'], required: true },
+    { id: 13, type: 'text', prompt: 'Notes?', options: null, codes: null, required: false },
+] };
+const questionsOf = f => JSON.parse(f.handlers.survey.getContent()).questions;
+
+test('a loaded survey keeps its codes and required flags; an edited option gets a null (automatic) code', async () => {
+    const f = fixture();
+    await f.handlers.survey.initialize();
+    f.handlers.survey.loadContent({ value: JSON.stringify({ format: 'clist-survey-v1', ...CODED }) });
+    assert.deepEqual(questionsOf(f), [
+        { type: 'single', prompt: 'Main?', options: ['Soup', 'Salad'], required: true, codes: ['soup', 'veg'] },
+        { type: 'multiple', prompt: 'Sides?', options: ['Fries', 'Rice'], required: true, codes: ['fries', 'rice'] },
+        { type: 'text', prompt: 'Notes?' },
+    ]);
+    const options = f.panel().querySelectorAll('textarea').find(el => el.placeholder === 'One option per line');
+    options.value = 'Bread\nSalad\nSoup'; options.oninput();
+    assert.deepEqual(questionsOf(f)[0].codes, [null, 'veg', 'soup']);
+});
+
+test('the Required checkbox sets the flag on its own question only', async () => {
+    const f = fixture();
+    await f.handlers.survey.initialize();
+    f.handlers.survey.loadContent({ value: JSON.stringify({ format: 'clist-survey-v1', ...POSTED }) });
+    const boxes = f.panel().querySelectorAll('input').filter(el => el.type === 'checkbox'); // [0] Open for responses
+    assert.equal(boxes.length, 6); // each choice question also has an Other checkbox
+    boxes[5].checked = true; boxes[5].onchange();
+    assert.deepEqual(questionsOf(f).map(q => q.required), [undefined, undefined, true]);
+});
+
+test('posting keeps the codes the account assigned, ready for the next post', async () => {
+    const f = fixture({ accounts: [{ key: 'k1', instance: INSTANCE, title: 'Mine' }],
+        responses: [{ body: { ...CODED, id: '9' }, status: 201 }] });
+    await f.handlers.survey.initialize();
+    const plain = CODED.questions.map(({ type, prompt, options, required }) => ({ type, prompt, options, required }));
+    f.handlers.survey.loadContent({ value: JSON.stringify({ format: 'clist-survey-v1', title: 'New', questions: plain }) });
+    await f.handlers.survey.getPostOptions().actions[0].run();
+    assert.deepEqual(questionsOf(f).map(q => q.codes), [['soup', 'veg'], ['fries', 'rice'], undefined]);
+});
+
+test('adding a question from the reader carries its codes and required flag', async () => {
+    const f = fixture();
+    await f.handlers.survey.initialize();
+    f.ctx.coded = CODED.questions[0];
+    await vm.runInContext('surveyAddQuestionToEditor(coded)', f.ctx);
+    const added = questionsOf(f).at(-1);
+    assert.equal(added.required, true);
+    assert.deepEqual(added.codes, ['soup', 'veg']);
+});
+
+test('buildSurveyFormHtml submits codes and marks required questions', () => {
+    const f = fixture();
+    f.ctx.coded = CODED;
+    const html = vm.runInContext(`buildSurveyFormHtml(coded, {instance: '${INSTANCE}'})`, f.ctx);
+    assert.match(html, /<legend>1\. Main\? \(required\)<\/legend>/);
+    assert.match(html, /<input type="radio" name="q11" value="veg" required> Salad/);
+    // "required" on a checkbox would demand that particular box, so it must not appear
+    assert.match(html, /<input type="checkbox" name="q12" value="rice"> Rice/);
+    assert.match(html, /<legend>3\. Notes\?<\/legend>\n<textarea name="q13" rows="3" cols="40"><\/textarea>/);
+});
+
+test('surveyFormMatchesEditor compares required and codes only where both sides have them', () => {
+    const f = fixture();
+    f.ctx.coded = CODED;
+    f.ctx.withFirst = change => ({ ...CODED, questions: [{ ...CODED.questions[0], ...change }, ...CODED.questions.slice(1)] });
+    const matches = (server, editor) => vm.runInContext(`surveyFormMatchesEditor(${server}, ${editor})`, f.ctx);
+    assert.equal(matches('coded', 'withFirst({codes: undefined})'), true);
+    assert.equal(matches('coded', 'withFirst({codes: ["soup", null]})'), true);
+    assert.equal(matches('coded', 'withFirst({codes: ["soup", "other"]})'), false);
+    assert.equal(matches('coded', 'withFirst({required: undefined})'), false);
+    assert.equal(matches('withFirst({codes: undefined, required: undefined})', 'coded'), true); // older instance
 });
 
 test('surveyServiceFeatures reads the spec features, and an unreachable instance yields []', async () => {
@@ -622,8 +728,8 @@ test('getPostOptions: an account action posts to that instance and redraws the p
     assert.equal(f.handlers.survey.getPostOptions().standard, true);
 });
 
-test('getPublicationDraft builds the form from the public copy, with the script when json-submit is offered', async () => {
-    const f = fixture({ responses: [{ body: { ...POSTED, is_open: true } }, { body: SERVICE_DOC }] });
+test('getPublicationDraft builds the form from the public copy, with no script or /service lookup', async () => {
+    const f = fixture({ responses: [{ body: { ...POSTED, is_open: true } }] });
     await f.handlers.survey.initialize();
     f.handlers.survey.loadContent({ value: JSON.stringify({ format: 'clist-survey-v1', ...POSTED }) });
     const draft = await f.handlers.survey.getPublicationDraft({ selectedAccountKeys: [], includePageOutput:true });
@@ -631,21 +737,23 @@ test('getPublicationDraft builds the form from the public copy, with the script 
     assert.equal(f.calls[0].headers.Authorization, undefined);
     assert.equal(draft.title, 'Lunch <poll>');
     assert.match(draft.content, /action="https:\/\/survey\.test\/s\/abc"/);
-    assert.match(draft.content, /<script>/);
+    assert.doesNotMatch(draft.content, /<script/);
+    assert.equal(f.calls.length, 1);
     assert.equal(draft.pageOutput.type,'text/html');assert.equal(draft.pageOutput.value,draft.content);
     const {pageOutput,...ordinary}=draft;
     assert.deepEqual(JSON.parse(JSON.stringify({ ...ordinary, content: '' })), { title: 'Lunch <poll>', content: '', references: [], tags: [], localPageId: null });
     assert.equal(f.notices.length, 0);
 });
 
-test('getPublishContent omits the script and tells the user when the instance lacks json-submit', async () => {
-    const f = fixture({ responses: [{ body: { ...POSTED, is_open: true } }, { status: 404, ok: false }] });
+test('getPublishContent returns the form as HTML with no script and no notice', async () => {
+    const f = fixture({ responses: [{ body: { ...POSTED, is_open: true } }] });
     await f.handlers.survey.initialize();
     f.handlers.survey.loadContent({ value: JSON.stringify({ format: 'clist-survey-v1', ...POSTED }) });
     const result = await f.handlers.survey.getPublishContent();
     assert.equal(result.type, 'text/html');
+    assert.match(result.value, /<form /);
     assert.doesNotMatch(result.value, /<script/);
-    assert.equal(f.notices.length, 1);
+    assert.equal(f.notices.length, 0);
 });
 
 test('publishing as a form is refused for unposted changes, a closed survey, or a never-posted survey', async () => {
@@ -663,4 +771,230 @@ test('publishing as a form is refused for unposted changes, a closed survey, or 
     await fresh.handlers.survey.initialize();
     await assert.rejects(fresh.handlers.survey.getPublicationDraft({}), /before publishing it as a form/);
     assert.equal(fresh.calls.length, 0);
+});
+
+// ── "Other: please specify" ──
+
+const jsonOf = value => JSON.parse(JSON.stringify(value));
+const OTHER_SURVEY = { title: 'T', description: '', is_open: true,
+    questions: [{ type: 'single', prompt: 'Pick', options: ['A', 'B'], other: true }] };
+
+test('Other survives load and save, and its form field submits the typed text', async () => {
+    const f = fixture();
+    await f.handlers.survey.initialize();
+    f.handlers.survey.loadContent({ value: JSON.stringify(OTHER_SURVEY) });
+    assert.equal(JSON.parse(f.handlers.survey.getContent()).questions[0].other, true);
+    f.ctx.__s = { ...OTHER_SURVEY, id: '7', questions: [{ ...OTHER_SURVEY.questions[0], id: 'x', codes: ['a', 'b'] }] };
+    const html = vm.runInContext(`buildSurveyFormHtml(__s, { instance: '${INSTANCE}' })`, f.ctx);
+    assert.match(html, /value="_other"/);
+    assert.match(html, /name="qx_other"/);
+    f.ctx.__q = { ...OTHER_SURVEY, questions: [{ ...OTHER_SURVEY.questions[0], other: undefined }] };
+    assert.equal(vm.runInContext('surveyFormMatchesEditor(__s, __q)', f.ctx), false);
+});
+
+test('posting Other is refused when the instance does not list it, and rechecked on the next try', async () => {
+    const accounts = [{ key: 'a', instance: INSTANCE }];
+    const f = fixture({ accounts, responses: [{ body: {} }] });
+    await f.handlers.survey.initialize();
+    f.handlers.survey.loadContent({ value: JSON.stringify(OTHER_SURVEY) });
+    await f.handlers.survey.getPostOptions().actions[0].run();
+    assert.match(f.errors[0].message, /does not support "Other/);
+    assert.equal(f.calls.length, 1); // nothing was posted
+    f.ctx.surveyServiceFeatures = async () => ['other'];
+    f.queue({ body: { id: '9' }, status: 201 });
+    await f.handlers.survey.getPostOptions().actions[0].run();
+    assert.equal(JSON.parse(f.calls[1].body).questions[0].other, true);
+});
+
+// ── survey-formats.js ──
+
+const FULL = { title: 'Tea & "cake"', description: 'Two\nlines <x>', is_open: true, questions: [
+    { type: 'single', prompt: 'Pick <b>one</b>', options: ['Yes', 'No\tway', '"Quoted"'], codes: ['y', 'n', null], required: true, other: true },
+    { type: 'multiple', prompt: 'Any &lt;tag&gt;', options: ['5', '=SUM'] },
+    { type: 'text', prompt: 'Why?' }] };
+const call = (f, code, args = {}) => { Object.assign(f.ctx, args); return jsonOf(vm.runInContext(code, f.ctx)); };
+const roundTrip = (f, format, survey) => {
+    const file = call(f, `writeSurveyFile('${format}', __w)`, { __w: survey });
+    return call(f, 'readSurveyFile(__t)', { __t: file.text });
+};
+
+test('LimeSurvey: a written survey reads back with types, text, Other and required intact', () => {
+    const f = fixture();
+    const { survey, notes, formatName } = roundTrip(f, 'limesurvey', FULL);
+    assert.equal(formatName, 'LimeSurvey');
+    assert.equal(survey.title, FULL.title);
+    assert.equal(survey.description, 'Two lines <x>');
+    assert.deepEqual(survey.questions.map(q => [q.type, q.prompt, !!q.required, !!q.other]), [
+        ['single', 'Pick <b>one</b>', true, true], ['multiple', 'Any &lt;tag&gt;', false, false], ['text', 'Why?', false, false]]);
+    assert.deepEqual(survey.questions[0].options, ['Yes', 'No way', '&quot;Quoted"']);
+    assert.deepEqual(survey.questions[0].codes, ['A1', 'A2', 'A3']);
+    assert.deepEqual(survey.questions[1].options, ['5', '=SUM']);
+    assert.deepEqual(notes, []);
+});
+
+test('LimeSurvey: every written question and sub-question has its own id, and a closing backslash is safe', () => {
+    const f = fixture();
+    const survey = { title: 'T', description: '', is_open: true, questions: [
+        { type: 'single', prompt: 'One', options: ['say "x" \\', 'B'] },
+        { type: 'multiple', prompt: 'Two', options: ['C', 'D'] }, { type: 'text', prompt: 'Three' }] };
+    const { text } = call(f, "writeSurveyFile('limesurvey', __w)", { __w: survey });
+    const ids = text.split('\n').map(line => line.split('\t')).filter(row => ['Q', 'SQ'].includes(row[2])).map(row => row[0]);
+    assert.deepEqual(ids, ['1', '2', '3', '4', '5']);
+    assert.doesNotMatch(text, /\\"/);
+    assert.equal(roundTrip(f, 'limesurvey', survey).survey.questions.length, 3);
+});
+
+test('LimeSurvey: arrays are split, unsupported types and extras are reported, one language is used', () => {
+    const f = fixture();
+    const rows = [
+        ['id', 'related_id', 'class', 'type/scale', 'name', 'relevance', 'text', 'help', 'language', 'validation', 'mandatory', 'other', 'default', 'same_default', 'hidden'],
+        ['', '', 'S', '', 'language', '', 'en'], ['', '', 'SL', '', 'surveyls_title', '', 'Mon titre', '', 'fr'],
+        ['', '', 'SL', '', 'surveyls_title', '', 'My title', '', 'en'],
+        ['1', '', 'G', '0', 'Group', '1', '', '', 'en'],
+        ['2', '', 'Q', 'F', 'arr', '1', '"Rate\nthese ""now"""', '', 'en', '', 'Y', 'N', '', '', '1'],
+        ['3', '', 'SQ', '0', 'r1', '1', 'Food', '', 'en'], ['4', '', 'SQ', '0', 'r2', '1', 'Room', '', 'en'],
+        ['', '', 'A', '0', 'g', '', 'Good', '', 'en'], ['', '', 'A', '0', 'b', '', 'Bad', '', 'en'],
+        ['5', '', 'Q', 'R', 'rank', '1', 'Rank these', '', 'en'],
+        ['6', '', 'Q', 'N', 'age', 'arr == 1', 'Age?', 'Years', 'en'],
+        ['6', '', 'Q', 'N', 'age', '1', 'Quel age ?', '', 'fr'],
+    ];
+    const { survey, notes } = call(f, 'readSurveyFile(__t)', { __t: '\uFEFF' + rows.map(row => row.join('\t')).join('\r\n') });
+    assert.equal(survey.title, 'My title');
+    assert.deepEqual(survey.questions, [
+        { type: 'single', prompt: 'Rate these "now" — Food', required: true, options: ['Good', 'Bad'], codes: ['g', 'b'] },
+        { type: 'single', prompt: 'Rate these "now" — Room', required: true, options: ['Good', 'Bad'], codes: ['g', 'b'] },
+        { type: 'text', prompt: 'Age?' }]);
+    const all = notes.join('\n');
+    for (const expected of [/Translations left out: fr/, /split into 2/, /"Rank these": left out/, /asked for a number/, /condition was left out/, /help text/, /hidden/]) assert.match(all, expected);
+});
+
+test('SurveyJS: round trip keeps codes, required and Other; the export says formatting is lost', () => {
+    const f = fixture();
+    const { survey, notes } = roundTrip(f, 'surveyjs', FULL);
+    assert.equal(survey.title, FULL.title);
+    assert.deepEqual(survey.questions[0], { type: 'single', prompt: 'Pick one', required: true, options: ['Yes', 'No way', '"Quoted"'], other: true, codes: ['y', 'n', 'quoted'] });
+    assert.equal(survey.questions[1].prompt, 'Any &lt;tag>');
+    assert.deepEqual(survey.questions[1].codes, ['option_5', 'sum']);
+    assert.deepEqual(notes, []);
+    assert.match(call(f, `surveyExportNotes('surveyjs', __w)`, { __w: FULL }).join(' '), /plain text/);
+});
+
+test('SurveyJS: panels, ratings, matrices, conditions and unsupported types', () => {
+    const f = fixture();
+    const json = { title: { default: 'T', fr: 'Titre' }, pages: [{ elements: [
+        { type: 'panel', name: 'p', title: 'Panel', elements: [{ type: 'rating', name: 'r', title: 'Rate', rateMax: 3 }] },
+        { type: 'matrix', name: 'm', title: 'Grid', columns: ['a|Alpha', 'b'], rows: ['One', 'Two'] },
+        { type: 'boolean', name: 'b', visibleIf: '{r} = 1' }, { type: 'signaturepad', name: 'sig' },
+        { type: 'checkbox', name: 'c', choices: [1, { value: 2, text: 'Two <3' }], showNoneItem: true, showOtherItem: true }] }] };
+    const { survey, notes } = call(f, 'readSurveyFile(__t)', { __t: JSON.stringify(json) });
+    assert.deepEqual(survey.questions.map(q => q.prompt), ['Rate', 'Grid — One', 'Grid — Two', 'b', 'c']);
+    assert.deepEqual(survey.questions[0].options, ['1', '2', '3']);
+    assert.deepEqual(survey.questions[1].options, ['Alpha', 'b']);
+    assert.deepEqual(survey.questions[4].options, ['1', 'Two &lt;3', 'None']);
+    assert.match(notes.join('\n'), /"b": its condition[\s\S]*"sig": left out/);
+});
+
+test('FHIR: round trip, draft or active status, and unreadable value sets', () => {
+    const f = fixture();
+    const { survey } = roundTrip(f, 'fhir', FULL);
+    assert.deepEqual(survey.questions.map(q => [q.type, !!q.required, !!q.other]), [['single', true, true], ['multiple', false, false], ['text', false, false]]);
+    assert.deepEqual(survey.questions[0].codes, ['y', 'n', 'quoted']);
+    const status = survey => JSON.parse(call(f, `writeSurveyFile('fhir', __w)`, { __w: survey }).text).status;
+    assert.deepEqual([status(FULL), status({ ...FULL, id: '1' }), status({ ...FULL, id: '1', is_open: false })], ['draft', 'active', 'retired']);
+    const read = call(f, 'readSurveyFile(__t)', { __t: JSON.stringify({ resourceType: 'Questionnaire', status: 'retired', item: [
+        { linkId: '1', type: 'group', text: 'G', item: [{ linkId: '1.1', type: 'boolean', text: 'Ok?' }, { linkId: '1.2', type: 'date', text: 'When' }] },
+        { linkId: '2', type: 'choice', text: 'From a list', answerValueSet: 'http://x' },
+        { linkId: '3', type: 'coding', text: 'R5', answerConstraint: 'optionsOrString', repeats: true, answerOption: [{ valueCoding: { code: 'a' } }, { valueString: 'B b' }] }] }) });
+    assert.equal(read.survey.is_open, false);
+    assert.deepEqual(read.survey.questions, [{ type: 'single', prompt: 'Ok?', options: ['Yes', 'No'], codes: ['true', 'false'] },
+        { type: 'text', prompt: 'When' }, { type: 'multiple', prompt: 'R5', options: ['a', 'B b'], other: true, codes: ['a', null] }]);
+    assert.match(read.notes.join('\n'), /"From a list": left out/);
+});
+
+test('Qualtrics export lists choices and explains what to finish by hand', () => {
+    const f = fixture();
+    const { text } = call(f, `writeSurveyFile('qualtrics', __w)`, { __w: FULL });
+    assert.match(text, /^\[\[AdvancedFormat\]\]\n\n\[\[Question:MC:SingleAnswer\]\]\n\[\[ID:q1\]\]\nPick one\n\[\[Choices\]\]\nYes\nNo way\n"Quoted"\nOther\n/);
+    assert.equal(call(f, `surveyExportNotes('qualtrics', __w)`, { __w: FULL }).length, 5);
+});
+
+test('readSurveyFile returns null for other content', () => {
+    const f = fixture();
+    for (const text of ['plain', '{"a":1}', '{"pages":[]}', '[]', 'null', 'a\tb\tc']) assert.equal(call(f, 'readSurveyFile(__t)', { __t: text }), null);
+});
+
+test('loadContent imports another format as a new draft and lists what changed', async () => {
+    const f = fixture();
+    await f.handlers.survey.initialize();
+    f.handlers.survey.loadContent({ value: JSON.stringify({ title: 'Imported', elements: [{ type: 'rating', name: 'Rate' }] }) });
+    const saved = JSON.parse(f.handlers.survey.getContent());
+    assert.equal(saved.title, 'Imported'); assert.equal(saved.id, undefined);
+    assert.equal(f.dialogs[0].title, 'Survey imported');
+    f.handlers.survey.loadContent({ value: JSON.stringify({ elements: [{ type: 'file', name: 'Upload' }] }) });
+    assert.match(f.errors[0].message, /no questions CList can use/);
+    assert.equal(JSON.parse(f.handlers.survey.getContent()).title, 'Imported'); // the open survey is untouched
+});
+
+test('the Export saver downloads the chosen format under the survey title', async () => {
+    const f = fixture();
+    await f.handlers.survey.initialize();
+    const saver = f.savers.find(entry => entry.label.startsWith('Export survey'));
+    await saver.save();
+    assert.match(f.errors[0].message, /Add at least one question/);
+    f.handlers.survey.loadContent({ value: JSON.stringify(OTHER_SURVEY) });
+    assert.deepEqual(jsonOf(await saver.save()), { keepOpen: true });
+    const dialog = f.dialogs.at(-1);
+    dialog.body.querySelector('select').value = 'fhir';
+    dialog.buttons[0].onClick(() => {});
+    assert.equal(f.downloads[0].name, 't.fhir.json');
+    assert.equal(JSON.parse(f.downloads[0].text).item[0].type, 'open-choice');
+});
+
+// ── Post as poll ──
+
+const MASTO = { type: 'Mastodon', key: 'm', instance: 'me@social.test', title: 'Me' };
+function pollFixture(limits = {}) {
+    const f = fixture({ accounts: [MASTO] }), published = [];
+    f.ctx.window.CList.publishers = { Bluesky: {}, Mastodon: {
+        pollLimits: async () => ({ maxOptions: 4, maxOptionLength: 50, minExpiration: 300, maxExpiration: 2629746, maxCharacters: 500, ...limits }),
+        publish: async (...args) => { published.push(args); if (f.fail) throw new Error('nope'); return 'https://social.test/1'; } } };
+    return Object.assign(f, { published });
+}
+
+test('a one-question survey can be posted as a poll without a survey account', async () => {
+    const f = pollFixture();
+    await f.handlers.survey.initialize();
+    assert.equal(f.handlers.survey.getPostOptions().actions.length, 0);
+    f.handlers.survey.loadContent({ value: JSON.stringify(OTHER_SURVEY) });
+    const [action] = f.handlers.survey.getPostOptions().actions;
+    assert.equal(action.label, 'Post as poll: Me');
+    await action.run();
+    const { body, buttons } = f.dialogs.at(-1);
+    body.querySelector('textarea').value = 'A < B?';
+    let closed = 0;
+    f.fail = true;
+    await buttons[0].onClick(() => closed++);
+    assert.equal(closed, 0); // a failure keeps the dialog and its text
+    f.fail = false;
+    await Promise.all([buttons[0].onClick(() => closed++), buttons[0].onClick(() => closed++)]);
+    assert.equal(closed, 1); assert.equal(f.published.length, 2);
+    const [account, , content, , options] = f.published[1];
+    assert.equal(account.key, 'm'); assert.equal(content, 'A &lt; B?');
+    assert.deepEqual(jsonOf(options.poll), { options: ['A', 'B'], multiple: false, expiresIn: 86400 });
+    assert.match(f.notices[0], /social\.test\/1/);
+});
+
+test('a poll the server cannot take is refused, not shortened', async () => {
+    for (const [limits, message] of [[{ maxOptions: 1 }, /allows 1 choices/], [{ maxOptionLength: 0 }, /characters in each/]]) {
+        const f = pollFixture(limits);
+        await f.handlers.survey.initialize();
+        f.handlers.survey.loadContent({ value: JSON.stringify(OTHER_SURVEY) });
+        await assert.rejects(f.handlers.survey.getPostOptions().actions[0].run(), message);
+    }
+    const f = pollFixture({ maxCharacters: 3 });
+    await f.handlers.survey.initialize();
+    f.handlers.survey.loadContent({ value: JSON.stringify(OTHER_SURVEY) });
+    await f.handlers.survey.getPostOptions().actions[0].run();
+    await f.dialogs.at(-1).buttons[0].onClick(() => {});
+    assert.equal(f.published.length, 0);
 });

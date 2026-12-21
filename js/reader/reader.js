@@ -123,11 +123,16 @@ function populateReadAccountList(accounts) {
     else if (state?.accountKey && _readerSelection && !readerSelectionCurrent(_readerSelection)) invalidateReader();
     window.CList.ui.reader.accounts(typeof availableServiceAccounts === 'function' ? availableServiceAccounts(accounts) : accounts, {
         annotations: !(window.CList.isLocalMode && window.CList.isLocalMode()), collections: isRegistered(),
-        calendar: isRegistered(),
+        calendar: isRegistered(), surveyLink: true,
         onAccount: switchReaderAccount,
         onAnnotations: () => runReaderMenuTool(()=>window.showAnnotations('all'),'annotations'),
         onCollections: () => runReaderMenuTool(()=>window.showSavedCollections(),'collections'),
         onCalendar: () => runReaderMenuTool(()=>window.showCalendar()),
+        // Survey code is onDemand: load it, then ask for the address (survey-read.js).
+        onSurveyLink: () => runReaderMenuTool(async()=>{
+            if(window.CList.startup?.ensureGroups&&!await window.CList.startup.ensureGroups(['survey']))return;
+            window.surveyOpenLinkDialog();
+        }),
     });
     if (typeof rssBackgroundFetchAll === 'function') Promise.resolve().then(() => rssBackgroundFetchAll(accounts))
         .catch(error => window.CList.ui.reader.accountsFailed(error));

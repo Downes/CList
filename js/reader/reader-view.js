@@ -43,14 +43,15 @@ window.CList.ui.reader = {
         openLeftInterface(document.createElement('div'));
         if (typeof renderPublicFeedsList === 'function') renderPublicFeedsList(document.getElementById('left-content'));
     },
-    accounts(accounts, { annotations, collections, calendar, onAccount, onAnnotations, onCollections, onCalendar }) {
+    accounts(accounts, { annotations, collections, calendar, surveyLink, onAccount, onAnnotations, onCollections, onCalendar, onSurveyLink }) {
         const container = document.getElementById('read-account-list'); if (!container) return;
         container.innerHTML = '';
         const list = makeAccountList('Select an account to read', accounts,
             account => (account.permissions || '').includes('r') && !['Annotate', 'Hypothesis', 'Calendar'].includes(account.type), onAccount);
         for (const [visible, label, icon, action] of [[annotations, 'Annotations', 'rate_review', onAnnotations],
             [collections, 'Collections', 'collections_bookmark', onCollections],
-            [calendar, 'Calendar', 'calendar_month', onCalendar]]) {
+            [calendar, 'Calendar', 'calendar_month', onCalendar],
+            [surveyLink, 'Open a survey', 'ballot', onSurveyLink]]) {
             if (!visible) continue;
             const button = document.createElement('button'); button.className = 'btn-small account-button'; button.onclick = action;
             const symbol = document.createElement('span'); symbol.className = 'material-icons'; symbol.textContent = icon;

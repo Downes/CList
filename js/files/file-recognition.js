@@ -10,6 +10,13 @@ function recognizeSavedContent(content, mimeType = '', filename = '') {
     const nativeLatex=/^application\/vnd[.]clist[.]latex-project[+]json(?:;|$)/i.test(mimeType)||/[.]clatex$/i.test(filename);
     const trimmed = text.replace(/^\uFEFF/, '').trimStart();
     const json = _recognitionJSON(trimmed);
+    if (_recognitionForeignSurvey(trimmed, json)) return { type: 'application/vnd.clist.survey+json', value: text, sourceText: text };
+    // A file named <title>.survey.json is a survey even without the format marker (e.g. written
+    // by hand); one that carries a different format marker is left to that format's check.
+    if (/\.survey\.json(?:[?#].*)?$/i.test(filename) && !(_recognitionObject(json) && json.format)) {
+        if (!_recognitionObject(json) || !Array.isArray(json.questions)) throw new Error('Invalid survey file: it needs a list of questions.');
+        return { type: 'application/vnd.clist.survey+json', value: text.replace(/^\uFEFF/, ''), sourceText: text };
+    }
     if(nativeLatex&&json===undefined)throw Error('Invalid CList LaTeX project JSON.');
     if (json !== undefined) {
         const native = _recognitionNativeJSON(json, text);
@@ -61,6 +68,21 @@ function recognizeSavedContent(content, mimeType = '', filename = '') {
         if (_recognitionLooksHTML(trimmed)) return _recognitionHTML(text);
     }
     return { type: 'text/plain', value: text };
+}
+
+// Survey files from other systems: LimeSurvey tab-separated text (by its column names), a FHIR
+// Questionnaire, or a SurveyJS definition. Only spotted here; the Survey editor converts them
+// (survey-formats.js) and tells the user what changed.
+function _recognitionForeignSurvey(text, json) {
+    if (json === undefined) {
+        const columns = text.slice(0, 4000).split(/[\r\n]/, 1)[0].split('\t').map(name => name.replace(/"/g, '').trim());
+        return ['class', 'type/scale', 'name', 'relevance', 'text'].every(name => columns.includes(name));
+    }
+    if (!_recognitionObject(json) || json.format) return false;
+    if (json.resourceType === 'Questionnaire') return true;
+    const isSurveyJs = list => Array.isArray(list) && list.length > 0
+        && list.every(item => _recognitionObject(item) && typeof item.type === 'string' && typeof item.name === 'string');
+    return isSurveyJs(json.elements) || (Array.isArray(json.pages) && json.pages.some(page => isSurveyJs(page?.elements)));
 }
 
 function _recognitionJSON(text) {

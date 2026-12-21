@@ -59,7 +59,7 @@ test('production manifest retains S01 order plus catalogue and preference founda
     // standalone (no account required to create/edit/save it). Survey accounts are only
     // read-pane sources and post/save destinations, dispatched via auditedReaderGroups
     // (service-catalog.js), not accountType.
-    expected.splice(expected.indexOf('js/editors/slides/slides.js')+1,0,'js/services/survey/survey-account.js','js/services/survey/survey-io.js','js/services/survey/survey-form.js','js/editors/survey/survey-view.js','js/editors/survey/survey.js','js/services/survey/survey-read.js');
+    expected.splice(expected.indexOf('js/editors/slides/slides.js')+1,0,'js/services/survey/survey-account.js','js/services/survey/survey-io.js','js/services/survey/survey-form.js','js/services/survey/survey-formats.js','js/editors/survey/survey-view.js','js/editors/survey/survey.js','js/services/survey/survey-read.js');
     assert.deepEqual(flattened.map(url=>url.split('?')[0]),expected);
     assert.ok(flattened.every(url=>fs.existsSync(url.split('?')[0])));
     assert.ok(html.indexOf('src="js/core/feature-plan.js') < html.indexOf('src="js/core/feature-loader.js'));

@@ -152,3 +152,14 @@ test('standalone Bluesky form uses the reader session, preserves failed/newer dr
     f.context.publishBlueskyRecord = async () => 'https://bsky.app/post';
     await f.context.submitBlueskyPostFromForm('input'); assert.equal(input.value, '');
 });
+
+test('Mastodon polls: limits come from the instance with defaults, and the poll is sent with the status', async () => {
+    const f = fixture(), { Mastodon } = f.context.window.CList.publishers, account = { instance: 'alice@social.test', id: 'token' };
+    f.metadata({ ok: true, json: async () => ({ configuration: { statuses: { max_characters: 900 }, polls: { max_options: 8, max_expiration: 3600 } } }) });
+    assert.deepEqual({ ...await Mastodon.pollLimits(account) },
+        { maxOptions: 8, maxOptionLength: 50, minExpiration: 300, maxExpiration: 3600, maxCharacters: 900 });
+    f.metadata({ ok: false });
+    assert.equal((await Mastodon.pollLimits(account)).maxOptions, 4);
+    await Mastodon.publish(account, '', 'Pick', [], { poll: { options: ['A', 'B'], multiple: true, expiresIn: 3600 } });
+    assert.deepEqual(f.posts[0].body, { status: 'Pick', visibility: 'public', poll: { options: ['A', 'B'], expires_in: 3600, multiple: true } });
+});

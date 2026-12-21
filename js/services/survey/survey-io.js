@@ -41,7 +41,8 @@ async function getSurvey(instance, id) {
     return _surveyRequest(instance, `/api/surveys/${encodeURIComponent(id)}`);
 }
 
-// questions: [{type: 'single'|'multiple'|'text', prompt, options?}]
+// questions: [{type: 'single'|'multiple'|'text', prompt, options?, required?, codes?}]
+// codes: one per option; null entries (or no codes at all) get automatic codes from the server.
 async function createSurvey(instance, { title, description, questions }) {
     return _surveyRequest(instance, '/api/surveys', { method: 'POST', body: { title, description, questions } });
 }
