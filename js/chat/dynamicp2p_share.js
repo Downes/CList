@@ -8,9 +8,9 @@ function createP2pShareController(deps, view) {
         if (current()) deps.state(summary);
     };
     const validSession = session => current() && session?.isCurrent() && deps.session(false) === session;
-    const transmit = (session, packet, preview, valid = () => validSession(session), keepLocalInvite = false) => {
+    const transmit = (session, packet, preview, valid = () => validSession(session), keepLocalInvite = false, capturedRecipients = null) => {
         if (!valid() || !session.resources.peer?.id) return null;
-        const resources = session.resources, recipients = Object.values(resources.connections);
+        const resources = session.resources, recipients = capturedRecipients || Object.values(resources.connections).filter(channel => channel.open);
         if (packet.type === 'share') resources.processedMsgIds.add(packet.msgId);
         const result = broadcastP2pPacket(packet, recipients, { current: valid,
             channelCurrent: channel => resources.connections[channel.peer] === channel, send: (channel, data) => channel.send(data) });
@@ -42,7 +42,7 @@ function createP2pShareController(deps, view) {
             }
             if (!valid()) return;
             if (deps.discussion() !== expected) throw Error('The discussion changed before dispatch. Select Share again.');
-            phase = 'sending'; state(); transmit(op.session, packet(op.session, op.data), true, () => valid() && deps.discussion() === expected);
+            phase = 'sending'; state(); transmit(op.session, packet(op.session, op.data), true, () => valid() && deps.discussion() === expected, false, op.recipients);
             if (valid()) { phase = 'complete'; state(); }
         } catch (error) { if (valid()) { phase = 'error'; state(); view.error(error); } }
         finally { if (pending === op) { pending = null; if (current() && ['creating', 'sending'].includes(phase)) { phase = 'idle'; state(); } } }
@@ -58,7 +58,7 @@ function createP2pShareController(deps, view) {
                 if (pending?.source.key === captured.key) return;
                 const session = deps.session(true);
                 if (!validSession(session)) throw Error('Open Chat before sharing.');
-                pending = { source: captured, session, data: prepareP2pItemShare(captured.reference, captured.text, itemId), before: deps.discussion(), running: false };
+                pending = { source: captured, session, data: prepareP2pItemShare(captured.reference, captured.text, itemId), before: deps.discussion(), recipients: Object.values(session.resources.connections).filter(channel => channel.open), running: false };
                 phase = 'waiting-peer'; state(); return flush(pending);
             } catch (error) { if (current()) { phase = 'error'; state(); view.error(error); } }
         },

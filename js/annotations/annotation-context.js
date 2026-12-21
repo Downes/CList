@@ -52,16 +52,7 @@ async function _allAnnotationAccounts() {
         if (a.type === 'Hypothesis') return !hasConfiguredHypothesis;
         return !seen.has(a.instance);
     })];
-    // Add annotation stores announced by current chat peers (dynamicp2p.js).
-    if (typeof window.getPeerAnnotationStores === 'function') {
-        const allSeen = new Set(combined.map(a => a.instance));
-        window.getPeerAnnotationStores().forEach(url => {
-            if (!allSeen.has(url)) {
-                combined.push({ instance: url, _peer: true });
-                allSeen.add(url);
-            }
-        });
-    }
+    // Chat announcements never authorize disclosure of reader activity.
     return combined.filter(account => window.CList.serviceAccess?.capture(account.type || 'Annotate').current() !== false);
 }
 

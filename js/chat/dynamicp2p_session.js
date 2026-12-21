@@ -1,7 +1,7 @@
 /// <reference path="../core/clist-types.js" />
 // Peer resources and event lifetimes, with no DOM, credential transport or message formatting.
 function createP2pSessionController(deps, view) {
-    const source = deps.source(), bindings = new Map(), queuedConnections = new Map();
+    const source = deps.source(), bindings = new Map(), queuedConnections = new Map(), pendingInbound = new Map();
     const resources = { peer: null, connections: Object.create(null), knownPeers: new Set(), processedPeerLists: new Set(),
         processedMsgIds: new Set(), usernames: Object.create(null), peerDids: Object.create(null), peerPublicKeyJwks: Object.create(null), peerAnnotationStores: Object.create(null) };
     let disposed = false, started = false, unbind = null, phase = 'connecting', reconnecting = false;
@@ -28,18 +28,18 @@ function createP2pSessionController(deps, view) {
         bindings.get(target).push([event, handler]);
         return handler;
     };
-    const bindConnection = (connection, inbound) => {
+    const bindConnection = (connection, inbound, shareIdentity = false, proof = null, verified = false) => {
         if (!isCurrent()) { connection.close(); return; }
         const previous = resources.connections[connection.peer];
         if (previous === connection) return;
+        if (previous || Object.keys(resources.connections).length >= 32) { connection.close(); return; }
         resources.connections[connection.peer] = connection;
-        if (previous) { detach(previous); previous.close(); }
         resources.usernames[connection.peer] = 'Anonymous'; publish();
         const valid = () => isCurrent() && resources.connections[connection.peer] === connection;
         let opened = false;
         const open = listen(connection, 'open', valid, () => {
             if (opened) return; opened = true; resources.knownPeers.add(connection.peer);
-            deps.open(connection, inbound); publish();
+            deps.open(connection, inbound, shareIdentity === true, proof, verified); publish();
         });
         listen(connection, 'data', valid, data => deps.receive(connection, data, valid));
         listen(connection, 'error', valid, error => deps.connectionError(connection, error));
@@ -49,6 +49,125 @@ function createP2pSessionController(deps, view) {
             detach(connection); deps.closed(connection); publish();
         });
         if (connection.open) open();
+    };
+    // Transport establishment is not chat admission. Until both local decisions
+    // complete, only this bounded state machine can read or write the channel.
+    let requireSigned = false;
+    const pendingOutbound = new Map();
+    const beginAdmission = (connection, inbound, shareIdentity = false) => {
+        const table = inbound ? pendingInbound : pendingOutbound;
+        if (!isCurrent() || typeof connection.peer !== 'string' || !connection.peer || connection.peer.length > 256 ||
+            resources.connections[connection.peer] || pendingInbound.has(connection.peer) || pendingOutbound.has(connection.peer) ||
+            pendingInbound.size + pendingOutbound.size >= 8 || Object.keys(resources.connections).length >= 32) { connection.close(); return; }
+        const local = resources.peer?.id, remote = connection.peer;
+        if (!local || local === remote) { connection.close(); return; }
+        const record = {connection, phase: inbound ? 'host-opening' : 'join-opening', deadline:Date.now()+120000,
+            offer:null, challenge:null, proof:null, verified:false, cleanup:null, required:inbound && requireSigned, cancel:()=>finish(false)};
+        const current = () => isCurrent() && table.get(remote) === record && Date.now() < record.deadline;
+        const finish = admitted => {
+            if (table.get(remote) !== record) return;
+            table.delete(remote);
+            if (record.expiry != null) clearTimeout(record.expiry);
+            detach(connection); record.cleanup?.(); record.cleanup=null;
+            if (admitted && isCurrent() && connection.open) bindConnection(connection,inbound,false,record.proof,record.verified);
+            else { connection.close(); if (!inbound && isCurrent()) view.admissionStatus?.('Connection not accepted.'); }
+        };
+        const send = (type, extra = {}) => {
+            if (!current() || !connection.open) return false;
+            try { connection.send({type,sender:local,recipient:remote,offer:record.offer,...extra}); return true; }
+            catch(error) { finish(false); failed(error); return false; }
+        };
+        const proofFor = async () => {
+            const identity = await deps.readIdentity(current);
+            if (!current()) return null;
+            if (!identity?.did || !identity.key) throw Error('Publish your public CList identity before sharing it.');
+            const proof = {type:'admission-proof',sender:local,recipient:remote,offer:record.offer,challenge:record.challenge,did:identity.did};
+            proof.signature=await deps.signIdentity(identity.key,p2pIdentityProofText(proof));
+            if (!current()) return null;
+            const normalized=p2pAdmissionProof(proof,local,remote,record.offer,record.challenge);
+            if (!normalized) throw Error('Could not sign the public identity.');
+            return normalized;
+        };
+        const verify = async () => {
+            if (!current() || !record.proof) return false;
+            const result=await deps.verifyIdentity(record.proof,current);
+            if (!current()) return false;
+            record.verified=result===true;return record.verified;
+        };
+        const prompt = () => {
+            record.cleanup = view.requestConnection?.(remote, async (accepted, share) => {
+                if (!current() || !accepted) { finish(false); return; }
+                if (record.phase !== (inbound?'host-decision':'join-decision')) return;
+                if (inbound && record.required && !record.verified) return;
+                record.phase=inbound?'host-signing':'join-confirming';
+                try {
+                    if (inbound) {
+                        const proof=share===true?await proofFor():null;
+                        if (!current()) return;
+                        record.cleanup?.();record.cleanup=null;record.phase='host-confirm';
+                        send('admission-accept',{challenge:record.challenge,proof});
+                    } else {
+                        record.cleanup?.();record.cleanup=null;record.phase='join-ready';
+                        send('admission-confirm',{challenge:record.challenge});
+                    }
+                } catch(error) { if(current()) {finish(false);failed(error);} }
+            }, {proof:record.proof,verify,required:record.required,outgoing:!inbound});
+            if (!record.cleanup) finish(false);
+        };
+        const receive = async data => {
+            if (!current() || !connection.open || !data || typeof data !== 'object' || Array.isArray(data) ||
+                data.sender!==remote || data.recipient!==local || typeof data.offer!=='string' || !data.offer || data.offer.length>256) return;
+            try {
+                if (!inbound && record.phase==='join-challenge' && data.type==='admission-challenge') {
+                    record.offer=data.offer;record.challenge=deps.id();record.phase='join-signing';
+                    const proof=shareIdentity===true?await proofFor():null;
+                    if(!current())return;
+                    record.phase='join-accept';send('admission-request',{challenge:record.challenge,proof});
+                    return;
+                }
+                if (data.offer!==record.offer) return;
+                if (inbound && record.phase==='host-request' && data.type==='admission-request') {
+                    if(typeof data.challenge!=='string'||!data.challenge||data.challenge.length>256){finish(false);return;}
+                    record.challenge=data.challenge;
+                    record.proof=data.proof==null?null:p2pAdmissionProof(data.proof,remote,local,record.offer,record.challenge);
+                    if ((data.proof!=null&&!record.proof)||(record.required&&!record.proof)){finish(false);return;}
+                    record.phase='host-decision';prompt();return;
+                }
+                if(data.challenge!==record.challenge)return;
+                if(!inbound&&record.phase==='join-accept'&&data.type==='admission-accept'){
+                    record.proof=data.proof==null?null:p2pAdmissionProof(data.proof,remote,local,record.offer,record.challenge);
+                    if(data.proof!=null&&!record.proof){finish(false);return;}
+                    if(record.proof){record.phase='join-decision';prompt();}
+                    else { record.phase='join-ready';send('admission-confirm',{challenge:record.challenge}); }
+                    return;
+                }
+                if(inbound&&record.phase==='host-confirm'&&data.type==='admission-confirm'){
+                    if(send('admission-ready',{challenge:record.challenge}))finish(true);
+                } else if(!inbound&&record.phase==='join-ready'&&data.type==='admission-ready')finish(true);
+            } catch(error){if(current()){finish(false);failed(error);}}
+        };
+        table.set(remote,record);
+        const opened=()=>{
+            if(!current())return;
+            if(inbound&&record.phase==='host-opening'){
+                record.offer=deps.id();record.phase='host-request';send('admission-challenge');
+            } else if(!inbound&&record.phase==='join-opening'){
+                record.phase='join-challenge';view.admissionStatus?.('Waiting for connection approval…');
+            }
+        };
+        listen(connection,'open',current,opened);
+        listen(connection,'data',current,receive);
+        listen(connection,'close',()=>table.get(remote)===record,()=>finish(false));
+        listen(connection,'error',()=>table.get(remote)===record,error=>{finish(false);failed(error);});
+        if(typeof setTimeout==='function'){record.expiry=setTimeout(()=>finish(false),120000);record.expiry?.unref?.();}
+        if(connection.open)opened();
+        return connection;
+    };
+    const requestConnection = connection => beginAdmission(connection,true);
+    const replayQueued = () => {
+        if (!resources.peer?.id) return;
+        const queued = [...queuedConnections]; queuedConnections.clear();
+        for (const [id, pending] of queued) controller.connect(id, pending.detail, pending.shareIdentity);
     };
     const controller = {
         resources, isCurrent,
@@ -61,16 +180,15 @@ function createP2pSessionController(deps, view) {
                     if (!view.alive()) throw Error('Chat controls are unavailable. Reopen Chat and try again.');
                     resources.peer = deps.createPeer(); deps.activate(resources);
                     if (!unbind) unbind = view.bind(controller);
-                    listen(resources.peer, 'open', isCurrent, id => { reconnecting = false; phase = 'ready'; resources.knownPeers.add(id); view.peerId(id); const ready = deps.ready(id); publish(); return ready; });
-                    listen(resources.peer, 'connection', isCurrent, connection => bindConnection(connection, true));
+                    listen(resources.peer, 'open', isCurrent, id => { reconnecting = false; phase = 'ready'; resources.knownPeers.add(id); view.peerId(id); const ready = deps.ready(id); replayQueued(); publish(); return ready; });
+                    listen(resources.peer, 'connection', isCurrent, requestConnection);
                     listen(resources.peer, 'error', isCurrent, error => {
                         if (error.type === 'disconnected') controller.reconnect();
                         else deps.peerError(error);
                     });
                     listen(resources.peer, 'disconnected', isCurrent, () => controller.reconnect());
                     listen(resources.peer, 'close', isCurrent, () => controller.dispose());
-                    for (const [id, detail] of queuedConnections) controller.connect(id, detail);
-                    queuedConnections.clear();
+                    replayQueued();
                     publish(); return true;
                 } catch (error) { view.error(error); controller.dispose(); return false; }
             };
@@ -84,12 +202,13 @@ function createP2pSessionController(deps, view) {
                 return true;
             } catch (error) { view.error(error); controller.dispose(); return false; }
         },
-        connect(id, detail) {
-            if (!isCurrent() || !id || resources.connections[id]) return;
-            if (!resources.peer) { if (queuedConnections.has(id)) return; queuedConnections.set(id, detail); return true; }
-            try { const connection = resources.peer.connect(id); deps.connecting(id, detail); bindConnection(connection, false); return connection; }
+        connect(id, detail, shareIdentity = false) {
+            if (!isCurrent() || typeof id !== 'string' || !id || id.length > 256 || resources.connections[id] || pendingInbound.has(id) || pendingOutbound.has(id) || Object.keys(resources.connections).length >= 32) return;
+            if (!resources.peer?.id) { if (queuedConnections.has(id)) return; queuedConnections.set(id, {detail, shareIdentity: shareIdentity === true}); return true; }
+            try { const connection = resources.peer.connect(id,{reliable:true}); deps.connecting(id, detail); return beginAdmission(connection,false,shareIdentity === true); }
             catch (error) { failed(error); }
         },
+        setRequireSigned(value) { if(isCurrent())requireSigned=value===true; },
         reconnect() {
             if (!isCurrent() || reconnecting) return;
             reconnecting = true; phase = 'connecting'; publish();
@@ -97,13 +216,13 @@ function createP2pSessionController(deps, view) {
             catch (error) { reconnecting = false; failed(error); }
         },
         async send(text) {
-            if (!isCurrent() || !resources.peer) return;
+            if (!isCurrent() || !resources.peer || (!Object.keys(resources.connections).length && pendingOutbound.size)) return;
             view.clearMessage(text);
             try { await deps.send(text, isCurrent); } catch (error) { failed(error); }
         },
         dispose() {
             if (disposed) return;
-            disposed = true; queuedConnections.clear(); unbind?.();
+            disposed = true; queuedConnections.clear(); for (const record of [...pendingInbound.values(),...pendingOutbound.values()]) record.cancel(); unbind?.();
             for (const target of [...bindings.keys()]) detach(target);
             for (const connection of Object.values(resources.connections)) { try { connection.close(); } catch (error) { view.error(error); } }
             try { resources.peer?.destroy(); } catch (error) { view.error(error); }

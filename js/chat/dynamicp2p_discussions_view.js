@@ -12,10 +12,14 @@ function createP2pDiscussionsView(doc = document) {
             clear();
             items.forEach((item, index) => {
                 const row = doc.createElement('li'), button = doc.createElement('button');
-                row.style.listStyleType = 'none'; button.type = 'button'; button.className = 'btn-small';
-                button.textContent = 'Join ' + item.name; button.onclick = () => join(index);
+                row.style.listStyleType = 'none'; button.type = 'button'; button.className = 'btn-small btn-interior';
+                button.textContent = 'Join ' + item.name;
+                const choice = doc.createElement('label'), checkbox = doc.createElement('input');
+                checkbox.type='checkbox'; checkbox.checked=false; choice.className='chat-identity-choice';
+                choice.append(checkbox,doc.createTextNode(' Share my public CList identity with this peer'));
+                button.onclick = () => join(index, checkbox.checked === true);
                 const status = doc.createElement('span'); status.className = 'list-tip'; status.setAttribute('role', 'status');
-                row.append(button, status); root.appendChild(row); rows.push({ node: row, button, status });
+                row.append(button, choice, status); root.appendChild(row); rows.push({ node: row, button, status });
             });
         },
         joining(indices, value) { indices.forEach(index => { if (rows[index]) rows[index].button.disabled = value; }); },
@@ -23,7 +27,7 @@ function createP2pDiscussionsView(doc = document) {
         joinFailed(index, error) { if (rows[index]) { rows[index].status.className = 'error-message'; rows[index].status.textContent = error.message || String(error); } },
         failed(error, retry) {
             clear(); showServiceError(root, 'Could not load discussions', error.message || String(error));
-            const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn-small';
+            const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn-small btn-interior';
             button.textContent = 'Retry'; button.onclick = retry;
             const row = doc.createElement('li'); row.appendChild(button); root.appendChild(row);
             rows.push({ node: row, button });

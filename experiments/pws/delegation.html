@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CList PWS resource sharing experiment</title>
+<style>
+  body { font: 16px/1.5 system-ui,sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 54rem; }
+  input { font: inherit; padding: .5rem; width: min(24rem,90%); }
+  .btn { background: #37833c; color: white; border: 0; border-radius: 3px; padding: .6rem 1rem; font: inherit; cursor: pointer; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  pre { background: #f2f4f3; color: #222; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 8rem; }
+</style>
+<h1>Private resource sharing with zCaps</h1>
+<p>Three fresh test DIDs: owner, recipient and unrelated outsider. The owner creates two synthetic private resources and delegates read-only access to just one. No CList credentials or data are used.</p>
+<label for="server">Disposable PWS server origin</label><br>
+<input id="server" type="url" value="http://localhost:3002">
+<p><button class="btn" type="button" id="run">Run delegation experiment</button></p>
+<pre id="log" role="status" aria-live="polite">Ready. No network requests have been made.</pre>
+<script type="module" src="./delegation-view.mjs"></script>
+</html>

@@ -27,6 +27,17 @@ function createCollabConnectionPreparation(deps) {
                 if (!['read','edit'].includes(mode) || (authorization?.role === 'read' && mode === 'edit'))
                     throw Error('This document invitation does not allow editing.');
                 const wsUrl = options.local ? null : (options.wsUrl || await deps.server()); assertCurrent();
+                if (!options.local && !authorization && options.wsUrl) {
+                    const configured = await deps.server(); assertCurrent();
+                    const canonical = value => {
+                        const url = new URL(value);
+                        if (!['ws:', 'wss:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
+                            throw Error('Invalid collaboration server.');
+                        return url.href.replace(/\/$/, '');
+                    };
+                    if (canonical(wsUrl) !== canonical(configured))
+                        throw Error('This collaboration server is not your configured server. Open an invitation-scoped /share/ link instead.');
+                }
                 const modules = await deps.load(); assertCurrent();
                 const target = { ...snapshot, local: !!options.local, docId: options.docId, mode, wsUrl, modules,
                     authentication: authorization ? 'invitation' : 'account', accountToken: snapshot.token || 'anonymous',

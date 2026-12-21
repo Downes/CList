@@ -10,6 +10,7 @@ function fixture(){
  deriveEncKey:async password=>Uint8Array.from(password==='correct'?[1,2]:[3,4]).buffer,
  showStatusMessage:text=>notices.push(text),showModal(root){document.getElementById('generic-modal')?.remove();const modal=new Element();modal.id='generic-modal';modal.contains=node=>{while(node){if(node===modal)return true;node=node.parentNode;}return false;};modal.appendChild(root);body.appendChild(modal);},
  MutationObserver:class{constructor(callback){this.callback=callback;observers.push(this);}observe(){this.active=true;}disconnect(){this.active=false;}}});
+ ctx.createModalShell=(root,opts,id)=>{const modal=new Element();modal.id=id;modal.contains=node=>{while(node){if(node===modal)return true;node=node.parentNode;}return false;};modal.appendChild(root);body.appendChild(modal);};
  for(const name of ['password-confirmation-workflow','password-confirmation-view','password-confirmation'])vm.runInContext(read(name),ctx);
  const open=(callback=()=>{},options={})=>{ctx.confirmWithPassword('Confirm <strong>this action</strong>',callback,options);return{modal:document.getElementById('generic-modal'),input:document.getElementById('confirm-pw-input'),ok:document.getElementById('confirm-pw-ok'),cancel:document.getElementById('confirm-pw-cancel'),error:document.getElementById('confirm-pw-error')};};
  return{ctx,CList,document,notices,open,token:value=>token=value,key:value=>storedKey=value,notify:()=>observers.filter(observer=>observer.active).forEach(observer=>observer.callback())};
@@ -20,9 +21,19 @@ test('password check workflow uses explicit crypto inputs without DOM or global 
  assert.deepEqual(calls,[['secret','alice']]);assert.equal(await ctx.verifyPasswordSnapshot('anything',{username:null},{}),false);assert.equal('document' in ctx,false);
 });
 test('default verification supports rejection/explicit retry and dispatches only the verified captured password once',async()=>{
- const f=fixture(),calls=[],dialog=f.open(password=>calls.push(password));dialog.input.value='wrong';await dialog.ok.onclick();assert.equal(dialog.error.textContent,'Incorrect password.');assert.equal(dialog.ok.disabled,false);assert.deepEqual(calls,[]);
- const pending=gate();f.ctx.deriveEncKey=()=>pending.promise;dialog.input.value='correct';const first=dialog.ok.onclick();await dialog.ok.onclick();dialog.input.value='changed';pending.resolve(Uint8Array.from([1,2]).buffer);await first;
+ const f=fixture(),calls=[],dialog=f.open(password=>calls.push(password));assert.equal(dialog.error.hidden,true);dialog.input.value='wrong';await dialog.ok.onclick();assert.equal(dialog.error.textContent,'Incorrect password.');assert.equal(dialog.error.hidden,false);assert.equal(dialog.ok.disabled,false);assert.deepEqual(calls,[]);
+ const pending=gate();f.ctx.deriveEncKey=()=>pending.promise;dialog.input.value='correct';const first=dialog.ok.onclick();assert.equal(dialog.error.hidden,true);await dialog.ok.onclick();dialog.input.value='changed';pending.resolve(Uint8Array.from([1,2]).buffer);await first;
  assert.deepEqual(calls,['correct']);assert.equal(dialog.input.value,'');assert.equal(f.document.getElementById('generic-modal'),null);await dialog.ok.onclick();assert.equal(calls.length,1);assert.equal(JSON.stringify(f.CList.state.passwordConfirmation).includes('correct'),false);
+});
+test('preserved password dialog leaves both underlying account dialogs and drafts intact',async()=>{
+ const f=fixture(),base=new Element(),nested=new Element();base.id='generic-modal';nested.id='generic-modal-stacked';f.document.body.append(base,nested);
+ const draft=new Element('input');draft.value='unsaved';nested.appendChild(draft);
+ const calls=[];f.ctx.confirmWithPassword('Export account data',p=>calls.push(p),{preserveDialog:true,confirmLabel:'Export'});
+ const modal=f.document.getElementById('password-confirmation-modal');assert.ok(modal);assert.equal(f.document.getElementById('generic-modal'),base);
+ assert.equal(f.document.getElementById('generic-modal-stacked'),nested);
+ modal.querySelector('#confirm-pw-input').value='correct';await modal.querySelector('#confirm-pw-ok').onclick();
+ assert.deepEqual(calls,['correct']);assert.equal(f.document.getElementById('password-confirmation-modal'),null);
+ assert.equal(f.document.getElementById('generic-modal-stacked'),nested);assert.equal(draft.value,'unsaved');
 });
 test('Cancel and dialog replacement expire pending verification without closing a newer modal',async()=>{
  for(const change of ['cancel','replace','external']){

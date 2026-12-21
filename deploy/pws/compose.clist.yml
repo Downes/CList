@@ -1,0 +1,30 @@
+services:
+  pws:
+    build: ./clist
+    image: clist-pws-admin:bdf48c8
+    container_name: pws
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+    environment:
+      SERVER_URL: https://pws.mooc.ca
+      WAS_DATA_DIR: /data/pws
+      CLIST_ADMIN_DATA_DIR: /data/admin
+      PORT: "3002"
+      KVSTORE_URL: https://kvstore.mooc.ca
+      ADMIN_USERNAMES: downes
+      STORAGE_LIMIT_PER_SPACE: "67108864"
+      MAX_UPLOAD_BYTES: "16777216"
+      MAX_SPACES_PER_CONTROLLER: "5"
+      MAX_COLLECTIONS_PER_SPACE: "20"
+    volumes:
+      - ./data:/data
+    networks:
+      - web
+
+networks:
+  web:
+    external: true

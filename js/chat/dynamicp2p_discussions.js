@@ -12,13 +12,13 @@ function createP2pDiscussionsController(deps, view) {
         if (live()) deps.state(state);
     };
     const indices = peerId => items.flatMap((item, index) => item.peerId === peerId ? [index] : []);
-    const join = async (id, index) => {
+    const join = async (id, index, shareIdentity = false) => {
         if (!current(id) || !view.current(index)) return;
         const item = items[index];
         if (!item || pending.has(item.peerId) || accepted.has(item.peerId)) return;
         pending.add(item.peerId); view.joining(indices(item.peerId), true); publish();
         try {
-            const result = await deps.join({ ...item }, () => current(id) && view.current(index));
+            const result = await deps.join({ ...item }, () => current(id) && view.current(index), shareIdentity === true);
             if (!current(id) || !view.current(index)) return;
             if (!result) throw Error('Could not start the connection. Try joining again.');
             accepted.add(item.peerId); view.joined(index, result.existing);
@@ -43,7 +43,7 @@ function createP2pDiscussionsController(deps, view) {
                 items = result.items.map(item => ({ ...item }));
                 phase = result.kind === 'login' ? 'login' : items.length ? 'ready' : 'empty';
                 if (phase === 'login') view.login(); else if (phase === 'empty') view.empty();
-                else view.show(items, index => join(id, index));
+                else view.show(items, (index,shareIdentity) => join(id, index, shareIdentity));
                 publish();
             } catch (error) {
                 if (!current(id)) return;
@@ -63,11 +63,11 @@ function refreshP2pDiscussions() {
             source: discussionsAccountSource,
             capture: current => captureDiscussionsRequest(current),
             read: (request, signal) => fetchP2pDiscussions(request, { fetch, signal }),
-            join(item, current) {
+            join(item, current, shareIdentity) {
                 const session = ensureP2pSession();
                 if (!current() || !session?.isCurrent()) return null;
                 if (session.resources.connections[item.peerId]) return { existing: true };
-                return session.connect(item.peerId, item.name) ? { existing: false } : null;
+                return session.connect(item.peerId, item.name, shareIdentity === true) ? { existing: false } : null;
             },
             state: state => { if (_p2pDiscussionsController === controller) window.CList.state.chatDiscussions = state; }
         }, createP2pDiscussionsView());

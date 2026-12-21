@@ -39,8 +39,14 @@ async function publishBlueskyRecord(session, text, reply = null, options = {}) {
     const segmenter = typeof Intl?.Segmenter === 'function' ? new Intl.Segmenter() : null;
     const segments = segmenter ? [...segmenter.segment(text)].map(segment => segment.segment) : null;
     const length = segments ? segments.length : text.length;
+    if (options.requiredLink && !text.includes(options.requiredLink)) throw Error('The required publication link is missing.');
     if (length > 300) {
-        text = segments ? segments.slice(0, 300).join('') : text.slice(0, 300);
+        if (options.requiredLink) {
+            const link = options.requiredLink;
+            if (link.length > 300) throw Error('The required publication link exceeds the Bluesky limit.');
+            const prefix = text.slice(0,text.indexOf(link)).trim().slice(0,Math.max(0,299-link.length)).trim();
+            text = (prefix ? prefix+' ' : '')+link;
+        } else text = segments ? segments.slice(0, 300).join('') : text.slice(0, 300);
         options.onWarning?.(`Bluesky post truncated to 300 graphemes (was ${length}).`);
     }
     const record = { $type: 'app.bsky.feed.post', text, createdAt: new Date().toISOString() };

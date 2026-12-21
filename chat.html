@@ -96,17 +96,19 @@
         <span id="doc-pane-title"></span>
         <button id="close-doc-btn">✕ Close document</button>
       </div>
-      <iframe id="doc-frame" src="" frameborder="0" allow="clipboard-write"></iframe>
+      <iframe id="doc-frame" src="" frameborder="0" sandbox referrerpolicy="no-referrer"></iframe>
     </div>
   </div>
 
   <script src="https://unpkg.com/peerjs@1/dist/peerjs.min.js"></script>
   <script src="defaults.js"></script>
+  <script src="js/chat/dynamicp2p_control_workflow.js?v=2026-12-21.5"></script>
   <script>
     const DISCUSSIONS_URL = window.CList.defaults.DISCUSSIONS + '/api/discussions/public'
 
     let peer = null
     let conn = null
+    let admitted = false
     let myName = ''
     let roomName = ''
 
@@ -135,10 +137,10 @@
     }
 
     function openDocPane(url, title) {
-      const dest = myName ? url + '#user=' + encodeURIComponent(myName) : url
-      document.getElementById('doc-frame').src = dest
-      document.getElementById('doc-pane-title').textContent = title || url
-      document.getElementById('doc-pane').classList.add('open')
+      let dest
+      try { dest = new URL(url) } catch { return }
+      if (dest.protocol !== 'https:' || dest.username || dest.password) return
+      window.open(dest.href, '_blank', 'noopener,noreferrer')
     }
 
     function closeDocPane() {
@@ -153,7 +155,7 @@
       const wrapper   = document.createElement('div')
       const card      = document.createElement('div')
       card.className  = 'invite-card'
-      card.innerHTML  = '<strong>Invitation:</strong> ' + modeLabel + ' <em>' + title.replace(/</g, '&lt;') + '</em>'
+      card.innerHTML  = '<strong>Invitation:</strong> ' + modeLabel + ' <em>' + String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</em>'
       if (invite.link) {
         const btn = document.createElement('button')
         btn.textContent = 'Open document'
@@ -220,12 +222,64 @@
     }
 
     function openConn(hostPeerId) {
-      conn = peer.connect(hostPeerId, { reliable: true })
-      conn.on('open', () => {
-        setStatus('connected')
-        conn.send({ type: 'username-update', username: myName })
-      })
-      conn.on('data', data => {
+      const channel = conn = peer.connect(hostPeerId, { reliable: true })
+      const local = peer.id
+      let phase = 'challenge', offer, challenge, decision
+      admitted = false
+      const deadline = Date.now() + 120000
+      const current = () => conn === channel && channel.open && Date.now() < deadline
+      const send = (type, extra = {}) => channel.send({type,sender:local,recipient:hostPeerId,offer,...extra})
+      const timer = setTimeout(() => { if (conn === channel && !admitted) channel.close() },120000)
+      const cleanup = () => { clearTimeout(timer); decision?.remove(); decision = null }
+      const confirm = () => {
+        if (!current()) return
+        decision?.remove(); decision = null; phase = 'ready'
+        send('admission-confirm',{challenge})
+      }
+      channel.on('open', () => setStatus('Waiting for host approval.'))
+      channel.on('data', async data => {
+        if (conn !== channel || !data || typeof data !== 'object') return
+        if (!admitted) {
+          if (!current() || data.sender !== hostPeerId || data.recipient !== local) return
+          if (phase === 'challenge' && data.type === 'admission-challenge' &&
+              typeof data.offer === 'string' && data.offer && data.offer.length <= 256) {
+            offer = data.offer; challenge = crypto.randomUUID(); phase = 'accept'
+            send('admission-request',{challenge,proof:null})
+          } else if (data.offer === offer && data.challenge === challenge) {
+            if (phase === 'accept' && data.type === 'admission-accept') {
+              if (data.proof == null) { confirm(); return }
+              const proof = p2pAdmissionProof(data.proof,hostPeerId,local,offer,challenge)
+              if (!proof) { channel.close(); return }
+              phase = 'decision'
+              decision = document.createElement('div')
+              const label = document.createElement('p');label.textContent = 'Unverified host: ' + proof.did
+              const verify = document.createElement('button');verify.textContent = 'Verify identity'
+              const proceed = document.createElement('button');proceed.textContent = 'Continue'
+              const decline = document.createElement('button');decline.textContent = 'Decline'
+              decision.append(label,verify,proceed,decline)
+              document.getElementById('status').after(decision)
+              verify.onclick = async () => {
+                if (!current() || phase !== 'decision') return
+                verify.disabled = proceed.disabled = true
+                try {
+                  const valid = await verifyP2pPublicIdentity(proof,{fetch,verify:async(key,text,sig)=>{
+                    const publicKey = await crypto.subtle.importKey('jwk',key,{name:'Ed25519'},false,['verify'])
+                    const bytes = Uint8Array.from(atob(sig.replace(/-/g,'+').replace(/_/g,'/')+'=='),c=>c.charCodeAt(0))
+                    return crypto.subtle.verify('Ed25519',publicKey,bytes,new TextEncoder().encode(text))
+                  }},()=>current() && phase === 'decision')
+                  if (current() && phase === 'decision') label.textContent = (valid?'Verified host: ':'Verification failed: ')+proof.did
+                } catch { if (current() && phase === 'decision') label.textContent = 'Could not verify host: '+proof.did }
+                finally { if (current() && phase === 'decision') verify.disabled = proceed.disabled = false }
+              }
+              proceed.onclick = confirm
+              decline.onclick = () => channel.close()
+            } else if (phase === 'ready' && data.type === 'admission-ready') {
+              admitted = true; cleanup(); setStatus('connected')
+              channel.send({type:'username-update',username:myName})
+            }
+          }
+          return
+        }
         if (data.type === 'message') {
           addMsg((data.username || 'them') + ': ' + data.message)
         } else if (data.type === 'username-update') {
@@ -234,22 +288,20 @@
           addInviteCard(data)
         }
       })
-      conn.on('close', () => {
-        setStatus('disconnected')
-        addEvent('Connection closed.')
+      channel.on('close', () => {
+        cleanup(); if (conn !== channel) return
+        admitted = false;setStatus('disconnected');addEvent('Connection closed.')
       })
-      conn.on('error', err => {
-        setStatus('error: ' + err.message)
-        addEvent('Connection error: ' + err.message)
+      channel.on('error', err => {
+        cleanup(); if (conn !== channel) return
+        admitted = false;setStatus('error: ' + err.message);channel.close()
       })
     }
-
-    // ── Send ──────────────────────────────────────────────────────────────────
 
     function sendMessage() {
       const input = document.getElementById('message-input')
       const text  = input.value.trim()
-      if (!text || !conn || !conn.open) return
+      if (!text || !conn || !conn.open || !admitted) return
       const msgId = peer.id + '-' + Date.now() + '-' + Math.random()
       conn.send({ type: 'message', message: text, username: myName, msgId })
       addMsg('You: ' + text, 'own')

@@ -12,6 +12,27 @@ treating this document as authorization for unrelated changes. Keep this referen
 aligned with the article when its principles change.
 Design aims do not waive existing authorization, data contracts, validation or licenses.
 
+## Non-negotiable security rule: local consent
+
+**A remote client cannot authorize disclosure of information from a local
+client. That authority rests exclusively with the local user.**
+
+This is a binding requirement for every CList feature, service, protocol and
+development change, not an optional design preference. Treat all remote
+clients, messages, identities, service URLs and code as potentially malicious.
+Disclosure requires an affirmative local action or a narrowly scoped,
+revocable local authorization that specifies the information, destination
+and purpose. Joining a chat is not consent to reveal account identity,
+credentials, reading activity, contacts, private content or service endpoints.
+Never infer permission from a remote request, discovery, connection, silence,
+or another user's client UI. Enforce at the actual local disclosure boundary,
+fail closed on uncertainty, minimize data, and test with hostile peer inputs.
+Account credentials must never be sent to a peer-selected origin. No central
+PWS identity directory. An identity claim is not proof of identity or consent.
+Document any existing nonconformity as a security defect; do not ship new
+paths that violate this rule. Transport metadata and already disclosed copies
+are explicit limitations, not exceptions to the authorization requirement.
+
 ## 1. Personal freedom and free learning
 
 - **Freedom:** support autonomy and resources shared freely without expected

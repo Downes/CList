@@ -1,7 +1,7 @@
 const {scriptPath}=require('./helpers/script-paths.cjs');
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const { menuShellDocument } = require('./helpers/menu-shell-dom.cjs');
-const context = vm.createContext({ document: menuShellDocument(), structuredClone, window: { CList: { state: {}, config: {}, ui: {} } } });
+const context = vm.createContext({ document: menuShellDocument(), structuredClone, URL, window: { CList: { state: {}, config: {}, ui: {} } } });
 for (const name of ['collab_connection_preparation', 'latex_connection_preparation', 'latex_resource', 'latex_resource_view']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync('tests/helpers/latex-preparation-fixture.js', 'utf8'), context);
 for (const [name, run] of vm.runInContext('latexPreparationCases', context)) test(name, { timeout: 2000 }, () => run((condition, message) => assert.ok(condition, message)));

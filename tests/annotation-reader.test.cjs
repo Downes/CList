@@ -101,3 +101,12 @@ test('row commands capture Flow session/targets, reject stale actions and route 
  current=true;f.setKey(async()=>{throw Error('Key unavailable');});await options.onFollow('did:web:person.invalid',button,()=>current);
  assert.deepEqual(f.errors,[{action:'Follow',message:'Key unavailable',current:true}]);assert.equal(button.disabled,false);
 });
+
+test('audit: unsolicited peer endpoint receives no reader URLs',async()=>{
+ const f=fixture();f.ctx.escapeHtml=String;f.ctx.window.getPeerAnnotationStores=()=>['https://peer.invalid'];
+ f.ctx._getFederatedAnnotationAccounts=async()=>[];f.cList.accounts=[];
+ vm.runInContext(read('annotation-context'),f.ctx);
+ f.setNodes([{id:'synthetic',isConnected:true,reference:{url:'https://reader.invalid/synthetic'}}]);
+ const requests=[];f.setHttp(async (...args)=>{requests.push(args);return{ok:true,json:async()=>({results:{}})};});
+ await f.ctx.window.checkAnnotationsBatch();assert.equal(requests.length,0);
+});

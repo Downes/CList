@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CList hosted PWS publishing test</title>
+<style>
+  body { font: 16px/1.5 system-ui,sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 54rem; }
+  button { background: #37833c; color: white; border: 0; border-radius: 3px; padding: .6rem 1rem; margin-right: .5rem; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  pre { background: #f2f4f3; color: #222; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 8rem; }
+</style>
+<h1>Publish a test page to pws.mooc.ca</h1>
+<p>Uses your existing local CList administrator session from kvstore.mooc.ca once, for Space creation. Publishes only synthetic HTML at a public HTTPS URL. A fresh test DID key stays in a separate IndexedDB database so you can delete this test Space later from this same browser profile. No CList account or private content is uploaded.</p>
+<p><button type="button" id="run">Publish synthetic test page</button><button type="button" id="delete">Delete test Space</button></p>
+<p id="public"></p>
+<pre id="log" role="status" aria-live="polite">Ready. No network requests have been made.</pre>
+<script src="../../js/core/session-source.js"></script>
+<script type="module" src="./hosted-publishing-view.mjs"></script>
+</html>

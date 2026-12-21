@@ -37,62 +37,38 @@ function messageFixture(bridge = false) {
     previousMessageFixture = f; return f;
 }
 const p2pMessageCases = [
-    ['incoming text snapshots IDs/extensions and renders literal sender with verification', async check => {
-        const f = messageFixture(), gate = messageGate(); f.behavior.verify = () => gate.promise;
-        const packet = { type: 'message', msgId: 'once', username: '<b>Peer</b>', message: 'Original body', signature: 'sig', extra: { retained: 1 } };
-        const pending = f.receive(packet); packet.message = 'Changed body'; packet.extra.retained = 9; gate.resolve(true); await pending;
-        check(f.root.textContent.includes('<b>Peer</b> ✓: Original body') && !f.root.textContent.includes('Changed body'), 'literal captured sender/body');
-        check(f.sent.length === 1 && f.sent[0].peer === 'recipient' && f.sent[0].packet.extra.retained === 1 && f.sent[0].packet.msgId === 'once', 'detached relay preserves extensions/id and excludes origin');
-        check(f.relayed[0].html.includes('&lt;b&gt;Peer') && f.state().busy === 0 && !JSON.stringify(f.states).includes('Original body'), 'safe popup label and summary');
-    }],
-    ['concurrent duplicate IDs reserve once before verification and legacy IDs are generated', async check => {
-        const f = messageFixture(), gate = messageGate(); let verifies = 0; f.behavior.verify = () => { verifies++; return gate.promise; };
-        const packet = { type: 'message', msgId: 'dedup', message: 'body', signature: 'sig' }, pending = f.receive(packet); await f.receive(packet);
-        gate.resolve(null); await pending; check(verifies === 1 && f.sent.length === 1 && f.relayed.length === 1, 'one verify/render/relay for concurrent duplicate');
-        await f.receive({ type: 'message', message: 'legacy' }); check(f.sent[1].packet.msgId.startsWith('remote-') && f.resources.processedMsgIds.has(f.sent[1].packet.msgId), 'missing ID gets owned dedup token');
-    }],
-    ['closed connections/new targets cannot receive stale verified relays', async check => {
-        const f = messageFixture(), gate = messageGate(); f.behavior.verify = () => gate.promise;
-        const pending = f.receive({ type: 'message', msgId: 'old', message: 'old message', signature: 'sig' }); f.close(); gate.resolve(true); await pending;
-        check(!f.relayed.length && !f.sent.length, 'closed origin suppresses late message');
-        const g = messageFixture(), verify = messageGate(); g.behavior.verify = () => verify.promise;
-        const work = g.receive({ type: 'message', msgId: 'captured', message: 'body', signature: 'sig' }); g.channel('new-peer'); g.channel('recipient'); verify.resolve(true); await work;
-        check(!g.sent.length && g.relayed.length === 1, 'new/replaced relay targets are excluded from captured recipients');
-    }],
-    ['outgoing signing captures sender/recipients and rejects expired or detached UI', async check => {
-        const f = messageFixture(), gate = messageGate(); f.behavior.sign = () => gate.promise; const pending = f.send('outgoing');
-        f.sender({ id: 'different', username: 'Different', did: 'different' }); f.channel('late'); gate.resolve('signature'); await pending;
-        check(f.sent.length === 2 && f.sent.every(entry => entry.packet.username === 'Original sender' && entry.packet.did === 'did:key:original'), 'captured sender and no late recipient');
-        const g = messageFixture(), signature = messageGate(); g.behavior.sign = () => signature.promise; const stale = g.send('stale'); g.root.innerHTML = ''; signature.resolve('signature'); let cancelled = false;
-        try { await stale; } catch (error) { cancelled = error.message.includes('not dispatched'); }
-        check(!g.sent.length && cancelled, 'removed local message rejects dispatch so popup retains its draft');
-        const h = messageFixture(), signed = messageGate(); h.behavior.sign = () => signed.promise; const old = h.send('old session'); h.expire(); signed.resolve('signature'); await old; check(!h.sent.length, 'expired session never dispatches');
-    }],
-    ['invalid/unknown verification markers and malformed packets are handled visibly', async check => {
-        const f = messageFixture(); f.behavior.verify = () => false; await f.receive({ type: 'message', message: 'unverified', msgId: 'invalid', signature: 'sig' });
-        check(f.root.textContent.includes('⚠') && f.sent.length === 1, 'invalid signature warning preserves existing render/relay policy');
-        await f.receive({ type: 'message', message: 5, msgId: 'bad' }); check(f.root.textContent.includes('invalid chat message') && f.sent.length === 1, 'malformed text fails visibly without relay');
-        f.behavior.verify = () => { throw Error('verification failed'); }; await f.receive({ type: 'message', message: 'not shown', msgId: 'crypto-fail', signature: 'sig' });
-        check(f.root.textContent.includes('verification failed') && !f.relayed.some(packet => packet.html.includes('not shown')), 'verification failure is visible without message output');
-    }],
+ ['remote name, credentials, signature and extensions cannot impersonate or relay',async check=>{
+  const f=messageFixture();let verifies=0;f.behavior.verify=()=>{verifies++;return true;};
+  const packet={type:'message',msgId:'once',username:'Impersonator',message:'Original body',signature:'sig',secret:'synthetic'};
+  await f.receive(packet);await f.receive(packet);
+  check(!verifies&&!f.sent.length&&f.relayed.length===1,'no peer relay or identity trust; duplicate suppressed');
+  check(f.root.textContent.includes('Known peer: Original body')&&!f.root.textContent.includes('Impersonator'),'use channel alias not packet claim');
+  check(!JSON.stringify(f.relayed).includes('synthetic'),'extensions not rendered');
+ }],
+ ['outgoing messages disclose alias and text only to captured connected peers',async check=>{
+  const f=messageFixture();let signs=0;f.behavior.sign=()=>{signs++;return 'signature';};
+  await f.send('outgoing');check(!signs&&f.sent.length===2&&f.sent.every(entry=>Object.keys(entry.packet).sort().join()==='message,msgId,type,username'),'no primary DID/signature');
+  f.expire();await f.send('stale');check(f.sent.length===2,'expired source sends nothing');
+ }],
+ ['malformed and oversized input rejected visibly, no relay',async check=>{
+  const f=messageFixture();await f.receive({type:'message',message:5});await f.receive({type:'message',message:'x'.repeat(65537)});
+  check(f.root.textContent.includes('invalid chat message')&&f.root.textContent.includes('too large')&&!f.sent.length,'invalid content never forwarded');
+ }],
     ['partial transport and popup errors do not retry or erase local output', async check => {
         const f = messageFixture(); f.behavior.transport = value => { if (value.peer === 'recipient') throw Error('uncertain send'); };
         await f.send('partial'); check(f.sent.length === 1 && f.root.textContent.includes('uncertain') && f.relayed.length === 1, 'one attempt per recipient and persistent feedback');
         const g = messageFixture(); g.behavior.relay = () => { throw Error('popup failed'); }; await g.send('local remains');
         check(g.root.textContent.includes('local remains') && g.root.textContent.includes('popup failed') && g.sent.length === 2, 'popup failure does not cancel/repeat peer dispatch');
     }],
-    ['view sanitizes decorated HTML in browser and escapes sender independently', async check => {
-        const f = messageFixture(); await f.receive({ type: 'message', msgId: 'html', username: '<img src=x>', message: '<a href="javascript:bad()" onclick="bad()">link</a><img src=x onerror="bad()"><b>bold</b>' });
-        check(f.root.textContent.includes('<img src=x>') && f.relayed[0].html.includes('&lt;img'), 'sender remains literal in DOM/popup');
-        if (typeof DOMParser === 'function') {
-            check(!f.root.querySelector('img') && !f.root.querySelector('[onclick]') && !f.root.querySelector('a[href]'), 'real sanitizer removes unsafe nodes/attributes/protocol');
-            check(!!f.root.querySelector('b'), 'allowed formatting remains');
-        }
-    }],
-    ['real legacy message wrappers use owned resources and new view', async check => {
-        const f = messageFixture(true); await f.receive({ type: 'message', msgId: 'bridge', message: 'bridged body' });
-        check(f.root.textContent.includes('Known peer: bridged body') && f.sent.length === 1, 'incoming compatibility dispatch');
-        await f.send('bridged outgoing'); check(f.sent.length === 3 && f.relayed.length === 2 && f.state().busy === 0, 'outgoing compatibility dispatch and view');
-        f.expire(); await f.receive({ type: 'message', msgId: 'expired', message: 'never' }); check(f.sent.length === 3, 'old session wrapper rejects packets');
-    }]
+ ['sanitizer strips unsafe resources and retains safe formatting',async check=>{
+  const f=messageFixture();await f.receive({type:'message',msgId:'html',username:'<img src=x>',message:'<a href="javascript:bad()" onclick="bad()">link</a><img src=x onerror="bad()"><b>bold</b>'});
+  check(!f.root.textContent.includes('<img src=x>')&&!f.sent.length,'packet sender ignored and no relay');
+  if(typeof DOMParser==='function')check(!f.root.querySelector('img')&&!f.root.querySelector('[onclick]')&&!f.root.querySelector('a[href]')&&!!f.root.querySelector('b'),'inert template allows safe formatting only');
+ }],
+ ['real dispatcher keeps direct-only chat and invalidates expired source',async check=>{
+  const f=messageFixture(true);await f.receive({type:'message',msgId:'bridge',message:'bridged body'});
+  check(f.root.textContent.includes('Known peer: bridged body')&&!f.sent.length,'no unsolicited peer relay');
+  await f.send('bridged outgoing');check(f.sent.length===2&&f.relayed.length===2,'explicit send only');
+  f.expire();await f.receive({type:'message',msgId:'expired',message:'never'});check(f.sent.length===2,'expired source cannot dispatch');
+ }]
 ];

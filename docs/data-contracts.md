@@ -12,6 +12,38 @@ not validate network responses or stored data at runtime.
 
 ## Maintaining the contracts
 
+PWS identity preparation: `CListPwsIdentityStorage` captures the current user,
+store, session epoch and encryption key access. `_pws_identity_key` is a reserved
+per-user encrypted KV record, not a service account, public DID document or
+Space locator. `CListPwsSigner` is a transient DID plus guarded signing function;
+it exposes no key material. Explicit setup is add-if-absent and read-confirmed;
+read-only recovery never creates a key. The identity helper is in the action-only
+`pws-setup` group. `CListPwsSpaceLocator` normalizes a canonical HTTPS Space URL.
+PWS account `instance` is that URL, `pwsOwnerDid` is public identity (not the
+signing key), `pwsStage` is durable setup status, and `pwsPreparedUrl` is a
+transient form-only binding removed on Save. `permissions` remains empty until
+the publishing adapter is implemented. Never put tokens/signers in account data.
+
+Standalone HTML/plain-text publication admits connected PWS accounts explicitly;
+their `permissions` remains empty until general `b` consumers are audited.
+`CListPublishedPageRecord.service` is `PWS` and `serviceId` is the generated
+relative `.html` or `.txt` page filename in the dedicated public collection. `accountInstance`
+remains the canonical Space URL; the actual public resource URL is `url`.
+The adapter returns the existing `{url,serviceId}` shape only after an
+anonymous exact-content check. The destination chooser receives only
+title, service and public instance, not credentials or content. Ordinary Post
+captures `pageAccountKeys` and `pageOutput` separately from packaged post content.
+The explicit page callback reuses `runWebPagePublication`; page accounts are
+ordered first and `requiredLink` is passed to limited social publishers. No
+content, signing key or credentials enter operation summaries. A survey's
+editor-owned publication draft may return `pageOutput` on explicit request;
+interactive survey forms retain CListBin and are not offered on sandboxed PWS.
+
+`CListAccountHelp.introAction` optionally describes a shared, explicit
+`exportAccountData` action with a link label and following text. The Help view
+dispatches to the existing account-transfer workflow after demand loading and
+password confirmation; the metadata contains no credentials or executable HTML.
+
 `CListCollabSharingCapabilities` is validated descriptive discovery, not document
 authority. `normalizeCollabSharingCapabilities` copies known v1 fields; hosted
 formats must be subsets of formats, roles read/edit and flags boolean. Unsupported

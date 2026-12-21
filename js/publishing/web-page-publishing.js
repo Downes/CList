@@ -17,6 +17,69 @@ async function _getWebPageEditorContent(handler, fallbackType) {
 async function postToWebPage() { return _runStandaloneWebPageAction(false); }
 async function _republishStandalonePage() { return _runStandaloneWebPageAction(true); }
 
+// Batch Post publishes a new page for each explicitly selected page account.
+// Direct Republish continues to overwrite only the original resource.
+function capturePostPagePublisher(rows) {
+    const C = window.CList, storeUrl = C.config.flaskSiteUrl;
+    const token = getSiteSpecificCookie(storeUrl, C.keys.ACCESS_TOKEN);
+    const user = C.state.username, epoch = C.state.authEpoch || 0, kv = C.storage?.kv;
+    const source = currentLoadedPage, editor = currentEditor;
+    const page = source ? structuredClone(source) : null, authorDid = _currentAuthorDid();
+    const selected = new Map(rows.map(row => [row.key, row.value]));
+    const creators = (C.accounts || []).filter(row => {
+        const data = parseAccountValue(row); return data?.type === 'ORCID' && data.includeCreator === true;
+    }).map(row => structuredClone(row));
+    const current = () => C.config.flaskSiteUrl === storeUrl && C.storage?.kv === kv
+        && C.state.username === user && (C.state.authEpoch || 0) === epoch
+        && getSiteSpecificCookie(storeUrl, C.keys.ACCESS_TOKEN) === token
+        && creators.every(row => C.accounts?.some(current => current.key === row.key && current.value === row.value));
+    let adopted = false;
+    return async (account, key, serviceUse, request) => {
+        const stillCurrent = () => current() && (!serviceUse || serviceUse.current())
+            && C.accounts?.some(row => row.key === key && row.value === selected.get(key));
+        const assertCurrent = () => {
+            if (!stillCurrent()) throw Error('The page destination or session changed. Reopen Post.');
+            serviceUse?.assert();
+        };
+        assertCurrent();
+        if (JSON.stringify(account) !== selected.get(key)) throw Error('The saved page destination changed. Reopen Post.');
+        const output = request.pageOutput;
+        if (!output?.value.trim()) throw Error('Nothing to publish - the editor is empty.');
+        const session = { storeUrl, token, authorDid, encKey: await getEncKey(storeUrl), isCurrent: stillCurrent };
+        assertAccountSession(session);
+        const pageRequest = { title: request.title, content: output.value, mimeType: output.type, page:request.localPageId?page:null, authorDid, service: account.type };
+        if (output.type === 'text/html' && creators.length) {
+            if (creators.length !== 1) throw Error('Enable creator credit on only one ORCID account.');
+            if (!await C.startup.ensureGroups(['orcid-account'], stillCurrent, {partial:true})) throw Error('ORCID metadata tools could not be prepared.');
+            assertCurrent();
+            pageRequest.creatorOrcid = C.accountHooks.ORCID.didAlias(parseAccountValue(creators[0]));
+            pageRequest.creatorDid = authorDid;
+        }
+        let adapter = C.binPublishers?.[account.type];
+        if (account.type === 'PWS') {
+            if (!['text/html','text/plain'].includes(output.type)) throw Error('PWS publication supports HTML and plain text.');
+            if (!await C.startup.ensureGroups(['pws-publication'], stillCurrent, {partial:true})) throw Error('PWS publication tools could not be prepared.');
+            assertCurrent();
+            adapter = pwsCreateWebPageAdapter(stillCurrent);
+        }
+        if (!adapter) throw Error('Web-page publishing is not available for this destination.');
+        const result = await runWebPagePublication(pageRequest, 'new', {
+            adapter, account, captureService: () => serviceUse,
+            createId: () => `urn:uuid:${crypto.randomUUID()}`, now: () => new Date().toISOString(),
+            embedIdentity: _embedWebPageIdentity, assertSession: () => { assertCurrent(); assertAccountSession(session); },
+            saveRecord: record => _saveWebPageRecord(record, session),
+            recordLocalPublication: (id, publication) => C.pageStore.recordPublication(id, publication),
+        });
+        try {
+            if (!adopted && current() && currentEditor === editor && currentLoadedPage === source) {
+                if (result.loadedPage) { adopted = true; setLoadedPage(result.loadedPage); }
+                else if (result.localPublication) { Object.assign(source, result.localPublication); adopted = true; if (typeof updateLoadedPageUI === 'function') updateLoadedPageUI(); }
+            }
+        } catch (error) { result.metadataError ||= 'Could not refresh the loaded page: ' + error.message; }
+        return result;
+    };
+}
+
 async function playRepublish() {
     if (window.CList.state.collectionPublishing?.busy) { showStatusMessage('Wait for collection publication to finish.'); return; }
     if (!currentLoadedPage) return;
@@ -41,8 +104,9 @@ async function _runStandaloneWebPageAction(republish) {
     const page = sourcePage ? structuredClone(sourcePage) : null;
     const handler = editorHandlers[sourceEditor];
     const title = republish ? (page?.title || '') : view.readTitle();
-    const service = republish ? page?.service : 'CListBin';
-    const serviceUse = service ? window.CList.serviceAccess?.capture(service) : null;
+    let service = republish ? page?.service : 'CListBin';
+    const serviceUses=new Map((republish?[service]:['CListBin','PWS']).filter(Boolean).map(type=>[type,window.CList.serviceAccess?.capture(type)]));
+    let serviceUse=serviceUses.get(service);
     const storeUrl = window.CList.config.flaskSiteUrl;
     const token = getSiteSpecificCookie(storeUrl, window.CList.keys.ACCESS_TOKEN);
     const authorDid = _currentAuthorDid();
@@ -55,7 +119,7 @@ async function _runStandaloneWebPageAction(republish) {
         &&(!creatorKey||window.CList.accounts?.some(row=>row.key===creatorKey&&row.value===creatorSource));
     state.busy = true; state.status = 'preparing'; state.result = null; delete state.error;
     try {
-        serviceUse?.assert();
+        if(republish)serviceUse?.assert();
         view.begin(republish); view.setBusy(true);
         const output = await _getWebPageEditorContent(handler, republish ? page?.mimeType : undefined);
         if (!output.value.trim()) throw new Error('Nothing to publish - the editor is empty.');
@@ -67,11 +131,25 @@ async function _runStandaloneWebPageAction(republish) {
         assertAccountSession(session);
         const accounts = await ensureAccountsLoaded();
         assertAccountSession(session);
-        const account = republish ? findWebPageAccount(page, accounts, parseAccountValue)
-            : structuredClone(accounts.map(parseAccountValue).filter(Boolean).find(data => data.type === 'CListBin' && (data.permissions || '').includes('b')));
+        let account;
+        if(republish)account=findWebPageAccount(page,accounts,parseAccountValue);
+        else{
+            const available=accounts.map(parseAccountValue).filter(Boolean).filter(data=>canUseStandaloneWebPageAccount(data)&&serviceUses.has(data.type)&&serviceUses.get(data.type)?.current()!==false);
+            const bin=available.find(data=>data.type==='CListBin');
+            const spaces=['text/html','text/plain'].includes(output.type)?available.filter(data=>data.type==='PWS'):[];
+            const choices=structuredClone([...(bin?[bin]:[]),...spaces]);
+            if(spaces.length){
+                state.status='awaiting-destination';
+                const selected=await view.chooseDestination(choices.map(data=>({title:data.title||data.type,instance:data.instance,service:data.type})));
+                if(selected===null){state.status='cancelled';return null;}
+                account=choices[selected];
+                if(!account)throw Error('Invalid publication destination.');
+            }else account=choices[0];
+            if(account){service=account.type;serviceUse=serviceUses.get(service);}
+        }
         if (!account) throw new Error('No web-page destination is set up. Log out and back in to add one.');
-        const adapter = window.CList.binPublishers?.[service];
-        if (!adapter) throw new Error('Web-page publishing is not available for this destination.');
+        serviceUse?.assert();assertAccountSession(session);
+        if(!creatorCurrent())throw Error('Your login or creator account changed. Reopen Post.');
         const request = { title, content: output.value, mimeType: output.type, page, authorDid, service };
         let mode = republish ? 'overwrite' : 'new';
         if (!republish && page?.kind === 'page') {
@@ -90,6 +168,14 @@ async function _runStandaloneWebPageAction(republish) {
             request.creatorOrcid=normalize(creatorData||{orcidId:retainedCreator});
             request.creatorDid=creatorKey?authorDid:(Object.prototype.hasOwnProperty.call(page,'creatorDid')?page.creatorDid:page.authorDid||null);
         }
+        let adapter=window.CList.binPublishers?.[service];
+        if(service==='PWS'){
+            if(!['text/html','text/plain'].includes(output.type))throw Error('PWS web-page publication supports HTML and plain text only.');
+            const current=()=>creatorCurrent()&&serviceUse?.current()!==false;
+            if(!await window.CList.startup.ensureGroups(['pws-publication'],current,{partial:true})||!current())throw Error('PWS publication tools could not be prepared or your session changed.');
+            adapter=pwsCreateWebPageAdapter(current);
+        }
+        if(!adapter)throw Error('Web-page publishing is not available for this destination.');
         state.status = 'publishing';
         const result = await runWebPagePublication(request, mode, {
             adapter, account, captureService: () => serviceUse, createId: () => `urn:uuid:${crypto.randomUUID()}`, now: () => new Date().toISOString(),

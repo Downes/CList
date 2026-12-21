@@ -160,3 +160,14 @@
     box-sizing: border-box;
 }
 #kvList { margin-top: 0.5rem; }
+
+/* Account Help: separate topics while keeping each heading with its text. */
+.account-help-content > * + *,
+.account-help-content section + section {
+    margin-block-start: 1em;
+}
+.account-help-content ol {
+    padding-inline-start: 1.5em;
+    margin-inline-start: 0;
+    list-style-position: outside;
+}

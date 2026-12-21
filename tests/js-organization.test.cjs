@@ -37,7 +37,7 @@ test('410 moved scripts retain their filenames; shared session-source is explici
         assert.ok(fs.statSync(path.join(root, destination)).isFile(), destination);
         assert.ok(!fs.existsSync(path.join(root, original)), 'retired flat path: ' + original);
     }
-    assert.deepEqual(ownedScripts().sort(), [...entries.map(([, file]) => file),'js/core/session-source.js','js/core/script-loading.js','js/core/core-loading.js','js/core/core-loading-view.js','js/editors/shared/collaborative-part-selection.js','js/editors/shared/latex-project-contract.js','js/editors/shared/latex-project-yjs.js','js/editors/shared/keyed-part-list.js','js/editors/shared/latex-project-operations.js','js/editors/shared/latex-project-controller.js','js/editors/shared/latex-project-view.js','js/services/orcid/orcid_association_workflow.js','js/services/orcid/orcid_profile.js','js/services/orcid/orcid_association_view.js','js/services/orcid/orcid_association.js','js/services/orcid/orcid_account.js','js/services/orcid/orcid_openid.js','js/services/orcid/orcid_callback.js','js/services/proxyp/proxyp_account.js'].sort());
+    assert.deepEqual(ownedScripts().sort(), [...entries.map(([, file]) => file),'js/core/session-source.js','js/core/script-loading.js','js/core/core-loading.js','js/core/core-loading-view.js','js/editors/shared/collaborative-part-selection.js','js/editors/shared/latex-project-contract.js','js/editors/shared/latex-project-yjs.js','js/editors/shared/keyed-part-list.js','js/editors/shared/latex-project-operations.js','js/editors/shared/latex-project-controller.js','js/editors/shared/latex-project-view.js','js/services/orcid/orcid_association_workflow.js','js/services/orcid/orcid_profile.js','js/services/orcid/orcid_association_view.js','js/services/orcid/orcid_association.js','js/services/orcid/orcid_account.js','js/services/orcid/orcid_openid.js','js/services/orcid/orcid_callback.js','js/services/proxyp/proxyp_account.js','js/editors/survey/survey-view.js','js/editors/survey/survey.js','js/services/survey/survey-account.js','js/services/survey/survey-form.js','js/services/survey/survey-io.js','js/services/survey/survey-read.js','js/services/pws/pws_identity.js','js/services/pws/pws_account.js','js/services/pws/pws_account_view.js','js/services/pws/pws_transport.js','js/services/pws/pws_setup.js','js/services/pws/pws_publication.js'].sort());
     assert.deepEqual(fs.readdirSync(path.join(root, 'js')).filter(file => file.endsWith('.js')), []);
 });
 
@@ -69,17 +69,20 @@ test('directory policy preserves approved startup splits and FS30 reader prerequ
     expected.splice(expected.findIndex(group=>group.id==='mastodon-core'),0,...early);
     expected.splice(expected.findIndex(group=>group.id==='migration'),0,{id:'orcid-account',accountType:'ORCID',requires:['storage-account-data'],scripts:['js/services/orcid/orcid_account.js']},{id:'orcid-openid',onDemand:true,requires:['orcid-account'],scripts:['js/services/orcid/orcid_openid.js']},{id:'orcid',onDemand:true,requires:['identity','orcid-account'],scripts:['js/services/orcid/orcid_association_workflow.js','js/services/orcid/orcid_profile.js','js/services/orcid/orcid_association_view.js','js/services/orcid/orcid_association.js']});
     expected.splice(expected.findIndex(group=>group.id==='personal-options'),0,{id:'proxyp-account',accountType:'Proxyp',requires:[],scripts:['js/services/proxyp/proxyp_account.js']});
+    expected.splice(expected.findIndex(group=>group.id==='orcid'),0,{id:'pws-account',accountType:'PWS',requires:['storage-account-data'],scripts:['js/services/pws/pws_account_view.js','js/services/pws/pws_account.js']},{id:'pws-setup',onDemand:true,requires:['pws-account'],scripts:['js/services/pws/pws_identity.js','js/services/pws/pws_transport.js','js/services/pws/pws_setup.js']},{id:'pws-publication',onDemand:true,requires:['pws-setup'],scripts:['js/services/pws/pws_publication.js']});
+    // Upstream Survey editor is an approved on-demand group.
+    expected.splice(expected.findIndex(group=>group.id==='tags'),0,{id:'survey',onDemand:true,requires:['editor-framework'],scripts:['js/services/survey/survey-account.js','js/services/survey/survey-io.js','js/services/survey/survey-form.js','js/editors/survey/survey-view.js','js/editors/survey/survey.js','js/services/survey/survey-read.js']});
     assert.deepEqual(pathsOnly(manifest), pathsOnly(expected));
     const context = vm.createContext({});
     vm.runInContext(read('js/core/feature-plan.js'), context);
     const plan = context.createFeaturePlan(manifest);
-    assert.equal(plan.scripts.length, 393);
+    assert.equal(plan.scripts.length, 405);
     assert.equal(plan.foundation.scripts.length, 8);
     assert.equal(plan.forAccountTypes([]).scripts.length, 165);
-    assert.equal(plan.forAccountTypes(null).scripts.length, 254);
+    assert.equal(plan.forAccountTypes(null).scripts.length, 256);
     const demand = manifest.filter(group => group.onDemand);
-    assert.equal(demand.length, 25);
-    assert.equal(demand.reduce((sum, group) => sum + group.scripts.length, 0), 139);
+    assert.equal(demand.length, 28);
+    assert.equal(demand.reduce((sum, group) => sum + group.scripts.length, 0), 149);
 });
 
 test('main and standalone HTML entry pages reference existing local scripts', () => {

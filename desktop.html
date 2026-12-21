@@ -28,14 +28,17 @@
             <h3>Windows</h3>
             <div class="dl-buttons">
                 <div class="dl-option">
-                    <a class="dl-btn" href="https://github.com/Downes/CList/releases/latest/download/CList-LocalRSS.exe">Download CList + LocalRSS</a>
-                    <span class="dl-note">Recommended. Includes a local LocalRSS backend — works right away, no extra install.</span>
+                    <a class="dl-btn" href="https://github.com/Downes/CList/releases/latest/download/CList-LocalRSS-Setup.exe">Install CList + LocalRSS</a>
+                    <span class="dl-note">Recommended. Includes a local LocalRSS backend and installs shortcuts.</span>
                 </div>
                 <div class="dl-option">
-                    <a class="dl-btn dl-btn-secondary" href="https://github.com/Downes/CList/releases/latest/download/CList.exe">Download CList</a>
+                    <a class="dl-btn dl-btn-secondary" href="https://github.com/Downes/CList/releases/latest/download/CList-Setup.exe">Install CList</a>
                     <span class="dl-note">Plain build. Use this if you already run your own LocalRSS, or don't need it.</span>
                 </div>
             </div>
+            <p>Windows installs for your account only, with a Start Menu shortcut and an optional desktop icon (selected by default).
+                Prefer no installation? Download <a href="https://github.com/Downes/CList/releases/latest/download/CList.exe">portable CList</a>
+                or <a href="https://github.com/Downes/CList/releases/latest/download/CList-LocalRSS.exe">portable CList + LocalRSS</a>.</p>
         </div>
 
         <div class="dl-platform">
@@ -66,7 +69,8 @@
             </div>
         </div>
 
-        <p>Double-click the downloaded app — it starts a local server on your own computer and opens CList
+        <p>On Windows, run the installer and then open the installed shortcut. For portable downloads, double-click the app.
+        The launcher starts a local server on your own computer and opens CList
         in your default browser automatically. All downloads are also listed on the
         <a href="https://github.com/Downes/CList/releases/latest" target="_blank">Releases page</a>.</p>
         <p>Once it opens, CList works exactly as it does on the hosted version: register or log in with a
@@ -79,7 +83,8 @@
         run the build script for your platform (<code>build-windows.ps1</code>, <code>build-macos.sh</code>,
         or <code>build-linux.sh</code>) — add <code>-WithLocalRSS</code> / <code>--with-localrss</code> to
         bundle LocalRSS too. This requires Python 3, or you can just run <code>python3 launcher.py</code>
-        directly without building a standalone app at all.</p>
+        directly without building a standalone app at all. On Windows, run <code>.\create-desktop-shortcuts.ps1</code>
+        from the source directory to add shortcuts that launch your checkout.</p>
 
         <h2>Part 2 — Save the files and run them directly</h2>
         <p>This is the simplest option: no install, nothing to run, no Python required. You just save a

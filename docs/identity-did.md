@@ -183,3 +183,40 @@ did:dht requires only:
 2. Adding `did:dht:...` to `alsoKnownAs` in the DID document
 
 No client-side key changes, no document format changes.
+
+
+## Voluntary identity sharing in CList chat
+
+Chat admission and alias selection do not disclose the account DID.
+The optional, initially unchecked Share my public CList identity choice on
+an incoming acceptance or an outgoing connection authorizes only that
+particular peer. A connected participant can also use Share identity beside
+a peer's join event. There is no automatic sharing with later participants.
+
+The chat sends an identity-free offer, receives a fresh challenge from that
+direct peer, and signs a domain-separated proof binding the sender and
+recipient peer IDs, offer, challenge and the sender's public CList did:web
+identity. The sender reads its own published account profile and stored key
+only for a locally authorized exchange; neither keys nor credentials are
+included in the packet. Pending consent/challenges expire after two minutes;
+replays and replaced channels are rejected. Private PWS keys and DIDs do not
+enter this exchange.
+
+A received claim is unverified. Verify identity explicitly authorizes a
+credential-free HTTPS read of the indicated public profile; the profile's
+authentication key must verify the proof. No remote profile is fetched
+automatically. A verified proof establishes control of that public identity,
+not the human behind a chat alias or the authenticity of every chat message.
+Follow then adds the DID to the existing private Following collection; public
+announcement discovery is the existing Following workflow, not a new
+centralized directory or a subscription to all possible activity streams.
+An independently published CList did:web profile and its matching private key
+are required to share a followable identity. Local-only identities without a
+published profile cannot use this feature yet.
+
+Identity disclosure is not reversible once received; a recipient may retain
+the public profile. Following does not notify the person being followed.
+
+### Chat admission proofs (2026-12-21)
+
+Transport connection is not admission. Before normal chat packets, the host issues a fresh challenge and the joiner optionally signs a distinct admission-domain proof binding both peer IDs and fresh nonces to the public CList DID. Host Accept is local, and host disclosure is a separate unchecked choice. The joiner can verify a disclosed host proof before Continue. Verification is a deliberate credential-free DID document GET (no redirect or referrer), never automatic. The Advanced signed-only option is off by default, session-scoped, closes unsigned or structurally invalid requests without a lookup or prompt, and requires successful explicit verification before accepting a signed request. The receiving peer must not auto-follow or expose PWS identity. Updated clients use a new admission handshake; older clients cannot bypass it and must refresh. Anonymous standalone guest chat supports this handshake. Pending requests expire after two minutes.

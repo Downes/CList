@@ -23,12 +23,12 @@ function createP2pMessagesController(deps, view) {
             try {
                 const resources = deps.resources(), prepared = prepareP2pIncomingMessage(data, resources.usernames[connection.peer] || connection.peer, connection.peer + '-' + deps.id());
                 if (resources.processedMsgIds.has(prepared.packet.msgId)) return;
+                if (resources.processedMsgIds.size >= 2048) resources.processedMsgIds.delete(resources.processedMsgIds.values().next().value);
                 resources.processedMsgIds.add(prepared.packet.msgId);
-                const recipients = Object.values(resources.connections).filter(channel => channel !== connection && channel.peer !== connection.peer);
-                const verification = prepared.packet.signature ? await deps.verify(prepared.packet.message, prepared.packet.signature, connection.peer) : null;
+                const verification = null;
                 if (!valid()) return;
                 view.show({ text: prepared.packet.message, sender: prepared.sender, verification, isOwn: false });
-                if (valid()) transport(prepared.packet, recipients, valid);
+                // Never forward another peer's payload automatically.
             } catch (error) { if (valid()) report(error); }
             finally { busy--; state(); }
         },
@@ -41,12 +41,13 @@ function createP2pMessagesController(deps, view) {
             try {
                 const resources = deps.resources(), sender = deps.sender(), recipients = Object.values(resources.connections);
                 const row = view.show({ text, sender: sender.username, verification: null, isOwn: true });
-                const signature = await deps.sign(text);
+                const signature = null;
                 if (!valid() || !view.current(row)) {
                     if (deps.current() && callerCurrent()) throw Error('Message was not dispatched because the chat transcript changed.');
                     return;
                 }
                 const packet = prepareP2pOutgoingMessage(text, sender, sender.id + '-' + deps.id(), signature);
+                if (resources.processedMsgIds.size >= 2048) resources.processedMsgIds.delete(resources.processedMsgIds.values().next().value);
                 resources.processedMsgIds.add(packet.msgId); transport(packet, recipients, valid);
             } catch (error) { if (valid()) { report(error); throw error; } }
             finally { busy--; state(); }

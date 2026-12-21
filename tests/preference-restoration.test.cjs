@@ -11,7 +11,7 @@ test('production preference modules form a common foundation before account inte
     const plan=context.createFeaturePlan(groups),paths=Array.from(plan.foundation.scripts).map(url=>url.split('?')[0]);
     assert.ok(paths.indexOf('js/accounts/service-preferences-state.js')<paths.indexOf('js/accounts/service-preferences-workflow.js'));
     assert.ok(paths.indexOf('js/accounts/service-preferences-workflow.js')<paths.indexOf('js/accounts/account-state.js'));
-    assert.equal(plan.scripts.length,393);assert.equal(plan.foundation.scripts.length,8);
+    assert.equal(plan.scripts.length,405);assert.equal(plan.foundation.scripts.length,8);
     assert.equal(plan.forAccountTypes(['Mastodon','Bluesky'],['Bluesky']).scripts.some(url=>url.startsWith('js/services/bluesky/')),false);
     assert.equal(plan.forAccountTypes(null,null).scripts.some(url=>url.startsWith('js/services/mastodon/')),false);
 });

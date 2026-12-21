@@ -259,7 +259,7 @@
 /** @typedef {{create:CListAccountGuideStage,connect:CListAccountGuideStage,instance?:{label:string,placeholder:string,suggestions?:{label:string,value:string}[]}}} CListAccountOnboarding */
 
 /**
- * @typedef {{fields:CListAccountHelpItem[],create:CListAccountHelpItem[],edit:CListAccountHelpItem[],onboarding?:CListAccountOnboarding}} CListAccountHelp
+ * @typedef {{intro?:string,introAction?:{label:string,action:'exportAccountData',suffix:string},fields:CListAccountHelpItem[],create:CListAccountHelpItem[],edit:CListAccountHelpItem[],onboarding?:CListAccountOnboarding}} CListAccountHelp
  */
 
 /**
@@ -380,7 +380,8 @@
  * @typedef {Object.<string, *> & {type?: string, instance?: string,
  * title?: string, permissions?: string, id?: string, serviceUrl?: string,
  * database?: string, collectionSlug?: string, collectionId?: string,
- * collectionItems?: string, includeCreator?: boolean}} CListAccountData
+ * collectionItems?: string, includeCreator?: boolean, pwsOwnerDid?: string,
+ * pwsStage?: ('prepared'|'attempted'|'denied'|'connected'), pwsPreparedUrl?: string}} CListAccountData
  */
 
 /**
@@ -530,10 +531,12 @@
  * @typedef {Object} CListPublicationRequest
  * @property {string} [requiredLink] Announcement link that must remain complete; never replace with another publication URL.
  * @property {string} title
- * @property {string} content Packaged HTML, including references.
+ * @property {string} content Packaged post including references, or native body for page-only publication.
  * @property {CListReference[]} references
  * @property {string[]} [tags] Captured before awaiting editor output.
  * @property {string[]} selectedAccountKeys
+ * @property {string[]} [pageAccountKeys] Explicit selected standalone web-page destinations.
+ * @property {{type:string,value:string}} [pageOutput] Native editor representation for those destinations.
  * @property {string} accountStoreUrl
  * @property {string|null} [localPageId] Local page captured before awaiting editor content.
  */
@@ -592,6 +595,7 @@
 /**
  * Optional data notifications; service operations never display them directly.
  * @typedef {Object} CListPublisherOptions
+ * @property {string} [requiredLink] Complete link to preserve when shortening an announcement.
  * @property {string[]} [tags]
  * @property {function():void} [assertCurrent] Captured caller/service guard; audited service adapters check before preparation requests and POST, never discard accepted receipts afterward.
  * @property {CListAnnotationSession} [annotationSession] Transient; never stored in operation summaries.
@@ -613,6 +617,7 @@
  * @property {Object.<string, CListPostPublisher>} publishers
  * @property {function(CListAccountRecord): (CListAccountData|null)} parseAccount
  * @property {function(string): string} toText
+ * @property {function(CListAccountData,string,CListServiceUseGuard=):Promise<CListWebPageOutcome>} [publishPage] Captured standalone page publication for selected page accounts.
  * @property {CListAnnotationSession} [annotationSession]
  * @property {function(CListPublishingUpdate): void} [onUpdate]
  */
@@ -718,11 +723,12 @@
  * @property {boolean} busy
  * @property {function(string): string[]} onToggle Return the updated controller selection.
  * @property {function(): *} onPublish
- * @property {function(): *} onWebPage
+ * @property {boolean} [allowPages] Whether this editor supports standalone page selection.
+ * @property {boolean} [allowPws] Whether this editor has a supported or dynamic PWS output.
  * @property {?{actionsTip?: string, actions: Array<{key: string, label: string, icon?: string, run: function(): *}>,
  *   emptyMessage?: string, standard: boolean, standardTip?: string}} [editorOptions]
  *   Editor-supplied destinations from editorHandlers[x].getPostOptions(); standard:false hides
- *   the account list, Publish button and To Web Page option.
+ *   the account list and Publish button.
  */
 
 /**
@@ -837,6 +843,9 @@
 
 /** @typedef {{panelId:number,phase:('preparing'|'generating'|'storing'|'stored'|'uncertain'|'failed'),error:(string|null)}} CListDidGenerationState Safe first-time generation summary. */
 /** @typedef {{didKey:string,existing:boolean}} CListDidKeyReceipt Accepted or reconciled stored identity; no key material. */
+/** @typedef {{assertCurrent:()=>void,getKey:()=>Promise<CryptoKey|null>,get:()=>Promise<{key:string,value:string}|null>,add:(value:string)=>Promise<void>}} CListPwsIdentityStorage Private captured account context; value is ciphertext only. */
+/** @typedef {{did:string,keyId:string,sign:(message:string)=>Promise<string>}} CListPwsSigner Private, session-bound PWS signing capability; signature is standard base64. Not serializable account data or public state. */
+/** @typedef {{origin:string,id:string,url:string}} CListPwsSpaceLocator Canonical HTTPS Space address, without credentials, query or fragment. */
 
 /** @typedef {{panelId:number,phase:('idle'|'preparing'|'confirming'|'generating'|'storing'|'publishing'|'stored'|'uncertain-storage'|'complete'|'failed'),error:(string|null)}} CListDidRotationState Safe UI summary; no keys/plans. */
 /** @typedef {{storedValue:string,doc:(Object|null)}} CListDidRotationSnapshot Transient original ciphertext and parsed public DID, never plaintext keys. */
@@ -920,7 +929,7 @@
 /** @typedef {{serverUrl:string,local:boolean,epoch:number,username:(string|null),token:(string|null),expires:(string|null),key:(string|null)}} CListSessionSnapshot Private cookie/tab-key capture; never presentation state. */
 /** @typedef {{generation:number,phase:('restoring'|'guest'|'ready'|'logging-out'|'logged-out'|'failed'),error:(string|null),stage:(string|null),elapsedMs:number,timings:Object<string,number>}} CListSessionLifecycleState Safe lifetime/feedback only. */
 
-/** @typedef {{label:string,baseUrl:string,description?:string,requiresKvstoreUrlHeader?:boolean}} CListAdminApp Captured public metadata, never credentials. */
+/** @typedef {{label:string,baseUrl:string,description?:string,requiresKvstoreUrlHeader?:boolean,requiredKvstoreOrigin?:string}} CListAdminApp Captured public metadata, never credentials. */
 /** @typedef {{key:string,label:string,type:string,sensitive:boolean,help:string}} CListAdminField Normalized schema field. */
 /** @typedef {{schema:CListAdminField[],values:Object.<string,string>}} CListAdminSettingsData Private normalized values, including sensitive/masked fields. */
 /** @typedef {{storeUrl:string,token:(string|null),username:(string|null),epoch:number,local:boolean}} CListAdminSession Private source-session capture. */
@@ -1122,6 +1131,7 @@
  * Optional editor-owned publication capture. Ordinary editors keep packagePost;
  * announcement editors use independent metadata and no originating local-page ID.
  * @typedef {Object} CListPublicationDraft
+ * @property {{type:string,value:string}} [pageOutput] Explicit editor-owned page representation when requested.
  * @property {string} [requiredLink] Original complete invitation link.
  * @property {string} title
  * @property {string} content

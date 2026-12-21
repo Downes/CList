@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat pane layout</title>
+<h1>Chat pane and small-modal layout</h1>
+<p>Actual CList markup and styles inside simulated desktop and mobile viewports. No chat connections, accounts or remote requests.</p>
+<pre id="result">Checking...</pre>
+<div id="frames"></div>
+<script>
+(async()=>{
+    let checks=0;
+    const check=(condition,label)=>{if(!condition)throw Error(label);checks++;};
+    const response=await fetch('../index.html?v=2026-12-21.5');
+    if(!response.ok)throw Error('Could not load local chat markup');
+    const html=await response.text(), template=document.createElement('template');
+    template.innerHTML=html.slice(html.indexOf('<!-- Chat -->'),html.indexOf('<div id="left-content"'));
+    const chat=template.content.querySelector('#chat-section');
+    chat.style.display='block';
+    for(const [width,height] of [[360,650],[320,460]]){
+        const frame=document.createElement('iframe');
+        frame.width=width;frame.height=height;frame.title=width+' by '+height+' viewport';
+        const loaded=new Promise(resolve=>frame.onload=resolve);
+        frame.srcdoc='<link rel="stylesheet" href="../css/shell.css?v=2026-12-21.3">'+
+            '<link rel="stylesheet" href="../css/interface.css?v=2026-12-21.2">'+
+            '<link rel="stylesheet" href="../css/reader.css?v=2026-12-21.4">'+
+            '<style>body{display:block}#fixture{position:absolute;inset:0;overflow:hidden}</style>'+
+            '<div id="fixture">'+chat.outerHTML+'</div>';
+        document.getElementById('frames').appendChild(frame);await loaded;
+        const doc=frame.contentDocument, get=id=>doc.getElementById(id);
+        const pane=get('chat-section'), messages=get('chat-messages'), composer=get('messageInput');
+        const visible=(node,within)=>{const a=node.getBoundingClientRect(),b=within.getBoundingClientRect();return a.width>0&&a.height>0&&a.top>=b.top-1&&a.bottom<=b.bottom+1&&a.left>=b.left-1&&a.right<=b.right+1;};
+        const rect=node=>node.getBoundingClientRect(), near=(a,b)=>Math.abs(a-b)<=1;
+        const name=get('discussionNameInput'), alias=get('chat-alias'), send=get('sendButton');
+        const actions=pane.querySelector('.chat-discussion-actions'), checkbox=get('discussionPublicCheckbox');
+        const aliasButton=alias.parentNode.querySelector('button');
+        check(rect(get('discussionListDiv')).height===0&&rect(get('chat-discussion-status')).height===0,'Empty list/status reserve no height');
+        check(rect(messages).top-rect(actions).bottom<=5,'History immediately below buttons');
+        check(rect(actions).top-rect(name).bottom<=5,'Discussion field and buttons closely spaced');
+        check(near(rect(alias).height,rect(aliasButton).height)&&near(rect(name).height,rect(get('advertiseDiscussionButton')).height),'Single-line inputs match compact buttons');
+        check(near(rect(send).top,rect(composer).top),'Send top aligns with textarea');
+        check(near(rect(name).left,rect(messages).left)&&near(rect(alias).left,rect(messages).left)&&near(rect(composer).left,rect(messages).left)&&near(rect(checkbox).left,rect(messages).left),'Left borders align');
+        check(near(rect(name).right,rect(messages).right)&&near(rect(aliasButton).right,rect(messages).right)&&near(rect(send).right,rect(messages).right),'Right borders align');
+        const label=checkbox.parentNode;
+        check(near(rect(checkbox).top+rect(checkbox).height/2,rect(label).top+rect(label).height/2)&&near(rect(label).top+rect(label).height/2,rect(get('advertiseDiscussionButton')).top+rect(get('advertiseDiscussionButton')).height/2),'Checkbox is vertically centered');
+        check(Array.from(pane.querySelectorAll('.btn-small')).every(button=>button.classList.contains('btn-interior')),'All text actions use interior styling');
+        for(let i=0;i<50;i++){const p=doc.createElement('p');p.textContent='Synthetic message '+i;messages.appendChild(p);}
+        check(pane.scrollHeight<=pane.clientHeight+1,'Chat pane must not overflow at '+width);
+        check(visible(composer,pane)&&visible(get('sendButton'),pane)&&visible(get('chat-advanced-button'),pane),'Controls remain visible at '+width);
+        check(messages.clientHeight>0&&messages.scrollHeight>messages.clientHeight,'History has its own scroll area at '+width);
+        const lineHeight=parseFloat(frame.contentWindow.getComputedStyle(composer).lineHeight);
+        check(composer.tagName==='TEXTAREA'&&composer.rows===5&&composer.clientHeight>=lineHeight*4,'Five-line message composer at '+width);
+        const list=get('discussion-list');
+        for(let i=0;i<20;i++){const row=doc.createElement('li');row.textContent='Synthetic discussion '+i;list.appendChild(row);}
+        check(visible(composer,pane)&&pane.scrollHeight<=pane.clientHeight+1,'Long discussion list cannot push composer offscreen at '+width);
+        // Same small modal shell and real Advanced form; no Peer transport.
+        const modal=doc.createElement('div'),surface=doc.createElement('div'),advanced=get('chat-advanced');
+        modal.id='generic-modal';surface.id='modal-content';advanced.hidden=false;
+        get('my-peer-id').textContent='synthetic-peer-'.repeat(18);
+        check(advanced.textContent.includes('My PeerID:')&&get('peerIdInput').placeholder==='Remote PeerID','Advanced PeerID labels');
+        surface.appendChild(advanced);modal.appendChild(surface);doc.body.appendChild(modal);
+        const bounds=surface.getBoundingClientRect();
+        check(bounds.left>=0&&bounds.right<=width+1&&bounds.top>=0&&bounds.bottom<=height+1,'Advanced modal fits viewport at '+width);
+        check(visible(get('peerIdInput'),surface)&&visible(get('connectButton'),surface)&&visible(get('chat-advanced-close'),surface),'Advanced actions fit at '+width);
+    }
+    document.getElementById('result').textContent='PASS: '+checks+' checks.';
+})().catch(error=>{document.getElementById('result').textContent='FAIL: '+error.message;console.error(error);});
+</script>

@@ -14,6 +14,11 @@ async function prepareMigrationExecution(operation, deps) {
         if (row.value !== null) continue;
         deps.assertCurrent();
         const plain = await deps.decrypt(plan.oldEncKey, row.sourceValue); deps.assertCurrent();
+        if (row.key === '_pws_identity_key' && row.before !== null) {
+            const destination = await deps.decrypt(plan.newEncKey,row.before); deps.assertCurrent();
+            if (plain !== destination) throw new Error('The destination has a different PWS identity. Migration stopped to protect Space ownership.');
+            row.value=row.before;row.status='accepted';continue;
+        }
         row.value = await deps.encrypt(plan.newEncKey, plain); deps.assertCurrent();
     }
     operation.identities = await prepareMigrationIdentity(plan, operation.session, deps);

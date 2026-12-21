@@ -1,5 +1,141 @@
 # CList architecture regression tests
 
+### Chat consent boundary (2026-12-21)
+
+See [chat peer privacy audit](../docs/ai/chat-peer-privacy-audit.md). The revised
+fixtures check local acceptance, no account identity/peer service disclosure,
+no automatic relay, no late recipients, and configured-only legacy Collab
+authentication; private PWS sharing remains unimplemented. Focused Node:
+183 pass. Follow-up full sweep: **2,615 pass, zero failures/skips/cancellations**.
+The initial 45 failures were 39 stale manifest/catalogue assertions, five missing
+annotation-fixture utility/cascade failures, and one stale generated shell CSS.
+Current manifest: 405 total, 165 common, 8 foundation, 256 all-account selected,
+28 demand-only groups / 149 scripts. No loading policy or chat behavior changed
+in the follow-up.
+User-reported browser fixture verification (2026-12-21): 7/7 pages passed,
+179 checks total: peer sessions 44, peer controls 15, chat messages 13,
+content sharing 37, annotation context 21, Collab connection preparation
+21, annotation draft 28. These are user-run browser fixtures, not a live
+peer conversation or transport-metadata test. Live two-client consent and
+direct-delivery verification remains pending.
+
+## Unified Post destinations and PWS
+
+`tests/publishing-view.test.cjs`, `tests/publishing-workflow.test.cjs` and
+`tests/web-page-publishing.test.cjs` cover common account selection, PWS and
+CListBin page ordering before limited posts, captured native representation,
+on-demand adapter, link announcement and metadata failure with no duplicate
+write. `tests/pws-setup.test.cjs` covers native `.txt` publication, byte and
+media-type verification and rejection of cross-media overwrite. The runtime
+limit regressions in `tests/social-publishing.test.cjs` preserve required links.
+199 related Node checks passed (command in `docs/ai/testing.md`); hosted HTML
+previously user-confirmed, combined PWS/Mastodon Post also confirmed by user
+on 2026-12-21. Editor format and live Republish not separately reported.
+
+## Windows desktop shortcuts and installer packaging
+
+`.\tests\windows-shortcuts.test.ps1` uses actual Windows shortcut COM
+objects in isolated scratch directories; it checks creation, target and
+icon, preview, repetition and conflict protection. The separate
+`tests/windows-installer.test.ps1` is CI-only: both installers are
+installed silently on the disposable Windows Actions runner, checked
+against the portable binaries and actual menu/desktop links, then
+uninstalled. It does not launch CList or perform TLS setup.
+
+## PWS account setup (C02b)
+
+`node --test tests/pws-setup.test.cjs` - fifteen checks: signed setup with real crypto,
+pre-dispatch durable intent, explicit same-ID 403 retry, lost result reconciliation,
+third-party read without admin credential, reserved key/target/state guards,
+scoped manifest, form action and import/migration conflict handling, and a
+password-based account backup round trip with real encryption and recovered
+DID signature verification under a different destination encryption key.
+The Help backup link exercises the existing transfer workflow after on-demand
+loading, with confirmation and duplicate-click protection.
+The HTML publication tests check collection policy isolation, real signature,
+conditional new/update, no automatic retry, and rejection of private or
+unexpectedly nonempty collections. `tests/web-page-publishing.test.cjs`
+checks explicit PWS selection, demand loading and republish.
+`tests/password-confirmation.test.cjs` also checks that empty errors stay
+hidden, actual errors appear, and the opt-in confirmation overlay preserves
+both underlying account dialogs.
+The form regression begins with setup functions genuinely absent and installs
+them only when the demand loader runs (reproduces the reported ReferenceError
+before the fix).
+The broader 149-test run includes shared account, startup, transfer and admin
+regressions. No real Space/user key or browser live test performed by agent.
+
+## PWS dedicated identity (pre-integration)
+
+`node --test tests/pws-identity.test.cjs` — six real-WebCrypto tests with fake KV
+and signed-in account context: explicit setup, decrypt/recover/sign, independent
+primary DID, concurrent add, wrong-key/corrupt/read errors, uncertain accepted
+storage, stale session and revoked stored signer. No PWS network/actual KV writes.
+The preparatory source is deliberately not yet included in the feature manifest.
+
+## Independent Portable Web Spaces experiment
+
+Outside the CList runtime and top-level test glob:
+`node --test experiments/pws/pws-client.test.mjs` (six passing checks on 2026-12-18).
+Tests cover base58/Ed25519 DID generation, loopback validation, independent
+signature/digest verification, query signing, mocked CRUD/privacy/conflict flow
+and no replay on uncertain writes. See [experiment instructions](../experiments/pws/README.md)
+for the separate user live browser test (PASS14 confirmed on December 18, 2026)
+and disposable server setup requirements. No full server conformance claimed.
+
+Encrypted KV follow-up: `node --test experiments/pws/pws-client.test.mjs
+experiments/pws/encrypted-kv.test.mjs` (11 passing on 2026-12-18). Five new tests
+use actual CList crypto helpers, synthetic records and mocked HTTP; they check
+key-to-resource mapping, encrypted envelope preservation, authentication tag
+and wrong-key rejection, mismatched record IDs and no replay on uncertainty.
+Separate live browser page `/experiments/pws/encrypted-kv.html`: user confirmed
+14 encrypted KV checks on 2026-12-18. Not a production storage adapter.
+
+Persistent identity: `node --test experiments/pws/persistent-identity.test.mjs`
+(two passing 2026-12-19), actual crypto, mocked HTTP, serialized receipt recovery
+and save-before-write failure. User live Chrome restart gate at
+`/experiments/pws/persistent-identity.html`: user reported success on 2026-12-19
+(exact PASS4 log not supplied).
+
+Delegation: `node --test experiments/pws/delegation.test.mjs` (four checks;
+17 combined pass). Independent proof verification, native-client reference
+signature, header decompression and mocked delegation workflow. Initial live
+delegated GET returned 404; proof context and timestamps corrected to match
+reference. User confirmed PASS9 at `/experiments/pws/delegation.html` on
+2026-12-19 after correction. Scope is one time-limited resource read grant,
+not full zCap; actual expiry and revocation remain untested.
+
+Portability: `node --test experiments/pws/portability.test.mjs` (two passing;
+19 combined). Binary tar signature verification and mocked transfer between
+two origins with real CList crypto. Separate live `/experiments/pws/portability.html`
+PASS11 confirmed on 2026-12-19; no deletion of source.
+
+Upstream PWS replication: user-confirmed 50/50 on 2026-12-19 with
+`docker run --rm clist-pws-test:local pnpm exec vitest run test/replication-api.test.ts`.
+Injected transport between isolated filesystem servers, not live network
+replication. Postgres/mixed backend coverage excluded.
+
+Local-first sync: `node --test experiments/pws/local-sync.test.mjs` (two passing;
+21 combined). Mock IndexedDB store and HTTP, actual CList crypto, conditional
+push/pull, conflicts and no repeat of uncertain writes. Real IndexedDB user gate
+`/experiments/pws/local-sync.html`: PASS11 confirmed on 2026-12-19.
+
+Content sharing: `node --test experiments/pws/content-sharing.test.mjs` (two
+passing; 23 combined). Native byte signing and mocked public read, private
+draft read/write grant and revocation. User live gate
+`/experiments/pws/content-sharing.html`: PASS13 confirmed on 2026-12-19.
+
+PWS administration: `node --test deploy/pws/admin.test.mjs tests/admin-settings.test.cjs`
+13 passing; SQLite persistence, mocked KVStore verification, default-closed
+provisioning, CList admin UI regression/issuer binding. Image integration test
+(`deploy/pws/integration.test.mjs`) 1/1 passed in VPS network-none Docker,
+2026-12-19; KVStore verification mocked.
+
+Hosted publication: `node --test experiments/pws/hosted-publishing.test.mjs`
+(two passing; 25 combined). Mock HTTP/receipt, fixed HTTPS origin, isolated
+test DID and admin token only on provisioning. Live user PASS7 confirmed
+2026-12-19.
+
 ## ORCID phase closing checkpoint — 2026-12-16
 
 User confirmed account fixture PASS17, saved creator preference, no Post repetition
@@ -11446,3 +11582,98 @@ offline support, multi-file LaTeX/shared collaborative components and sharing,
 modal/interior-button styling, account forms and service-owned onboarding Help.
 Generated executables, local tooling/specs, independent server checkouts and
 historical server reports/handoffs are not release artifacts in this commit.
+
+
+## Incoming chat consent modal - 2026-12-21
+
+Live user feedback: Accept/Decline appeared below the chat scroll area, despite
+the preceding 44-check session browser PASS. Replaced the inline prompt with
+the shared modal shell and interior buttons. Only one connection prompt can
+be shown at a time; a busy stacked/password dialog or additional request is
+refused rather than replacing local work. An existing base dialog is preserved.
+Dismissal, replacement and session disposal cannot authorize a connection.
+
+Focused Node: node --test tests/p2p-session.test.cjs (14 tests, 51 checks PASS).
+The fixture uses the actual shared modal shell; transport is simulated.
+User browser retest: https://localhost:51888/tests/p2p-session.browser.html?v=2026-12-21.1
+Expected PASS: 51 checks. Live two-client retest: incoming request appears in a
+modal regardless of chat scroll position, local Accept or Decline is required,
+both buttons use interior styling. Browser and live verification still pending.
+
+
+## Fixed chat pane and Advanced modal - 2026-12-21
+
+User reported the fixed 500px message history pushed the Advanced form below
+the outer chat scroll. Chat now uses a fixed overlay with flexible, internally
+scrolling history and a reserved composer; long discussion lists/status have
+their own bounded space. Advanced opens in the shared small modal with the
+original connection fields (no duplicate IDs); local ownership and session
+disposal remain guarded while the form is mounted away from the pane.
+The small Advanced and consent dialogs have viewport-relative sizing.
+
+Focused Node: node --test tests/p2p-session.test.cjs tests/p2p-discussion-actions.test.cjs tests/p2p-discussions.test.cjs tests/chat-demand.test.cjs
+44 tests passed, including 58 shared session checks.
+User browser fixture: https://localhost:51888/tests/chat-layout.browser.html
+Expected PASS: 12 checks (actual layout at 360x650 and 320x460; no network
+other than local markup/styles). Session fixture:
+https://localhost:51888/tests/p2p-session.browser.html?v=2026-12-21.2
+Expected PASS: 58 checks. Real browser and live presentation not yet verified.
+
+
+### Larger chat composer - 2026-12-21
+
+Removed the visible privacy/name explanation from the fixed chat panel (alias
+disclosure remains in the field's accessible label and tooltip). The composer
+is now a five-row textarea; existing Enter-to-send and Shift+Enter behavior
+remain, and a multiline draft is sent intact in the session fixture.
+44 focused Node tests pass, including 59 session assertions.
+Updated browser checks: chat-layout.browser.html (14 expected checks);
+p2p-session.browser.html?v=2026-12-21.3 (59 expected checks).
+Browser presentation is pending user verification.
+
+
+### Chat alignment and idle status - 2026-12-21
+
+User screenshot showed an empty status box, excess top spacing, mismatched
+alias control heights, and bottom-aligned Send. Idle discussion state now
+renders no empty status paragraph. The panel uses compact left-aligned
+discussion actions, shared interior buttons, aligned edges and a top-aligned
+Send. The shared single-line text input height matches the compact buttons;
+the generated shell is synchronized. Advanced labels are My PeerID and
+Remote PeerID.
+
+61 focused Node tests pass: p2p-session, p2p-discussion-actions,
+p2p-discussions, p2p-cards, chat-demand and startup-styles.
+Updated layout browser fixture: https://localhost:51888/tests/chat-layout.browser.html
+Expected PASS: 34 checks, including viewports 360x650 and 320x460.
+Discussion actions fixture: 57 expected checks; browser presentation and
+shared input baseline visual regression checks remain pending.
+
+
+## Voluntary public identity sharing in chat - 2026-12-21
+
+User confirmed live direct connection and two-way chat. Added optional
+connection-scoped identity sharing, explicit profile verification and
+Follow using the existing storage workflow; no PWS identity disclosure.
+Focused Node command:
+node --test tests/p2p-session.test.cjs tests/p2p-control.test.cjs tests/p2p-discussions.test.cjs tests/p2p-identity.test.cjs tests/p2p-messages.test.cjs tests/p2p-share.test.cjs tests/p2p-cards.test.cjs tests/chat-demand.test.cjs tests/chat-entry.test.cjs tests/startup-styles.test.cjs tests/feature-groups.test.cjs tests/js-organization.test.cjs
+106 focused Node tests passed.
+Browser fixtures (user runs):
+https://localhost:51888/tests/p2p-session.browser.html?v=2026-12-21.4 (64 expected checks)
+https://localhost:51888/tests/p2p-control.browser.html?v=2026-12-21.4 (30 expected checks)
+https://localhost:51888/tests/p2p-discussions.browser.html?v=2026-12-21.4 (41 expected checks)
+Browser fixtures mock transport/verification/storage; Node includes real
+Ed25519 verification and two-controller exchange using mocked profile HTTP.
+Live retest: two current CList instances, join anonymously then Share identity
+with a particular peer; recipient sees Verify identity, clicks it and then
+Follow. Confirm Following contains the correct public did:web; no identity
+exchange with unchecked/declined joins or later peers. Actual profile CORS
+and live storage are not established by the Node run.
+
+### Chat admission and optional signed-only host (2026-12-21)
+
+Run `node --test tests/p2p-session.test.cjs tests/p2p-control.test.cjs`. Open `tests/p2p-session.browser.html` (76 assertions expected). In two refreshed CList clients, test anonymous Join with the Advanced signed-only option off, reject an unsigned Join with it on, then request with public identity sharing enabled. Host Verify must be explicit and successful before Accept in signed-only mode. Optional host disclosure lets the joiner Verify before Continue. Decline on either end prevents chat admission. Verify must not open a page, send credentials, or automatically Follow. The PWS identity is never involved. Check guest anonymous admission with signed-only off. Live checks remain pending.
+
+### Chat identity action correction (2026-12-21)
+
+User reported PASS: 76 session browser checks and successful live accept/reject; the post-admission Share identity action appeared incorrectly on the joiner side. The action now appears only for an inbound, locally accepted channel, not for outgoing joins or aliases/role claims received from peers. 54 targeted Node tests passed (peer controls, peer sessions, chat demand/entry, feature groups and JS organization). Recheck `https://localhost:51888/tests/p2p-control.browser.html?v=2026-12-21.6` (34 assertions expected) and refresh both clients for a live UI retest. No agent browser execution.

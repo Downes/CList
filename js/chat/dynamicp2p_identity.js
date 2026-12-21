@@ -26,6 +26,17 @@ function createP2pIdentityController(deps, view) {
             }).finally(() => { if (pending === job) pending = null; });
             pending = job; return job;
         },
+        async readForDisclosure(caller) {
+            assert(caller);
+            const target = deps.capture();
+            if (target.local || !target.username) throw Error('Publish your public CList identity before sharing it.');
+            const result = await deps.read(target, () => assert(caller));
+            assert(caller);
+            if (!result?.did || p2pPublicProfileUrl(result.did) !== new URL(target.storeUrl.replace(/\/$/, '') + '/users/' + encodeURIComponent(target.username) + '/did.json').href) {
+                throw Error('The published identity does not match your current CList account.');
+            }
+            return result;
+        },
         async key(caller = () => true) {
             try { assert(caller); const target = deps.capture(); const material = await deps.readKey(target, () => assert(caller)); assert(caller); return material?.key || null; }
             catch (error) { if (owned() && caller()) view.error('key loading', error); return null; }

@@ -54,6 +54,7 @@ test('production manifest retains S01 order plus catalogue and preference founda
     for(const id of ['annotation-shared','annotation-context','navigation','translation-entry'])moveGroupBefore(id,'js/services/mastodon/mastodon.js');
     expected.splice(expected.indexOf('js/accounts/personal-options-workflow.js'),0,'js/services/proxyp/proxyp_account.js');
     expected.splice(expected.indexOf('js/migration/migration-preparation-workflow.js'),0,...['orcid_account','orcid_openid','orcid_association_workflow','orcid_profile','orcid_association_view','orcid_association'].map(name=>'js/services/orcid/'+name+'.js'));
+    expected.splice(expected.indexOf('js/services/orcid/orcid_association_workflow.js'),0,'js/services/pws/pws_account_view.js','js/services/pws/pws_account.js','js/services/pws/pws_identity.js','js/services/pws/pws_transport.js','js/services/pws/pws_setup.js','js/services/pws/pws_publication.js');
     // Survey (2026-12-19) is an onDemand group: a survey is structured data edited
     // standalone (no account required to create/edit/save it). Survey accounts are only
     // read-pane sources and post/save destinations, dispatched via auditedReaderGroups

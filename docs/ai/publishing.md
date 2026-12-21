@@ -32,6 +32,16 @@ web-page workflow. Preserve the reviewed behaviour of each publishing path.
 
 ## Maintain these responsibilities
 
+Ordinary Post now lists connected PWS and CListBin page accounts alongside
+ordinary destinations. Keep native `pageOutput` separate from the packaged
+post, publish page accounts first via `runWebPagePublication`, and use the
+first confirmed page link in short announcements. If no selected page is
+confirmed, fail the dependent announcement without sending it. Batch Post
+creates new pages; direct Republish remains the captured original-resource
+update. Do not give PWS general `b`/`w` permissions or move its action-only
+adapter into startup. Survey forms retain CListBin (PWS served content is
+sandboxed); collection publishing retains its independent path.
+
 | Responsibility | Current source | Required boundary |
 |---|---|---|
 | Ordinary post capture/controller | [publish.js](../../js/publishing/publish.js) | Capture editor inputs, own operation lifetime, load accounts, record results, and invoke views. |

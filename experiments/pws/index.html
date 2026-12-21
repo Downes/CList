@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CList PWS experiment</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 54rem; }
+  input { font: inherit; padding: .5rem; width: min(24rem, 90%); }
+  .btn { background: #37833c; color: white; border: 0; border-radius: 3px; padding: .6rem 1rem; font: inherit; cursor: pointer; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  pre { background: #f2f4f3; color: #222; padding: 1rem; overflow-wrap: anywhere; white-space: pre-wrap; min-height: 8rem; }
+</style>
+<h1>Portable Web Spaces experiment</h1>
+<p>Test direct browser storage with a new, temporary DID and synthetic records. Run only against a disposable local PWS server. No CList credentials or data are accessed.</p>
+<label for="server">PWS server origin</label><br>
+<input id="server" type="url" value="http://localhost:3002" autocomplete="off">
+<p><button type="button" class="btn" id="run">Run live storage experiment</button></p>
+<p>Creates a test Space and Collection, exercises resource CRUD, tests privacy and conditional writes, and deletes the test resource. The Space remains. Reloading loses the temporary signing keys.</p>
+<h2>Results</h2>
+<pre id="log" role="status" aria-live="polite">Ready. No network requests have been made.</pre>
+<script type="module" src="./experiment.mjs"></script>
+</html>

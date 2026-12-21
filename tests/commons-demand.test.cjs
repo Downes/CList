@@ -8,8 +8,8 @@ test.after(()=>console.log('Commons demand shared assertions:',checks));
 test('production selection defers Commons for every ordinary account-selection mode',()=>{
     const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups);
     const group=groups.find(group=>group.id==='search-commons'),provider=group.scripts[0];assert.equal(group.onDemand,true);
-    assert.equal(plan.scripts.length,393);assert.equal(plan.foundation.scripts.length,8);
-    assert.equal(plan.forAccountTypes([]).scripts.length,165);assert.equal(plan.forAccountTypes(null).scripts.length,254);
+    assert.equal(plan.scripts.length,405);assert.equal(plan.foundation.scripts.length,8);
+    assert.equal(plan.forAccountTypes([]).scripts.length,165);assert.equal(plan.forAccountTypes(null).scripts.length,256);
     for(const [types,disabled] of [[[],[]],[null,[]],[null,null],[['Mastodon'],[]],[['Mastodon'],['Mastodon']]])assert.ok(!plan.forAccountTypes(types,disabled).scripts.includes(provider));
     assert.ok(plan.resolve(['search-commons']).scripts.includes(provider));
     assert.ok(plan.resolve(['search-commons']).scripts.indexOf(provider)>plan.resolve(['search-commons']).scripts.findIndex(url=>url.startsWith('js/search/search-provider-view.js')));

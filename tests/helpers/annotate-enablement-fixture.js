@@ -17,7 +17,7 @@ const annotateEnablementCases=[
  ['shared setting filters configured discovered and peer sources while preserving saved accounts',async check=>{
    const f=await annotateEnabledFixture(),old=f.C.serviceAccess.capture('Annotate'),saved=JSON.stringify(f.C.accounts);
    check(f.button('Annotate').getAttribute('aria-pressed')==='true','One shared native control');
-   check((await _allAnnotationAccounts()).length===4,'Configured/federated/peer and independent provider initially available');
+   check((await _allAnnotationAccounts()).length===3,'Configured/federated and independent provider available; peer sources excluded');
    await f.click('Annotate');
    check(!old.current()&&f.saved().disabledTypes.includes('Annotate'),'Shared encrypted policy disabled');
    check(JSON.stringify(f.C.accounts)===saved,'Account records retained');
@@ -25,7 +25,7 @@ const annotateEnablementCases=[
    check(!availableServiceAccounts(f.C.accounts).some(row=>JSON.parse(row.value).type==='Annotate'),'Action choices omit disabled native account');
    check(writableAnnotationEditorAccounts(f.C.accounts,parseAccountValue).length===0,'Send choices omit native destination');
    await f.click('Annotate');check(!old.current()&&f.C.serviceAccess.capture('Annotate').current(),'Re-enable cannot revive old operation');
-   check(f.requests.length===0&&(await _allAnnotationAccounts()).length===4,'Re-enable restores choices without native requests');f.dispose();
+   check(f.requests.length===0&&(await _allAnnotationAccounts()).length===3,'Re-enable restores choices without native requests');f.dispose();
  }],
  ['disabled raw read publication transport health and registration cannot request',async check=>{
    const f=await annotateEnabledFixture();await f.click('Annotate');let denied=0;

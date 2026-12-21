@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CList PWS portability experiment</title>
+<style>
+  body { font: 16px/1.5 system-ui,sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 54rem; }
+  input { font: inherit; padding: .5rem; width: min(24rem,90%); }
+  button { background: #37833c; color: white; border: 0; border-radius: 3px; padding: .6rem 1rem; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  pre { background: #f2f4f3; color: #222; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 8rem; }
+</style>
+<h1>Space portability between servers</h1>
+<p>Export a synthetic encrypted CList record as a native PWS archive and import it into a second disposable Space using the same owner DID. Check whether the original recipient grant works at the new URL, then issue a new grant. Both Spaces remain; no real CList data or credentials are used.</p>
+<p><label for="source">Source server</label><br><input id="source" type="url" value="http://localhost:3002"></p>
+<p><label for="destination">Destination server</label><br><input id="destination" type="url" value="http://localhost:3003"></p>
+<p><button type="button" id="run">Run portability experiment</button></p>
+<pre id="log" role="status" aria-live="polite">Ready. No network requests have been made.</pre>
+<script src="../../js/core/crypto_utils.js"></script>
+<script type="module" src="./portability-view.mjs"></script>
+</html>

@@ -6,7 +6,7 @@ window.CList.ui.publishing = {
     // Plain selection/busy inputs and controller callbacks; no state writes here.
     /** @param {CListAccountRecord[]} accounts
      * @param {CListPublishingPanelOptions} options */
-    mount(accounts, { selectedKeys, busy, onToggle, onPublish, onWebPage, editorOptions }) {
+    mount(accounts, { selectedKeys, busy, onToggle, onPublish, editorOptions, allowPages = true, allowPws = true }) {
         const panel = document.getElementById('post-options');
         panel.innerHTML = '';
         if (editorOptions) {
@@ -15,14 +15,13 @@ window.CList.ui.publishing = {
             if (!editorOptions.standard) { this.setBusy(busy); return; }
         }
         panel.appendChild(makeAccountList(editorOptions?.standardTip || 'Select accounts to publish to', accounts,
-            account => (account.permissions || '').includes('w'),
+            account => canSelectPostAccount(account, allowPages, allowPws),
             key => this.selection(panel, onToggle(key))));
         this.selection(panel, selectedKeys);
         const button = document.createElement('button');
         button.textContent = 'Publish'; button.id = 'final-post-button'; button.className = 'btn-small final-save-button btn';
         button.onclick = onPublish; panel.appendChild(button);
         this.setBusy(busy);
-        panel.appendChild(makeWebPageOption(onWebPage));
     },
     selection(container, selectedKeys) {
         const selected = new Set(selectedKeys);
@@ -107,37 +106,5 @@ function makeEditorPostActions({ actionsTip, actions = [], emptyMessage }) {
         });
         list.appendChild(btn);
     });
-    return list;
-}
-
-// Builds the "To Web Page" option — publishes the editor's raw content, unwrapped and
-// untruncated, to the account's CListBin destination (pastebin.mooc.ca by default).
-// Deliberately separate from the account checklist above: that flow runs content through
-// packagePost() (wraps title/content/references in divs) and truncates to each target's
-// character limit, neither of which is right for "publish this page as-is".
-function makeWebPageOption(publish = postToWebPage) {
-    const list = document.createElement('div');
-    list.className = 'account-list';
-
-    const tip = document.createElement('div');
-    tip.className = 'list-tip';
-    tip.textContent = 'Or publish the editor content directly';
-    list.appendChild(tip);
-
-    const btn = document.createElement('button');
-    btn.className = 'btn-small account-button';
-
-    const iconEl = document.createElement('span');
-    iconEl.className = 'material-icons';
-    iconEl.textContent = 'public';
-
-    const nameEl = document.createElement('span');
-    nameEl.textContent = 'To Web Page';
-
-    btn.appendChild(iconEl);
-    btn.appendChild(nameEl);
-    btn.addEventListener('click',()=>{if(list.isConnected===false)return;return publish();});
-    list.appendChild(btn);
-
     return list;
 }

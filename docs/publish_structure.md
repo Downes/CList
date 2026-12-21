@@ -9,13 +9,12 @@ for people adding services. Detailed implementation notes are included in the
 Technical reference section below. Coding tools should also read the
 [Publishing instructions for AI coding tools on GitHub](https://github.com/Downes/CList/blob/main/docs/ai/publishing.md).
 
-## Save, Post, or To Web Page?
+## Save, Post, or Republish?
 
 | Choice | What it does |
 |---|---|
 | **Save** | Keeps or exports a document using the selected storage option. Use this when you want to continue editing it later. |
-| **Post** | Sends content to selected publishing accounts, such as a blog or social service. |
-| **To Web Page** | Publishes a standalone page through your CListBin destination and returns a link. |
+| **Post** | Sends content to selected publishing accounts, including standalone pages on CListBin or a connected Portable Web Spaces account (HTML or plain text). |
 | **Republish** | Updates the destination associated with a previously loaded published page, where that service supports updates. |
 
 A published version and an editable document can have different formats. For
@@ -58,6 +57,13 @@ a warning. A service can also enforce its own length limit. The current ordinary
 post workflow orders destinations by their configured limits, with unrestricted
 destinations first. It does not decide the order from the service's name alone.
 
+If you select one or more web-page accounts together with Mastodon, Bluesky or
+another character-limited account, CList publishes the pages first. The first
+confirmed page URL is used with the title in the short announcement, even if
+the original post would fit. If none of the selected pages is confirmed, the
+link announcements are not sent; unrelated full-content destinations can still
+be attempted. Each URL is reported separately.
+
 Each destination receives its own copy of the references. Where supported, a
 reference can identify the post being replied to. Mastodon and Bluesky use the
 first compatible reply target and warn if several were supplied.
@@ -80,18 +86,18 @@ about checking the destination is intended to prevent accidental duplicate posts
 
 ## Publishing a standalone web page
 
-**To Web Page** uses your CListBin account. It asks the editor for a viewable
+Select your CListBin account or a connected PWS account in the ordinary **Post**
+destination list. PWS supports HTML and plain text and publishes only to its dedicated public
+`clist-published/` collection, without making any existing private collection
+public. It asks the editor for a viewable
 version of the work, publishes it, and shows the link.
 
-When a published page is already loaded, CList offers an overwrite/new-version
-choice. **Overwrite** updates that resource and keeps its identity. **Save as new
-version** creates an independent page with a new identity. **Cancel** publishes
-nothing. Overwrite is unavailable if the loaded page belongs to a different
-service/account or lacks an updateable resource identifier.
+Each selected web-page destination creates a new publication. To update a
+previously published page at its original destination and keep its URL, use
+**Republish**. PWS does not overwrite a page with a different media type.
 
-The choice applies to the captured page, not another page opened while the
-operation is running. CList also guards against duplicate submissions and against
-ordinary posting removing an outstanding web-page choice.
+The update applies to the captured page, not another page opened while the
+operation is running. CList also guards against overlapping publishing operations.
 
 For HTML pages, CList includes an identity marker in the published document. It
 does not insert a visible identifier into plain text. Publication metadata records
@@ -108,7 +114,7 @@ error after a successful update is reported separately from a rejected update.
 ### Optional ORCID creator link on HTML pages
 
 ORCID creator inclusion is configured in the saved ORCID account, not in Post.
-When enabled on one account, To Web Page adds supplemental JSON-LD to new HTML
+When enabled on one account, publishing a standalone page adds supplemental JSON-LD to new HTML
 output automatically; other formats skip it. Existing credits,
 source structured data and primary DID attribution remain. The enabled account
 and original session are captured before asynchronous work. New source/account
@@ -396,7 +402,8 @@ page, destination, author, and account session before using awaited output. The
 view in `web-page-view.js` owns standard overwrite/new-version/cancel controls
 and feedback. The data workflow in `web-page-workflow.js` receives explicit
 adapter/storage/identity dependencies and returns a structured outcome. New web
-pages use `CList.binPublishers.CListBin`; Republish uses the original service.
+pages use `CList.binPublishers.CListBin` or the action-only PWS HTML adapter;
+Republish uses the original service. PWS is not yet a general `b` destination.
 
 `CList.state.webPagePublishing` owns busy/status/result state. Duplicate clicks
 cannot start another standalone write, including while the version choice is
@@ -585,7 +592,7 @@ channels and bridge/network failures reject for controller-owned feedback. Only
 a successful bridge response without a URL returns null. Publishing performs no
 modal/result rendering; Discord reader and account controls retain their own UI.
 
-The ordinary Post account panel and To Web Page option are now rendered in
+The ordinary Post account panel (including standalone page accounts) is rendered in
 `publishing-view.js`. `populatePostOptions()` delegates to the view after
 reconciling selected account keys. Selection/busy state belongs to the controller;
 the view receives explicit values and callbacks, including accessible selected

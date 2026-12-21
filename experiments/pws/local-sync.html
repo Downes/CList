@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CList IndexedDB and PWS sync experiment</title>
+<style>
+  body { font: 16px/1.5 system-ui,sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 54rem; }
+  input { font: inherit; padding: .5rem; width: min(24rem,90%); }
+  button { background: #37833c; color: white; border: 0; border-radius: 3px; padding: .6rem 1rem; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  pre { background: #f2f4f3; color: #222; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 8rem; }
+</style>
+<h1>IndexedDB and PWS synchronization</h1>
+<p>Create and edit an encrypted synthetic CList record offline, synchronize it with a disposable PWS server, then create a conflict. Both versions are retained without automatically overwriting either. The experiment uses its own IndexedDB database and simulates offline operation by blocking its network requests.</p>
+<label for="server">Disposable PWS server</label><br><input id="server" type="url" value="http://localhost:3002">
+<p><button type="button" id="run">Run local sync experiment</button></p>
+<pre id="log" role="status" aria-live="polite">Ready. No network requests have been made.</pre>
+<script src="../../js/core/crypto_utils.js"></script>
+<script type="module" src="./local-sync-view.mjs"></script>
+</html>

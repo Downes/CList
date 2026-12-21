@@ -211,14 +211,49 @@ function createAccountModalView(root, close) {
 // Service modules own help text. This view only renders the registered definitions.
 function createAccountHelpView(type, content, newAccount=false) {
     const help=document.createElement('div');
+    help.className='account-help-content';
     const definition=window.CList.schemas[type]?.accountHelp;
     if (!definition) return help;
+    if (definition.intro) {
+        const intro=document.createElement('p');intro.textContent=definition.intro;help.appendChild(intro);
+        if(definition.introAction?.action==='exportAccountData'){
+            const action=definition.introAction,link=document.createElement('a'),feedback=document.createElement('p');
+            link.href='#';link.textContent=action.label;feedback.hidden=true;feedback.setAttribute('role','status');
+            const suffix=document.createElement('span');suffix.textContent=action.suffix;intro.append(link,suffix);
+            help.appendChild(feedback);bindAccountHelpExport(link,help,feedback);
+        }
+    }
     if (newAccount && definition.onboarding) help.appendChild(createAccountOnboardingView(definition.onboarding));
     for (const item of [...definition.fields, ...(newAccount?definition.create:definition.edit)]) {
         const p=document.createElement('p'),strong=document.createElement('strong');strong.textContent=item.label+': ';
         const text=document.createElement('span');text.textContent=item.text;p.append(strong,text);help.appendChild(p);
     }
     return help;
+}
+
+// Reuse the Options export workflow on demand without replacing the account dialog.
+function bindAccountHelpExport(link,help,feedback){
+    let loading=false,transfer;
+    const report=(text,_choices,error=false)=>{feedback.textContent=text;feedback.className=error?'error-message':'feed-status-message';feedback.hidden=!text;};
+    link.onclick=async event=>{
+        event.preventDefault();
+        if(loading||!help.isConnected||help.hidden)return;
+        loading=true;
+        try{
+            if(!transfer){
+                const source=captureOAuthIssuerSource();
+                const current=()=>help.isConnected&&!help.hidden&&currentOAuthIssuerSource(source);
+                const ready=await window.CList.startup.ensureGroups(['personal-options','password-confirmation'],current,{partial:true});
+                if(!current())return;
+                if(!ready)throw Error('Account export tools could not be loaded. Please try again.');
+                const deps=personalOptionsTransferDependencies(),confirm=deps.confirm;
+                deps.confirm=(message,callback,opts)=>confirm(message,callback,{...opts,preserveDialog:true});
+                transfer=createPersonalOptionsTransfer(current,{report},deps);
+            }
+            transfer.export();
+        }catch(error){console.error('[Account Help export]',error);report(error.message,[],true);}
+        finally{loading=false;}
+    };
 }
 
 

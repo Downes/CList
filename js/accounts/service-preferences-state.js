@@ -2,7 +2,7 @@
 // Portable type policy only. No accounts, permissions, DOM or storage effects.
 // Copyright Stephen Downes 2026. CC BY 4.0; provided AS IS, without warranty.
 // Audited runtime toggles. Shared by policy enforcement and settings discovery.
-function servicePreferenceTypes() { return ['Mastodon', 'Bluesky', 'Discord', 'Blogger', 'WordPress', 'Dropbox', 'LOCALRSS', 'Etherpad', 'gRSShopper', 'Hypothesis', 'AI', 'JSONBin', 'Gist', '0x0', 'CListBin', 'Calendar', 'Annotate', 'Survey']; }
+function servicePreferenceTypes() { return ['Mastodon', 'Bluesky', 'Discord', 'Blogger', 'WordPress', 'Dropbox', 'LOCALRSS', 'Etherpad', 'gRSShopper', 'Hypothesis', 'AI', 'JSONBin', 'Gist', '0x0', 'CListBin', 'Calendar', 'Annotate', 'Survey', 'PWS']; }
 /** @returns {CListServiceTypePreferences} */
 function createServiceTypePreferences() {
     return { clistServiceTypePreferences: 1, disabledTypes: [] };

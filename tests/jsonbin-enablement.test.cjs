@@ -9,7 +9,7 @@ test.after(()=>console.log('JSONBin enablement shared assertions:',count));
 test('all4096 profiles preserve order; storage providers have independent groups',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups),all=Array.from(plan.scripts);
  const types=['Mastodon','Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin'],counts=[9,5,9,3,6,10,13,8,2,2,4,1];
- assert.equal(all.length,393);assert.equal(plan.foundation.scripts.length,8);
+ assert.equal(all.length,405);assert.equal(plan.foundation.scripts.length,8);
  for(let mask=0;mask<4096;mask++){
  const enabled=['Gist','0x0','CListBin','Calendar','Collab','Annotate',...types.filter((_type,i)=>mask&(1<<i))],omitted=new Set(groups.filter(g=>g.onDemand||(g.accountType&&!enabled.includes(g.accountType))).flatMap(g=>g.scripts));
  assert.deepEqual(Array.from(plan.forAccountTypes(enabled).scripts),all.filter(url=>!omitted.has(url)));

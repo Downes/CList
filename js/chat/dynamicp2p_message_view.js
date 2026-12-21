@@ -25,7 +25,7 @@ function createP2pMessageView(doc = document, deps = {}) {
         current: row => !!row?.isConnected && row.parentNode === root,
         show(model) {
             const row = doc.createElement('div'); row.style.textAlign = model.isOwn ? 'right' : 'left';
-            const label = model.isOwn ? 'You (' + model.sender + '): ' : model.sender + (model.verification === true ? ' ✓' : model.verification === false ? ' ⚠' : '') + ': ';
+            const label = model.isOwn ? 'You (' + model.sender + '): ' : 'Unverified — ' + model.sender + (model.verification === true ? ' ✓' : model.verification === false ? ' ⚠' : '') + ': ';
             const prefix = doc.createElement('span'); prefix.textContent = label;
             const html = sanitize(decorate(sanitize(model.text), model.sender));
             const body = doc.createElement('span'); body.innerHTML = html;
@@ -53,9 +53,9 @@ function appendMessage(message, isOwn = false, isEvent = false) {
 
 function sanitizeHTML(input) {
   const allowedTags = ['i', 'b', 'em', 'a', 'br'];
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(input, 'text/html');
-  const elements = doc.body.querySelectorAll('*');
+  const template = document.createElement('template');
+  template.innerHTML = String(input);
+  const elements = template.content.querySelectorAll('*');
 
   elements.forEach((el) => {
     if (!allowedTags.includes(el.tagName.toLowerCase())) {
@@ -79,5 +79,5 @@ function sanitizeHTML(input) {
     Object.entries(attrsToKeep).forEach(([k, v]) => el.setAttribute(k, v));
   });
 
-  return doc.body.innerHTML;
+  return template.innerHTML;
 }

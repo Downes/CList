@@ -6,7 +6,7 @@ let previousDiscussionsFixture = null;
 function discussionsFixture(bridge = false) {
     previousDiscussionsFixture?.dispose();
     const root = document.createElement('ul'); root.id = 'discussion-list'; document.body.appendChild(root);
-    const items = [{ name: '<b>Literal discussion</b>', application: 'p2p-chat', joinInfo: { peerId: 'captured-peer' } }], requests = [], joins = [], states = [], behavior = {};
+    const items = [{ name: '<b>Literal discussion</b>', application: 'p2p-chat', joinInfo: { peerId: 'captured-peer' } }], requests = [], joins = [], states = [], shareChoices = [], behavior = {};
     let source = 'synthetic-token', controller;
     const fetchMock = async (url, options) => { requests.push({ url, options }); return behavior.read ? behavior.read(url, options) : discussionsResponse(items); };
     Object.assign(globalThis, {
@@ -17,18 +17,18 @@ function discussionsFixture(bridge = false) {
         Object.assign(globalThis, {
             fetch: fetchMock, getSiteSpecificCookie: (_url, key) => key === window.CList.keys.USERNAME ? 'test-user' : source,
             ensureP2pSession: () => behavior.unavailable ? null : { isCurrent: () => true, resources: { connections: channels },
-                connect(id, name) { joins.push({ peerId: id, name }); channels[id] = { peer: id }; return channels[id]; } }
+                connect(id, name, shareIdentity) { shareChoices.push(shareIdentity); joins.push({ peerId: id, name }); channels[id] = { peer: id }; return channels[id]; } }
         });
     } else {
         controller = createP2pDiscussionsController({
             source: () => source,
             capture: () => ({ url: 'https://directory.invalid/api/discussions', token: source }),
             read: (request, signal) => fetchP2pDiscussions(request, { fetch: fetchMock, signal }),
-            async join(item, current) { joins.push(item); if (behavior.join) return behavior.join(item, current); return { existing: false }; },
+            async join(item, current, shareIdentity) { shareChoices.push(shareIdentity); joins.push(item); if (behavior.join) return behavior.join(item, current); return { existing: false }; },
             state: state => states.push(structuredClone(state))
         }, createP2pDiscussionsView());
     }
-    const f = { root, items, requests, joins, states, behavior,
+    const f = { root, items, requests, joins, states, shareChoices, behavior,
         refresh: () => bridge ? refreshDiscussions() : controller.refresh(),
         buttons: () => Array.from(root.querySelectorAll('button')),
         click: index => f.buttons()[index].onclick?.(), source: () => { source += '-new'; },
@@ -38,6 +38,13 @@ function discussionsFixture(bridge = false) {
     previousDiscussionsFixture = f; return f;
 }
 const p2pDiscussionsCases = [
+ ['directory join disclosure is a separate unchecked local choice',async check=>{
+  const f=discussionsFixture(true);await f.refresh();
+  const checkbox=f.root.querySelector('input');check(checkbox.checked===false,'default anonymous join');
+  checkbox.checked=true;await f.click(0);
+  check(f.shareChoices.length===1&&f.shareChoices[0]===true,'explicit opt-in reaches only selected join');
+ }],
+
  ['application-neutral directory only exposes valid P2P rooms to this client',async check=>{
  const f=discussionsFixture();f.items.push(
  {name:'Jitsi room',application:'jitsi',joinInfo:{url:'https://meeting.invalid',peerId:'not-a-p2p-room'}},

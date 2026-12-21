@@ -34,6 +34,21 @@ test('workflow runs without a document: full content precedes a limited post con
     assert.equal(JSON.stringify(f.events).includes('secret'), false);
 });
 
+test('selected page destinations precede other unlimited services and short posts retain the confirmed link',async()=>{
+    const f=fixture(),calls=[],pageUrl='https://pws.test/public/page.html';
+    f.request.content='Short';f.request.selectedAccountKeys=['short','full','space'];f.request.pageAccountKeys=['space'];
+    f.dependencies.accounts.push(f.record('space',{type:'PWS',permissions:'',pwsStage:'connected',pwsOwnerDid:'did:key:owner'}));
+    f.dependencies.publishPage=async()=>{calls.push('page');return {url:pageUrl,metadataError:'index unavailable'};};
+    f.dependencies.publishers.Full={publish:async()=>{calls.push('full');return 'https://blog.test/post';}};
+    f.dependencies.publishers.Short={publish:async(_,__,body,refs,options)=>{calls.push(body);assert.equal(options.requiredLink,pageUrl);return 'https://social.test/status';}};
+    const outcome=await f.ctx.runPublishingWorkflow(f.request,f.dependencies);
+    assert.deepEqual(calls,['page','full','Title '+pageUrl]);assert.equal(outcome.primaryUrl,pageUrl);
+    assert.equal(outcome.destinations[0].status,'published');assert.match(outcome.destinations[0].warnings[0],/index unavailable/);
+    calls.length=0;f.dependencies.publishPage=async()=>{throw Error('page write uncertain');};
+    const failed=await f.ctx.runPublishingWorkflow(f.request,f.dependencies);
+    assert.deepEqual(calls,['full']);assert.equal(failed.destinations[2].status,'failed');assert.match(failed.destinations[2].error,/No selected web page/);
+});
+
 test('target filtering and positive-limit sorting preserve unlimited and same-limit destination order', async () => {
     const f = fixture(); f.request.content = 'small';
     f.request.selectedAccountKeys = ['small', 'no-write', 'missing', 'invalid', 'large', 'zero', 'large2'];

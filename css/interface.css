@@ -256,6 +256,17 @@ textarea,
   color: var(--text-main);
 }
 
+/* Single-line text controls share the standard compact action button height. */
+input[type="text"],
+input[type="password"],
+input[type="url"],
+input[type="email"],
+input[type="number"],
+input[type="search"] {
+  height: calc(1.2rem + var(--pad-v) + var(--pad-v));
+  padding-block: 0;
+}
+
 /* Layout */
 body, html {
   height: 100%;
@@ -972,7 +983,7 @@ body a:hover, html a:hover { text-decoration: underline; }
 }
 
 /* Generic Modal */
-#generic-modal, #generic-modal-stacked {
+#generic-modal, #generic-modal-stacked, #password-confirmation-modal {
   position: fixed;
   top: 0;
   left: 0;
@@ -992,7 +1003,13 @@ body a:hover, html a:hover { text-decoration: underline; }
   z-index: 10001;
 }
 
-#modal-content, #modal-content-stacked {
+#password-confirmation-modal {
+  z-index: 10002;
+}
+
+#confirm-pw-error[hidden] { display: none !important; }
+
+#modal-content, #modal-content-stacked, #password-confirmation-content {
   background-color: var(--bg-panel);
   color: var(--text-main);
   padding: 28px 32px;
@@ -1298,7 +1315,7 @@ html.dark-mode .save-button {
 html.dark-mode .save-button:hover  { background-color: #3a3a3a; }
 html.dark-mode .save-button:active { background-color: #3a5a3a; }
 html.dark-mode .loader { border-color: #3a3a3a; border-top-color: var(--highlight-color); }
-html.dark-mode #modal-content, html.dark-mode #modal-content-stacked {
+html.dark-mode #modal-content, html.dark-mode #modal-content-stacked, html.dark-mode #password-confirmation-content {
     background-color: #252525; color: #e0e0e0;
     box-shadow: 0 4px 10px rgba(0,0,0,0.6);
 }

@@ -13,12 +13,12 @@ const chatPassiveConsumerCases=[
         check(typeof window.getPeerAnnotationStores==='undefined'&&typeof Peer==='undefined','discovery does not create Chat APIs or PeerJS');
         check(!C.state.chatSession,'no Chat lifecycle state created');
     }],
-    ['annotation discovery consumes only announced stores and preserves deduplication',async check=>{
+    ['annotation discovery never consumes announced peer stores',async check=>{
         const C=passiveChatFixture();C.accounts=[{value:JSON.stringify({type:'Annotate',instance:'https://local.invalid'})}];let live=true,reads=0;
         window.getPeerAnnotationStores=()=>{reads++;return live?['https://local.invalid','https://peer.invalid','https://peer.invalid']:[];};
         let rows=await _allAnnotationAccounts();
-        check(rows.length===2&&rows[1].instance==='https://peer.invalid'&&rows[1]._peer===true,'existing and duplicate peer stores deduplicated');
-        live=false;rows=await _allAnnotationAccounts();check(rows.length===1&&reads===2,'expired peer stores disappear without creating a session');
+        check(rows.length===1&&rows[0].instance==='https://local.invalid'&&reads===0,'peer stores excluded regardless of duplicates');
+        live=false;rows=await _allAnnotationAccounts();check(rows.length===1&&reads===0,'expired peer stores disappear without creating a session');
         check(!C.state.chatSession,'read-only aggregation never opens Chat');
     }],
     ['inactive collaboration invite returns synchronous false without opening Chat',async check=>{

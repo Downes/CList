@@ -36,7 +36,7 @@ function createPersonalOptionsTransfer(current, view, deps = personalOptionsTran
             if (!deps.logged()) { view.report('Log in first, then export.', [], true); return; }
             const id = ++sequence, source = deps.capture(), owned = () => current() && sequence === id && deps.current(source); pending = true;
             let submitted = false;
-            deps.confirm('Enter your current password to encrypt the export file:', async password => {
+            deps.confirm('Enter your current password to export your encrypted account data:', async password => {
                 if (submitted) return; submitted = true;
                 try { if (!owned()) return; view.report('Preparing account export…'); await deps.export(password, { isCurrent: owned }); if (owned()) view.report('Account exported.'); }
                 catch (error) { deps.log(error); if (owned()) view.report(error.message, [], true); }

@@ -60,7 +60,7 @@ const outgoingShareCases = [
  const pending=entry.share(f.item.id);f.item.reference.title='Changed';f.item.textContent='Changed text';f.checkbox.checked=false;await pending;
  check(f.creates.length===0&&f.packets.length===0,'existing queue waits for peer');f.channel('remote');f.resources.peer.id='local';await f.ready();
  check(f.creates[0].name==='Original title'&&f.creates[0].public===true,'original name/public choice survives handoff');
- check(f.packets[0].packet.title==='Original title'&&f.packets[0].packet.excerpt==='Original excerpt','actual queue dispatches captured content');
+ check(f.packets.length===0&&f.previews[0].title==='Original title'&&f.previews[0].excerpt==='Original excerpt','late peer cannot receive captured share; local preview retained');
  }],
  ['common source expiry still cancels after handoff while waiting for peer',async check=>{
  const f=outgoingFixture();let valid=true;const entry=createChatItemEntry({captureItem:id=>createP2pShareView().capture(id),captureOwner:()=>()=>valid,handler:()=>({share:captured=>f.queueCaptured(captured)}),prepare(){throw Error('Unexpected loading');},error:error=>f.errors.push(error.message)});

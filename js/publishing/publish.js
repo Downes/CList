@@ -91,11 +91,11 @@ async function playPost() {
 
 }
 
-function reconcilePublishSelection(accounts) {
+function reconcilePublishSelection(accounts, allowPages = true, allowPws = true) {
     const eligibleKeys = new Set(
         accounts.filter(account => {
             const value = parseAccountValue(account);
-            return value && (value.permissions || '').includes('w');
+            return value && canSelectPostAccount(value, allowPages, allowPws);
         }).map(account => account.key)
     );
 
@@ -118,14 +118,17 @@ function togglePublishSelection(key) {
 // Compatibility entry point used by account refresh and the Post action.
 function populatePostOptions(accounts) {
     if (typeof availableServiceAccounts === 'function') accounts = availableServiceAccounts(accounts);
-    const selectedKeys = reconcilePublishSelection(accounts);
     // An editor may supply its own destinations (e.g. Survey, before it is posted to a survey account)
     const handler = typeof currentEditor !== 'undefined' && typeof editorHandlers !== 'undefined' ? editorHandlers[currentEditor] : null;
+    const allowPages = !handler?.getPublicationDraft || !!handler.getPublishContent;
+    // PWS serves sandboxed content, not interactive survey forms.
+    const allowPws = !handler || (!handler.getPublicationDraft && (!!handler.getPublishContent || ['text/html','text/plain'].includes(handler.contentTypes?.[0])));
+    const selectedKeys = reconcilePublishSelection(accounts, allowPages, allowPws);
     const editorOptions = typeof handler?.getPostOptions === 'function' ? handler.getPostOptions() : null;
     window.CList.ui.publishing.mount(accounts, {
-        selectedKeys, busy: window.CList.state.publishing.busy, editorOptions,
+        selectedKeys, busy: window.CList.state.publishing.busy, editorOptions, allowPages, allowPws,
         onToggle: key => { togglePublishSelection(key); return [...window.CList.state.publishing.selectedAccountKeys]; },
-        onPublish: postAll, onWebPage: postToWebPage,
+        onPublish: postAll,
     });
 }
 
@@ -139,17 +142,19 @@ function reportPublisherError(accountData, error) {
 }
 
 /** @returns {Promise<CListPublicationRequest|null>} */
-async function capturePublicationRequest() {
+async function capturePublicationRequest(pageAccountKeys = []) {
     // Optional editor-owned announcements supply their own complete draft. Capture
     // destinations/store before awaiting; never inherit another document's metadata.
     const selectedAccountKeys=[...window.CList.state.publishing.selectedAccountKeys];
     const accountStoreUrl=window.CList.config.flaskSiteUrl;
     const handler=typeof currentEditor!=='undefined'&&typeof editorHandlers!=='undefined'?editorHandlers[currentEditor]:null;
     if(typeof handler?.getPublicationDraft==='function') {
-        const draft=await handler.getPublicationDraft({selectedAccountKeys:[...selectedAccountKeys]});
+        if(pageAccountKeys.length && !handler.getPublishContent) throw Error('This announcement editor does not export standalone pages. Reopen Post.');
+        const draft=await handler.getPublicationDraft({selectedAccountKeys:[...selectedAccountKeys], ...(pageAccountKeys.length ? {includePageOutput:true}: {})});
         if(!draft||typeof draft.title!=='string'||typeof draft.content!=='string'||!Array.isArray(draft.references)||!Array.isArray(draft.tags)||(draft.localPageId!==null&&typeof draft.localPageId!=='string'))throw Error('The editor returned an invalid publication draft.');
         if(!draft.content)return null;
-        return {...structuredClone(draft),selectedAccountKeys,accountStoreUrl};
+        if(pageAccountKeys.length && (typeof draft.pageOutput?.type!=='string' || typeof draft.pageOutput?.value!=='string' || !draft.pageOutput.value.trim())) throw Error('The editor did not return a standalone page representation.');
+        return {...structuredClone(draft),selectedAccountKeys,accountStoreUrl,...(pageAccountKeys.length?{pageAccountKeys:[...pageAccountKeys]}:{})};
     }
     const fields = readPublicationFields();
 
@@ -165,15 +170,31 @@ async function capturePublicationRequest() {
             ? currentLoadedPage.id : null,
     };
 
-    const content = await packagePost({
+    // Keep native page output separate from ordinary packaged posts. Reuse the
+    // same body when the editor has no specialized export representations.
+    const packageContent = content => packagePost({
         forPublishing: true,
         title: fields.title,
-        referenceHtml: fields.referenceHtml
+        referenceHtml: fields.referenceHtml,
+        ...(handler ? {editorHandler: handler} : {}),
+        ...(content !== undefined ? {content} : {})
     });
+    let pageOutput, content;
+    if (pageAccountKeys.length) {
+        if (pageAccountKeys.length === selectedAccountKeys.length) {
+            pageOutput = await _getWebPageEditorContent(handler); content = pageOutput.value;
+        } else if (handler?.getPostContent || handler?.getPublishContent) {
+            // Start both editor-specific export calls before waiting for either.
+            [pageOutput, content] = await Promise.all([_getWebPageEditorContent(handler), packageContent()]);
+        } else {
+            pageOutput = await _getWebPageEditorContent(handler); content = await packageContent(pageOutput.value);
+        }
+        if (!pageOutput.value.trim()) throw Error('Nothing to publish - the editor is empty.');
+    } else content = await packageContent();
 
     if (!content) return null;
 
-    return { ...request, content };
+    return { ...request, content, ...(pageOutput ? {pageOutput, pageAccountKeys:[...pageAccountKeys]} : {}) };
 }
 
 /** @returns {Promise<CListPublishingOutcome|null|undefined>} */
@@ -198,12 +219,17 @@ async function postAll() {
             const data = record && parseAccountValue(record);
             if (data) serviceUses.set(data.type, access.capture(data.type));
         }
-        const request = await capturePublicationRequest();
+        const selectedPages = (window.CList.accounts || []).filter(row => publishing.selectedAccountKeys.includes(row.key)
+            && isPostPageAccount(parseAccountValue(row) || {}));
+        const handler = typeof currentEditor !== 'undefined' && typeof editorHandlers !== 'undefined' ? editorHandlers[currentEditor] : null;
+        if (handler?.getPublicationDraft && selectedPages.some(row => parseAccountValue(row)?.type === 'PWS')) throw Error('This editor’s form or announcement is not supported by PWS. Reopen Post.');
+        const publishPage = selectedPages.length ? capturePostPagePublisher(selectedPages) : undefined;
+        const request = await capturePublicationRequest(selectedPages.map(row => row.key));
         if (request) return await _postAllSelected(request, annotationSession, completion, access ? type => {
             const guard = serviceUses.get(type);
             if (!guard) throw new Error('The selected publishing account changed. Review destinations before publishing.');
             return guard;
-        } : undefined);
+        } : undefined, publishPage);
         publishing.operation = { ...publishing.operation, status: 'cancelled' };
         return null;
     } catch (error) {
@@ -223,7 +249,7 @@ async function postAll() {
  * @param {CListPublicationRequest} request
  * @returns {Promise<CListPublishingOutcome>}
  */
-async function _postAllSelected(request, annotationSession, completion, captureService) {
+async function _postAllSelected(request, annotationSession, completion, captureService, publishPage) {
     const view = window.CList.ui.publishing;
     const publishing = window.CList.state.publishing;
     view.begin();
@@ -233,6 +259,7 @@ async function _postAllSelected(request, annotationSession, completion, captureS
     const outcome = await runPublishingWorkflow(request, {
         accounts, publishers: window.CList.publishers, parseAccount: parseAccountValue, annotationSession,
         captureService,
+        publishPage: publishPage && ((account, key, guard) => publishPage(account, key, guard, request)),
         toText: html => removeHtml(html),
         onUpdate: update => {
             publishing.operation = applyPublishingUpdate(publishing.operation || {
@@ -246,7 +273,7 @@ async function _postAllSelected(request, annotationSession, completion, captureS
     // Record against the page captured before the editor API was awaited. A
     // different page opened during publication must not acquire its URL.
     if (request.localPageId) {
-        for (const result of outcome.destinations.filter(result => result.status === 'published' && result.url)) {
+        for (const result of outcome.destinations.filter(result => result.status === 'published' && result.url && !request.pageAccountKeys?.includes(result.key))) {
             const account = parseAccountValue(accounts.find(record => record.key === result.key));
             try {
                 await window.CList.pageStore.recordPublication(request.localPageId, {

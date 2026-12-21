@@ -69,6 +69,16 @@ function discussionActionFixture(bridge = false) {
     previousDiscussionActions = f; return f;
 }
 const discussionActionCases = [
+ ['idle status has no empty message box',async check=>{
+ const f=discussionActionFixture(),view=createP2pDiscussionActionView();
+ view.render({phase:'idle',message:''},{});
+ const status=f.root().querySelector('#chat-discussion-status');
+ check(status.children.length===0,'idle status does not render empty box');
+ view.render({phase:'rejected',message:'Could not create discussion.'},{retry:()=>{}});
+ check(status.querySelector('p').textContent==='Could not create discussion.','actual status retained');
+ check(status.querySelector('button').className.includes('btn-interior'),'status action uses interior styling');
+ }],
+
  ['accepted Create hides directory/status and Leave restores it',async check=>{
  const f=discussionActionFixture(),gate=discussionActionGate();f.behavior.write=()=>gate.promise;
  const listing=f.root().querySelector('#discussionListDiv'),pending=f.begin('create');

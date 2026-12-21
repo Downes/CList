@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CList PWS content sharing experiment</title>
+<style>
+  body { font: 16px/1.5 system-ui,sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 54rem; }
+  input { font: inherit; padding: .5rem; width: min(24rem,90%); }
+  button { background: #37833c; color: white; border: 0; border-radius: 3px; padding: .6rem 1rem; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  pre { background: #f2f4f3; color: #222; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 8rem; }
+</style>
+<h1>Publish and share PWS content</h1>
+<p>Store a synthetic HTML page, PNG and JSON collection. Publish read-only access to them, keep a separate draft private, delegate editing to another DID and revoke its access. The sample public resources remain accessible on the disposable server. No CList accounts or data are used.</p>
+<label for="server">Disposable PWS server</label><br><input id="server" type="url" value="http://localhost:3002">
+<p><button type="button" id="run">Run content-sharing experiment</button></p>
+<pre id="log" role="status" aria-live="polite">Ready. No network requests have been made.</pre>
+<script type="module" src="./content-sharing-view.mjs"></script>
+</html>

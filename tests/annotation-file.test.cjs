@@ -28,6 +28,10 @@ function fixture({ liveEditor = true, sanitizer = true } = {}) {
         cleanHTMLContent: value => value.replace(/<[^>]+>/g, ''),
     });
     ctx.window.CList={state:{},config:{}};
+    ctx.window.addEventListener=()=>{};
+    const sanitizerMock=ctx.window.sanitizeHtml;
+    vm.runInContext(fs.readFileSync('js/core/utilities.js','utf8'),ctx);
+    if(sanitizerMock)ctx.window.sanitizeHtml=sanitizerMock;else delete ctx.window.sanitizeHtml;
     for(const name of ['annotate_draft_state', 'annotate_draft_view', 'annotate_draft', 'annotate_body_view', 'annotate_body', 'annotate_send_view', 'annotate_send'])vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),ctx);
     vm.runInContext(source, ctx);
     if(liveEditor){ctx.tinymce=createAnnotationTinyFake({read:()=>html,write:value=>{html=value;}});vm.runInContext('_initAnnotateTinyMCE()',ctx);}
@@ -49,7 +53,7 @@ test('annotation native capture preserves rich body, complete standalone target 
     const body = '<p>My <strong>annotation</strong> and <a href="https://source">link</a>.</p>';
     f.seedTarget(target); f.handler.setContent(body);
     const file = f.handler.getFileContent(), saved = JSON.parse(file.value);
-    assert.equal(file.type, nativeType); assert.equal(saved.format, 'clist-annotation-v1');
+    assert.equal(file.name,'an-unfinished-target.json'); assert.equal(file.type, nativeType); assert.equal(saved.format, 'clist-annotation-v1');
     assert.equal(saved.body, body); assert.deepEqual(saved.target, target); assert.deepEqual(saved.references, []);
     assert.equal(f.handler.getContent(), body, 'publication still receives only HTML body');
     saved.target.title = 'Changed copy';

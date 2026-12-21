@@ -11,10 +11,10 @@ for(const [name,run] of vm.runInContext('mastodonLoadingCases',context))test(nam
 test.after(()=>console.log('Mastodon loading shared assertions:',count));
 test('production selection omits exactly nine Mastodon files and late evaluation registers without service effects',()=>{
     const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
-    const plan=context.createFeaturePlan(groups),without=Array.from(plan.forAccountTypes(['Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate','ORCID','Proxyp']).scripts),all=Array.from(plan.scripts);
+    const plan=context.createFeaturePlan(groups),without=Array.from(plan.forAccountTypes(['Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate','ORCID','Proxyp','PWS']).scripts),all=Array.from(plan.scripts);
     const demand=new Set(groups.filter(group=>group.onDemand).flatMap(group=>group.scripts));
     const omitted=all.filter(url=>!without.includes(url)&&!demand.has(url));assert.equal(omitted.length,9);assert.ok(omitted.every(url=>url.startsWith('js/services/mastodon/')));
-    assert.deepEqual(Array.from(plan.forAccountTypes(['Mastodon','Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate','ORCID','Proxyp']).scripts),all.filter(url=>!demand.has(url)));
+    assert.deepEqual(Array.from(plan.forAccountTypes(['Mastodon','Bluesky','Discord','Blogger','WordPress','Dropbox','LOCALRSS','Etherpad','gRSShopper','Hypothesis','AI','JSONBin','Gist','0x0','CListBin','Calendar','Collab','Annotate','ORCID','Proxyp','PWS']).scripts),all.filter(url=>!demand.has(url)));
     assert.deepEqual(without,all.filter(url=>!omitted.includes(url)&&!demand.has(url)));
     const C={schemas:{},publishers:{},readers:{},ui:{},accountHooks:{},accountFlows:{}},callbacks=[];
     const late=vm.createContext({window:{CList:C},OAuthClient:{onCallback:type=>callbacks.push(type)},fetch:()=>{throw Error('Unexpected service effect');}});

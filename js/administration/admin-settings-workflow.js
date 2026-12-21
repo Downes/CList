@@ -18,12 +18,16 @@ function adminSettingsHeaders(app,session) {
     if(session.local||!session.token)throw new Error('Administrative settings require a hosted account.');
     let url;try{url=new URL(app.baseUrl);}catch{throw new Error('Invalid settings server URL.');}
     if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)throw new Error('Invalid settings server URL.');
+    if(app.requiredKvstoreOrigin){
+        let store;try{store=new URL(session.storeUrl);}catch{throw new Error('Invalid issuing KVStore URL.');}
+        if(url.protocol!=='https:'||store.origin!==app.requiredKvstoreOrigin)throw new Error('This service requires an administrator session from '+app.requiredKvstoreOrigin+'.');
+    }
     return {Authorization:'Bearer '+session.token,...(app.requiresKvstoreUrlHeader?{'X-Kvstore-Url':session.storeUrl}:{})};
 }
 /** @param {CListAdminApp} app @param {CListAdminSession} session @param {Object} deps @returns {Promise<CListAdminSettingsData>} */
 async function readAdminSettings(app,session,deps) {
     deps.assertCurrent();const headers=adminSettingsHeaders(app,session);
-    const response=await deps.fetch(app.baseUrl.replace(/\/$/,'')+'/admin/settings',{headers,cache:'no-store'});deps.assertCurrent();
+    const response=await deps.fetch(app.baseUrl.replace(/\/$/,'')+'/admin/settings',{headers,cache:'no-store',...(app.requiredKvstoreOrigin?{redirect:'error'}:{})});deps.assertCurrent();
     if(!response.ok)throw new Error('Could not load settings (HTTP '+response.status+').');
     const body=await response.json();deps.assertCurrent();return normalizeAdminSettings(body.schema,body.values);
 }
@@ -31,7 +35,7 @@ async function readAdminSettings(app,session,deps) {
 async function writeAdminSettings(app,session,operation,deps) {
     deps.assertCurrent();const headers=adminSettingsHeaders(app,session);operation.pending=true;
     let response;
-    try{response=await deps.fetch(app.baseUrl.replace(/\/$/,'')+'/admin/settings',{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(operation.payload)});}
+    try{response=await deps.fetch(app.baseUrl.replace(/\/$/,'')+'/admin/settings',{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(operation.payload),...(app.requiredKvstoreOrigin?{redirect:'error'}:{})});}
     catch{operation.uncertain=true;throw new Error('Save could not be confirmed. Check current settings before saving again.');}
     if(!response.ok){operation.uncertain=response.status>=500;operation.rejected=!operation.uncertain;throw new Error('Save returned HTTP '+response.status+'.');}
     operation.accepted=true; // Retain HTTP acceptance before reading a body or checking a replaced panel.

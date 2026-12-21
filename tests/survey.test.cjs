@@ -626,13 +626,15 @@ test('getPublicationDraft builds the form from the public copy, with the script 
     const f = fixture({ responses: [{ body: { ...POSTED, is_open: true } }, { body: SERVICE_DOC }] });
     await f.handlers.survey.initialize();
     f.handlers.survey.loadContent({ value: JSON.stringify({ format: 'clist-survey-v1', ...POSTED }) });
-    const draft = await f.handlers.survey.getPublicationDraft({ selectedAccountKeys: [] });
+    const draft = await f.handlers.survey.getPublicationDraft({ selectedAccountKeys: [], includePageOutput:true });
     assert.equal(f.calls[0].url, 'https://survey.test/s/abc.json');
     assert.equal(f.calls[0].headers.Authorization, undefined);
     assert.equal(draft.title, 'Lunch <poll>');
     assert.match(draft.content, /action="https:\/\/survey\.test\/s\/abc"/);
     assert.match(draft.content, /<script>/);
-    assert.deepEqual(JSON.parse(JSON.stringify({ ...draft, content: '' })), { title: 'Lunch <poll>', content: '', references: [], tags: [], localPageId: null });
+    assert.equal(draft.pageOutput.type,'text/html');assert.equal(draft.pageOutput.value,draft.content);
+    const {pageOutput,...ordinary}=draft;
+    assert.deepEqual(JSON.parse(JSON.stringify({ ...ordinary, content: '' })), { title: 'Lunch <poll>', content: '', references: [], tags: [], localPageId: null });
     assert.equal(f.notices.length, 0);
 });
 

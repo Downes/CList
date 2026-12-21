@@ -47,6 +47,50 @@ test('controller captures title/source before awaiting editor API and leaves a n
     assert.equal(f.cList.state.webPagePublishing.busy, false); assert.deepEqual(f.busy, [true, false]);
 });
 
+test('connected PWS HTML destination is explicitly selected and loads the adapter only on action',async()=>{
+    const f=fixture(),space={type:'PWS',instance:'https://pws.test/space/example/',title:'My Space',pwsStage:'connected',pwsOwnerDid:'did:key:owner',permissions:''},groups=[];
+    f.context.ensureAccountsLoaded=async()=>[f.account,space].map(data=>({key:data.instance,value:JSON.stringify(data)}));
+    f.cList.ui.webPagePublishing.chooseDestination=async choices=>{assert.equal(choices.length,2);assert.equal(choices[1].service,'PWS');assert.equal(choices[1].instance,space.instance);return 1;};
+    f.cList.startup={ensureGroups:async(ids,current,opts)=>{groups.push(Array.from(ids));assert.equal(current(),true);assert.equal(opts.partial,true);f.context.pwsCreateWebPageAdapter=()=>({
+        publish:async(...args)=>{f.writes.push(['pws',...args]);return {url:space.instance+'clist-published/page.html',serviceId:'page.html'};},
+        update:async(...args)=>{f.writes.push(['pws-update',...args]);return {url:space.instance+'clist-published/page.html',serviceId:'page.html'};},
+    });return true;}};
+    const result=await f.context.postToWebPage();assert.equal(result.status,'published');assert.deepEqual(groups,[['pws-publication']]);assert.equal(f.saved[0].service,'PWS');assert.equal(f.saved[0].accountInstance,space.instance);
+    assert.equal(f.writes[0][0],'pws');assert.equal(f.writes[0][4].instance,space.instance);
+    await f.context.playRepublish();assert.equal(f.writes[1][0],'pws-update');assert.equal(f.writes[1][1],'page.html');
+});
+
+test('one Post publishes the native PWS page before Mastodon and stores only the page receipt',async()=>{
+    const f=fixture(),space={type:'PWS',instance:'https://pws.test/space/example/',title:'My Space',pwsStage:'connected',pwsOwnerDid:'did:key:owner',permissions:''};
+    const social={type:'Mastodon',instance:'https://social.test',title:'Social',permissions:'w',maxlength:200};
+    const url=space.instance+'clist-published/page.html',calls=[],groups=[];
+    f.cList.accounts=[social,space].map(data=>({key:data.instance,value:JSON.stringify(data)}));
+    f.cList.state.publishing={selectedAccountKeys:[social.instance,space.instance],busy:false};
+    f.cList.ui.publishing={begin(){},setBusy(){},finish(){},update(){},notice(){},fail(e){f.failures.push(e.message);}};
+    f.cList.startup={ensureGroups:async(ids,current)=>{groups.push(Array.from(ids));assert.equal(current(),true);f.context.pwsCreateWebPageAdapter=()=>({publish:async(content,mime)=>{calls.push(['page',content,mime]);return {url,serviceId:'page.html'};}});return true;}};
+    f.cList.publishers={Mastodon:{publish:async(account,title,content,refs,options)=>{calls.push(['social',content,options.requiredLink]);return 'https://social.test/status';}}};
+    Object.assign(f.context,{getAccounts:async()=>f.cList.accounts,readPublicationFields:()=>({title:'Title',referenceHtml:''}),getReferences:()=>[],packagePost:async()=>'<div>Short ordinary post</div>',removeHtml:text=>text.replace(/<[^>]+>/g,'')});
+    for(const name of ['publishing-workflow.js','publish.js'])vm.runInContext(read(name),f.context);
+    const result=await f.context.postAll();
+    assert.deepEqual(f.failures,[]);assert.equal(result.primaryUrl,url);
+    assert.match(calls[0][1],/<p>Viewable<\/p>/);assert.doesNotMatch(calls[0][1],/Short ordinary post/);
+    assert.deepEqual(calls[1],['social','Title '+url,url]);assert.deepEqual(groups,[['pws-publication']]);
+    assert.equal(f.saved.length,1);assert.equal(f.saved[0].service,'PWS');assert.equal(f.context.currentLoadedPage.url,url);
+});
+
+test('PWS prepared accounts and unsupported formats are not offered; cancelling destination performs no write or demand load',async()=>{
+    for(const mode of ['prepared','text','cancel']){
+        const f=fixture(),space={type:'PWS',instance:'https://pws.test/space/example/',pwsStage:mode==='prepared'?'prepared':'connected',pwsOwnerDid:'did:key:owner'};
+        f.context.ensureAccountsLoaded=async()=>[f.account,space].map(data=>({key:data.instance,value:JSON.stringify(data)}));
+        f.cList.startup={ensureGroups:async()=>assert.fail('unexpected PWS load')};
+        if(mode==='text')f.context.editorHandlers.rich.getPublishContent=async()=>({type:'application/json',value:'{}'});
+        f.cList.ui.webPagePublishing.chooseDestination=async()=>{assert.equal(mode,'cancel');return null;};
+        await f.context.postToWebPage();assert.equal(f.writes.length,mode==='cancel'?0:1);
+        if(mode==='cancel')assert.equal(f.cList.state.webPagePublishing.status,'cancelled');
+        else assert.equal(f.writes[0][0],'publish');
+    }
+});
+
 test('overwrite choice uses the captured original resource and never redirects to a different loaded page', async () => {
     const f = fixture(); f.context.currentLoadedPage = f.page; let choose;
     f.cList.ui.webPagePublishing.chooseVersion = () => new Promise(resolve => { choose = resolve; });

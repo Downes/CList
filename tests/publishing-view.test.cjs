@@ -54,6 +54,7 @@ function panelFixture() {
         },
     });
     vm.runInContext(fs.readFileSync('js/publishing/publishing-view.js', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('js/publishing/publishing-workflow.js', 'utf8'), context);
     vm.runInContext(fs.readFileSync('js/publishing/publish.js', 'utf8'), context);
     context.postAll = async () => calls.push(['publish']);
     context.postToWebPage = async () => calls.push(['web-page']);
@@ -62,6 +63,9 @@ function panelFixture() {
         { key: 'anno', value: JSON.stringify({ type: 'Annotate', permissions: 'rw' }) },
         { key: 'reader', value: JSON.stringify({ type: 'Read', permissions: 'r' }) },
         { key: 'legacy', value: JSON.stringify({ type: 'Legacy' }) },
+        { key: 'bin', value: JSON.stringify({ type: 'CListBin', permissions: 'b' }) },
+        { key: 'space', value: JSON.stringify({ type: 'PWS', permissions: '', pwsStage:'connected', pwsOwnerDid:'did:key:owner' }) },
+        { key: 'prepared', value: JSON.stringify({ type: 'PWS', permissions:'', pwsStage:'prepared', pwsOwnerDid:'did:key:owner' }) },
     ];
     return { context, CList, panel, calls, accounts, button: key => panel.querySelectorAll().find(b => b.dataset.key === key) };
 }
@@ -79,9 +83,8 @@ test('Post panel rebuilds from controller selection and ignores tampered button 
     assert.equal(f.button('blog').getAttribute('aria-pressed'), 'false');
     const publish = f.panel.children.find(el => el.id === 'final-post-button');
     await publish.click();
-    const webPageList = f.panel.children.at(-1); await webPageList.children.at(-1).listeners.click();
     assert.equal(f.calls.filter(call => call[0] === 'publish').length, 1);
-    assert.equal(f.calls.filter(call => call[0] === 'web-page').length, 1);
+    assert.equal(f.panel.children.length,2);
 });
 
 test('Post view consumes explicit selection/busy values and callbacks without application state access', () => {
@@ -96,12 +99,15 @@ test('Post view consumes explicit selection/busy values and callbacks without ap
     assert.deepEqual(selected, ['anno']); assert.ok(f.calls.some(call => call[0] === 'busy' && call[1] === true));
 });
 
-test('Post contains no repeated ORCID choice and delegates without identity options',()=>{
- const f=panelFixture(),calls=[];
- const list=f.context.makeWebPageOption((...args)=>calls.push(args));
- assert.equal(list.querySelector('input'),null);assert.equal(list.querySelector('select'),null);
- const button=list.querySelector('button');button.listeners.click();assert.equal(calls[0].length,0);
- list.isConnected=false;button.listeners.click();assert.equal(calls.length,1);
+test('Post selects connected Spaces and CListBin in the same list as ordinary accounts',()=>{
+ const f=panelFixture();f.context.populatePostOptions(f.accounts);
+ assert.equal(f.button('prepared'),undefined);
+ f.button('space').click();f.button('blog').click();f.button('bin').click();
+ assert.deepEqual(Array.from(f.CList.state.publishing.selectedAccountKeys),['space','blog','bin']);
+ assert.equal(f.panel.children.length,2);
+ f.context.currentEditor='announcement';f.context.editorHandlers={announcement:{getPublicationDraft(){}}};
+ f.context.populatePostOptions(f.accounts);assert.equal(f.button('space'),undefined);assert.equal(f.button('bin'),undefined);
+ assert.deepEqual(Array.from(f.CList.state.publishing.selectedAccountKeys),['blog']);
 });
 
 test('an editor can supply its own Post destinations, hiding or keeping the standard ones', async () => {
@@ -111,7 +117,7 @@ test('an editor can supply its own Post destinations, hiding or keeping the stan
         actions: [{ key: 's1', label: 'Mine', icon: 'poll', run: async () => ran.push('s1') },
             { key: 's2', label: 'Broken', run: async () => { throw Error('nope'); } }] };
     f.context.currentEditor = 'survey';
-    f.context.editorHandlers = { survey: { getPostOptions: () => options } };
+    f.context.editorHandlers = { survey: { getPostOptions: () => options, getPublishContent() {} } };
     f.context.populatePostOptions(f.accounts);
     assert.equal(f.panel.children.length, 1);                 // only the editor's own list
     const list = f.panel.children[0];
@@ -130,7 +136,11 @@ test('an editor can supply its own Post destinations, hiding or keeping the stan
     f.context.populatePostOptions(f.accounts);
     assert.ok(f.button('blog'));
     assert.ok(f.panel.children.find(el => el.id === 'final-post-button'));
-    assert.equal(f.panel.children.at(-1).children[1].textContent, 'publicTo Web Page');
+    assert.ok(f.button('space'));
+
+    f.context.editorHandlers.survey.getPublicationDraft=()=>({});
+    f.context.populatePostOptions(f.accounts);
+    assert.ok(f.button('bin'));assert.equal(f.button('space'),undefined);
 
     options = { actions: [], emptyMessage: 'No Survey accounts are configured.', standard: false };
     f.context.populatePostOptions(f.accounts);

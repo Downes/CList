@@ -12,7 +12,7 @@ for(const [name,run] of vm.runInContext('serviceCatalogCases',context)) {
 test.after(()=>console.log('Service catalogue shared assertions:',checks));
 test('catalogue covers actual schema producers, not reader-only registry entries',()=>{
     const types=new Set();
-    for(const file of [...Object.values(JSON.parse(fs.readFileSync('docs/ai/js-file-moves.json','utf8'))),'js/services/proxyp/proxyp_account.js']) {
+    for(const file of [...Object.values(JSON.parse(fs.readFileSync('docs/ai/js-file-moves.json','utf8'))),'js/services/proxyp/proxyp_account.js','js/services/pws/pws_account.js','js/services/survey/survey-account.js']) {
         const source=fs.readFileSync(file,'utf8');
         for(const match of source.matchAll(/\b(?:window\.CList\.)?schemas(?:\[['"]([^'"]+)['"]\]|\.([A-Za-z_$][\w$]*))\s*=/g)) types.add(match[1]||match[2]);
     }

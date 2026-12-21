@@ -347,10 +347,11 @@ if (typeof editorHandlers === 'undefined') {
         },
         // Read synchronously by populatePostOptions (publish.js) whenever the Post panel redraws.
         getPostOptions: _surveyPostOptions,
-        // Standard destinations (account list and "To Web Page") publish the survey as a form.
-        getPublicationDraft: async () => {
+        // Standard destinations publish the survey as a form, including CListBin.
+        getPublicationDraft: async ({includePageOutput} = {}) => {
             const { title, html } = await _surveyFormForPublishing();
-            return { title, content: html, references: [], tags: [], localPageId: null };
+            return { title, content: html, references: [], tags: [], localPageId: null,
+                ...(includePageOutput ? {pageOutput:{type:'text/html',value:html}} : {}) };
         },
         getPublishContent: async () => ({ type: 'text/html', value: (await _surveyFormForPublishing()).html }),
     };

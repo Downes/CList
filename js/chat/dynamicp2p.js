@@ -38,10 +38,11 @@ function initializeP2PSystem() { return ensureP2pSession()?.resources; }
 
 async function handleP2pData(conn, data, isCurrent) {
   if (!isCurrent()) return;
-  if (!data || typeof data !== 'object') throw Error('Received an invalid chat packet.');
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Received an invalid chat packet.');
+  if (JSON.stringify(data).length > 262144) throw Error('Chat packet too large.');
   if (data.type === 'message') {
     return getP2pMessages().receive(conn, data, isCurrent);
-  } else if (['peer-list', 'username-update', 'request-username', 'service-announce'].includes(data.type)) {
+  } else if (['peer-list', 'username-update', 'request-username', 'service-announce', ...P2P_PUBLIC_IDENTITY_TYPES].includes(data.type)) {
     return getP2pControl().receive(conn, data);
   } else if (data.type === 'collab-invite') {
       const sender = usernames[conn.peer] || conn.peer;
@@ -49,10 +50,11 @@ async function handleP2pData(conn, data, isCurrent) {
   } else if (data.type === 'share') {
       if (!data.msgId) data = { ...data, msgId: `${conn.peer}-${Date.now()}-${Math.random()}` };
       if (!processedMsgIds.has(data.msgId)) {
+        if (processedMsgIds.size >= 2048) processedMsgIds.delete(processedMsgIds.values().next().value);
         processedMsgIds.add(data.msgId);
-        const sender = data.username || usernames[conn.peer] || conn.peer;
+        const sender = usernames[conn.peer] || conn.peer;
         appendShareCard(data, sender);
-        Object.values(connections).forEach(c => { if (c.open && c.peer !== conn.peer) c.send(data); });
+        // Incoming shares are never relayed automatically.
       }
   }
 }

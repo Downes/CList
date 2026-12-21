@@ -33,8 +33,14 @@ async function publishMastodonStatus(token, baseUrl, text, replyToId = null, opt
     if (!text?.trim()) throw new Error('Please enter a status before posting.');
     const limit = await getCharacterLimit(baseUrl);
     let status = text;
+    if (options.requiredLink && !text.includes(options.requiredLink)) throw Error('The required publication link is missing.');
     if (limit !== null && text.length > limit) {
-        status = text.slice(0, limit);
+        if (options.requiredLink) {
+            const link = options.requiredLink;
+            if (link.length > limit) throw Error('The required publication link exceeds the Mastodon limit.');
+            const prefix = text.slice(0, text.indexOf(link)).trim().slice(0, Math.max(0, limit-link.length-1)).trim();
+            status = (prefix ? prefix+' ' : '')+link;
+        } else status = text.slice(0, limit);
         options.onWarning?.(`Mastodon post truncated to this instance's ${limit}-character limit.`);
     }
     const body = { status, visibility: 'public' };

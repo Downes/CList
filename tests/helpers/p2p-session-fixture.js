@@ -4,14 +4,33 @@ class SessionEmitter {
     constructor() { this.handlers = new Map(); this.sent = []; this.open = false; this.closed = 0; }
     on(event, callback) { if (!this.handlers.has(event)) this.handlers.set(event, new Set()); this.handlers.get(event).add(callback); }
     off(event, callback) { this.handlers.get(event)?.delete(callback); }
-    async emit(event, value) { for (const callback of [...(this.handlers.get(event) || [])]) await callback(value); }
+    async emit(event, value) {
+        if(event==='open'){this.open=true;if(value)this.id=value;}
+        for (const callback of [...(this.handlers.get(event) || [])]) await callback(value);
+        if(event==='open'&&this.role==='joiner'&&!this.offered){
+            this.offered=true; await this.emit('data',{type:'admission-challenge',sender:this.peer,recipient:this.local.id,offer:'remote-offer'});
+        }
+        await p2pFlush();
+    }
     first(event) { return [...(this.handlers.get(event) || [])][0]; }
-    send(value) { this.sent.push(value); }
+    send(value) {
+        this.sent.push(value);
+        const reply = {sender:this.peer,recipient:this.local?.id,offer:value.offer,challenge:value.challenge};
+        let packet;
+        if(this.role==='host'&&value.type==='admission-challenge'){
+            reply.challenge='remote-challenge';
+            packet={...reply,type:'admission-request',proof:this.signed?this.proof(reply):null};
+        } else if(this.role==='host'&&value.type==='admission-accept') packet={...reply,type:'admission-confirm'};
+        else if(this.role==='joiner'&&value.type==='admission-request')packet={...reply,type:'admission-accept',proof:this.signed?this.proof(reply):null};
+        else if(this.role==='joiner'&&value.type==='admission-confirm')packet={...reply,type:'admission-ready'};
+        if(packet&&!this.pauseReply)Promise.resolve().then(()=>this.emit('data',packet));
+    }
+    proof(reply){return {...reply,type:'admission-proof',did:'did:web:fixture.invalid:users:remote',signature:'A'.repeat(86)};}
     close() { this.open = false; this.closed++; for (const callback of [...(this.handlers.get('close') || [])]) callback(); }
 }
 class SessionPeer extends SessionEmitter {
-    constructor() { super(); this.id = null; this.targets = []; this.destroyed = 0; this.reconnected = 0; }
-    connect(id) { const channel = new SessionEmitter(); channel.peer = id; this.targets.push(channel); return channel; }
+    constructor() { super(); this.id = 'synthetic-local'; this.targets = []; this.destroyed = 0; this.reconnected = 0; }
+    connect(id) { const channel = new SessionEmitter(); channel.peer = id; channel.role='joiner';channel.local=this;this.targets.push(channel); return channel; }
     reconnect() { this.reconnected++; }
     destroy() { this.destroyed++; }
 }
@@ -22,8 +41,14 @@ function p2pFixture(bridge = false, loadPeer = null) {
     previousP2pFixture?.dispose();
     const root = document.createElement('div'); root.id = 'chat-section'; document.body.appendChild(root);
     const add = (tag, id) => { const node = document.createElement(tag); node.id = id; root.appendChild(node); return node; };
-    const input = add('input', 'messageInput'), send = add('button', 'sendButton'), joinInput = add('input', 'peerIdInput');
-    const join = add('button', 'connectButton'), label = add('span', 'my-peer-id');
+    const input = add('textarea', 'messageInput'), send = add('button', 'sendButton');
+    const advancedButton = add('button', 'chat-advanced-button'), advanced = add('div', 'chat-advanced');
+    advanced.hidden = true;
+    const joinInput = add('input', 'peerIdInput'), join = add('button', 'connectButton'), label = add('span', 'my-peer-id');
+    const advancedClose = add('button', 'chat-advanced-close'), shareIdentity = add('input', 'chat-share-identity-on-connect');
+    shareIdentity.type='checkbox'; shareIdentity.checked=false;
+    const requireSigned=add('input','chat-require-signed');requireSigned.type='checkbox';
+    advanced.append(joinInput, join, label, shareIdentity, requireSigned, advancedClose);
     add('div', 'chat-messages');
     let source = 'synthetic-token', instance = null;
     const errors = [], states = [], peers = [], events = [], timers = [], fetches = [], behavior = {};
@@ -45,9 +70,10 @@ function p2pFixture(bridge = false, loadPeer = null) {
             signMessage: async () => behavior.sign ? behavior.sign() : null
         });
     }
-    const deps = { loadPeer, source: () => source, createPeer: makePeer, state: state => states.push(structuredClone(state)),
+    let sequence=0;
+    const deps = { id:()=> 'fixture-id-'+ ++sequence,readIdentity:async()=>({did:'did:web:fixture.invalid:users:owner',key:{}}),signIdentity:async()=> 'A'.repeat(86),verifyIdentity:async proof=>{events.push(['verify',proof]);return behavior.verifyAdmission!==false;},loadPeer, source: () => source, createPeer: makePeer, state: state => states.push(structuredClone(state)),
         activate() {}, ready: id => events.push(['ready', id]), connecting: id => events.push(['connect', id]),
-        open: (channel, inbound) => events.push(['open', channel.peer, inbound]), closed: channel => events.push(['closed', channel.peer]),
+        open: (channel, inbound, share, proof, verified) => events.push(['open', channel.peer, inbound, share, proof, verified]), closed: channel => events.push(['closed', channel.peer]),
         receive: async (channel, data, current) => { if (behavior.receive) await behavior.receive(); if (current()) events.push(['data', channel.peer, data]); },
         connectionError: (_channel, error) => errors.push(error.message), peerError: error => errors.push(error.message),
         reconnecting: () => events.push(['reconnecting']), send: async (text, current) => { if (behavior.send) await behavior.send(); if (current()) events.push(['send', text]); },
@@ -67,29 +93,21 @@ function p2pFixture(bridge = false, loadPeer = null) {
         else await input.listeners.keydown?.(event);
         return event;
     };
-    const f = { root, input, send, join, joinInput, label, errors, states, peers, events, behavior, timers, fetches, view, start, click, key,
+    const f = { root, input, send, join, joinInput, label, advancedButton, advanced, advancedClose, shareIdentity, requireSigned, errors, states, peers, events, behavior, timers, fetches, view, start, click, key,
         session: () => instance, source: () => { source += '-new'; },
-        inbound: id => { const channel = new SessionEmitter(); channel.peer = id; return channel; },
+        inbound: (id,signed=false) => { const channel = new SessionEmitter(); channel.peer = id;channel.local=peers[0];channel.role='host';channel.open=true;channel.signed=signed; return channel; },
         identity: () => ({ did: myDid, key: myIdentityKey }),
         dispose() { instance?.dispose(); root.remove(); } };
     previousP2pFixture = f; return f;
 }
 const p2pSessionCases = [
- ['signed-in state names survive absent cookies and asynchronous identity announcement',async check=>{
- const saved=window.CList.state.username;
- try{const f=p2pFixture(true);window.CList.state.username='Local user';f.behavior.cookieUsername=null;f.start();await p2pFlush();
- check(myUsername==='Local user','signed-in name survives missing username cookie and identity lookup');
- f.peers[0].id='local-peer';await f.peers[0].emit('open','local-peer');await sendMessage('hello');
- check(f.root.querySelector('#chat-messages').textContent.includes('You (Local user):'),'own transcript displays signed-in name');
- const old=f.session();window.CList.state.username='Other user';f.start();
- check(f.session()!==old&&myUsername==='Other user','changed signed-in identity replaces old chat source');
- }finally{window.CList.state.username=saved;}
- }],
- ['hosted cookie fallback and anonymous guests retain their own names',async check=>{
- const saved=window.CList.state.username;
- try{window.CList.state.username='';const f=p2pFixture(true);f.start();await p2pFlush();check(myUsername==='tester','cookie name remains available');
- f.dispose();const guest=p2pFixture(true);guest.behavior.cookieUsername=null;guest.start();await p2pFlush();check(myUsername==='Anonymous','guest fallback retained');
- }finally{window.CList.state.username=saved;}
+ ['account identity never becomes chat alias automatically',async check=>{
+  const saved=window.CList.state.username;
+  try {const f=p2pFixture(true);window.CList.state.username='Local user';f.start();await p2pFlush();check(myUsername==='Anonymous','account name hidden');
+  f.peers[0].id='local-peer';await f.peers[0].emit('open','local-peer');setUsername('Chosen alias');await sendMessage('hello');
+  check(f.root.querySelector('#chat-messages').textContent.includes('You (Chosen alias):'),'explicit chosen alias used');
+  const old=f.session();window.CList.state.username='Other user';f.start();check(f.session()!==old&&myUsername==='Anonymous','source change resets alias');
+  }finally{window.CList.state.username=saved;}
  }],
     ['lazy PeerJS coalesces startup and queues one join while retaining unsent text', async check => {
         const gate=p2pGate();let loads=0;const f=p2pFixture(false,()=>{loads++;return gate.promise;});
@@ -125,6 +143,8 @@ const p2pSessionCases = [
         f.input.value = 'draft'; await f.key({ shiftKey: true }); await f.key({ isComposing: true });
         check(f.input.value === 'draft' && f.events.filter(event => event[0] === 'send').length === 1, 'typing controls retain draft');
         await f.key({}); check(f.events.at(-1)[1] === 'draft', 'plain Enter sends captured text');
+        f.input.value = 'line one\nline two'; await f.click(f.send);
+        check(f.events.at(-1)[1] === 'line one\nline two' && f.input.value === '', 'multiline draft sent intact');
     }],
     ['duplicate outgoing connections and duplicate open callbacks are guarded', async check => {
         const f = p2pFixture(), session = f.start(); f.joinInput.value = 'remote'; await f.click(f.join); await f.click(f.join);
@@ -132,18 +152,104 @@ const p2pSessionCases = [
         const channel = f.peers[0].targets[0]; await channel.emit('open'); await channel.emit('open');
         check(f.events.filter(event => event[0] === 'open').length === 1 && session.resources.knownPeers.has('remote'), 'open side effects once');
         channel.close(); check(!session.resources.connections.remote && f.states.at(-1).connectionCount === 0, 'close removes owned target');
-        const named = session.connect('constructor'); check(!!named && session.resources.connections.constructor === named, 'peer IDs do not collide with inherited object keys');
+        const named = session.connect('constructor'); await named.emit('open'); check(!!named && session.resources.connections.constructor === named, 'peer IDs do not collide with inherited object keys');
     }],
-    ['replaced incoming channel cannot remove or mutate its same-ID replacement', async check => {
-        const f = p2pFixture(), session = f.start(), old = f.inbound('same'), next = f.inbound('same');
-        await f.peers[0].emit('connection', old); const staleClose = old.first('close'), staleData = old.first('data');
-        await f.peers[0].emit('connection', next); await staleClose(); await staleData({ text: 'old' });
-        check(old.closed === 1 && session.resources.connections.same === next && !f.events.some(event => event[0] === 'data'), 'old channel is closed and callbacks inert');
-        next.open = true; await next.emit('open'); check(f.events.some(event => event[0] === 'open' && event[2] === true), 'incoming handshake path preserved');
+    ['advanced opens an owned dialog without invalidating the session',async check=>{
+        const f=p2pFixture(),session=f.start();
+        await f.peers[0].emit('open','local-id');
+        await f.click(f.advancedButton);
+        const modal=document.getElementById('generic-modal');
+        check(modal?.contains(f.advanced)&&!f.advanced.hidden&&session.isCurrent(),'actual advanced controls move to modal with live session');
+        check(f.label.textContent==='local-id'&&document.activeElement===f.joinInput,'peer ID preserved and connect input focused');
+        f.joinInput.value='remote';await f.click(f.advancedClose);
+        check(!document.getElementById('generic-modal')&&f.root.contains(f.advanced)&&f.advanced.hidden&&f.joinInput.value==='remote','close returns original controls and draft');
+        await f.click(f.advancedButton);const incoming=f.inbound('incoming');await f.peers[0].emit('connection',incoming);
+        const consent=document.getElementById('generic-modal-stacked');
+        check(consent?.contains(document.getElementById('chat-connection-request'))&&session.isCurrent(),'incoming consent can stack above advanced');
+        await Array.from(consent.querySelectorAll('button')).find(b=>b.textContent==='Decline').onclick();
+        check(incoming.closed===1&&document.getElementById('generic-modal').contains(f.advanced),'declining restores advanced');
+        await f.click(f.join);
+        check(f.peers[0].targets.length===1&&!document.getElementById('generic-modal')&&f.advanced.hidden&&session.isCurrent(),'connect dispatches once and closes modal');
+        await f.click(f.advancedButton);session.dispose();
+        check(!document.getElementById('generic-modal')&&f.root.contains(f.advanced)&&f.advanced.hidden,'dispose closes and returns advanced controls');
+    }],
+    ['join identity choice is unchecked, scoped and captured only on acceptance',async check=>{
+        const f=p2pFixture();f.start();
+        await f.click(f.advancedButton);
+        check(f.shareIdentity.checked===false,'outgoing checkbox unchecked');
+        f.shareIdentity.checked=true; f.joinInput.value='chosen';await f.click(f.join);
+        await f.peers[0].targets[0].emit('open');
+        check(f.peers[0].targets[0].sent.some(p=>p.type==='admission-request'&&p.proof?.signature)&&!f.shareIdentity.checked,'outgoing local choice captured and reset');
+        const declined=f.inbound('declined');await f.peers[0].emit('connection',declined);
+        let prompt=document.getElementById('chat-connection-request'), choice=prompt.querySelector('input');
+        check(choice.checked===false,'incoming checkbox unchecked');
+        choice.checked=true;await Array.from(prompt.querySelectorAll('button')).find(b=>b.textContent==='Decline').onclick();
+        check(declined.closed===1&&!f.events.some(e=>e[0]==='open'&&e[1]==='declined'),'decline does not authorize identity');
+        const accepted=f.inbound('accepted');await f.peers[0].emit('connection',accepted);
+        prompt=document.getElementById('chat-connection-request');prompt.querySelector('input').checked=true;
+        await Array.from(prompt.querySelectorAll('button')).find(b=>b.textContent==='Accept').onclick();await accepted.emit('open');
+        check(accepted.sent.some(p=>p.type==='admission-accept'&&p.proof?.signature),'incoming consent captured only for accepted channel');
+    }],
+    ['signed-only host requires local verification and rejects unsigned without lookup',async check=>{
+        const f=p2pFixture(),session=f.start();
+        f.requireSigned.checked=true;
+        if(f.requireSigned.dispatchEvent)f.requireSigned.dispatchEvent(new Event('change'));else f.requireSigned.listeners.change();
+        const unsigned=f.inbound('unsigned');await f.peers[0].emit('connection',unsigned);
+        check(unsigned.closed===1&&!document.getElementById('chat-connection-request'),'unsigned rejected without prompt');
+        const signed=f.inbound('signed',true);await f.peers[0].emit('connection',signed);
+        const prompt=document.getElementById('chat-connection-request'),buttons=[...prompt.querySelectorAll('button')];
+        const accept=buttons.find(b=>b.textContent==='Accept'),verify=buttons.find(b=>b.textContent==='Verify identity');
+        check(accept.disabled&&!f.events.some(e=>e[0]==='verify'),'no automatic lookup and accept disabled');
+        await accept.onclick();check(!session.resources.connections.signed,'cannot bypass required verification');
+        f.behavior.verifyAdmission=false;await verify.onclick();check(accept.disabled,'invalid signature cannot admit');
+        f.behavior.verifyAdmission=true;await verify.onclick();check(!accept.disabled,'verified signature enables accept');
+        signed.pauseReply=true;await accept.onclick();await signed.emit('data',{type:'message',message:'early'});
+        check(!session.resources.connections.signed&&!f.events.some(e=>e[0]==='data'),'host waits for joiner confirmation');
+        const packet=signed.sent.find(p=>p.type==='admission-accept');
+        check(packet.proof===null,'host does not automatically disclose');
+        await signed.emit('data',{type:'admission-confirm',sender:'signed',recipient:packet.sender,offer:packet.offer,challenge:packet.challenge});
+        check(session.resources.connections.signed===signed&&f.events.some(e=>e[0]==='open'&&e[5]===true),'verified admission binds only confirmed channel');
+    }],
+    ['joiner can verify host before admitting without automatic identity request',async check=>{
+        const f=p2pFixture(),session=f.start(),channel=session.connect('host');channel.signed=true;await channel.emit('open');
+        const prompt=document.getElementById('chat-connection-request'),buttons=[...prompt.querySelectorAll('button')];
+        check(!session.resources.connections.host&&!f.events.some(e=>e[0]==='verify'),'signed host not admitted or looked up automatically');
+        check(channel.sent.find(p=>p.type==='admission-request').proof===null,'anonymous join does not disclose identity');
+        await buttons.find(b=>b.textContent==='Verify identity').onclick();
+        check(f.events.filter(e=>e[0]==='verify').length===1&&!session.resources.connections.host,'verification does not admit');
+        await buttons.find(b=>b.textContent==='Continue').onclick();await p2pFlush();
+        check(session.resources.connections.host===channel&&f.events.some(e=>e[0]==='open'&&e[5]===true),'explicit continue admits verified host');
+    }],
+    ['incoming requires local acceptance; duplicate peer cannot replace admitted channel',async check=>{
+        const f=p2pFixture(),session=f.start(),old=f.inbound('same'),next=f.inbound('same');
+        await f.peers[0].emit('connection',old);await old.emit('data',{text:'unsolicited'});
+        check(!session.resources.connections.same&&!f.events.some(e=>e[0]==='data'),'no data before acceptance');
+        const buttons=Array.from(document.getElementById('chat-connection-request').querySelectorAll('button'));const accept=buttons.find(b=>b.textContent==='Accept');
+        const modal=document.getElementById('generic-modal');
+        check(modal?.contains(accept)&&!f.root.contains(accept)&&modal.getAttribute('role')==='dialog','consent visible outside chat scroll');
+        check(buttons.every(b=>b.classList.contains('btn-interior'))&&document.activeElement.textContent==='Decline','interior actions with safe focus');
+        const parallel=f.inbound('another');await f.peers[0].emit('connection',parallel);
+        check(parallel.closed===1&&document.getElementById('generic-modal')===modal,'parallel request cannot replace consent prompt');
+        await accept.onclick();old.open=true;await old.emit('open');
+        check(session.resources.connections.same===old&&f.events.some(e=>e[0]==='open'&&e[2]===true),'local acceptance admits exactly that channel');
+        await f.peers[0].emit('connection',next);check(next.closed===1&&session.resources.connections.same===old,'duplicate cannot replace accepted channel');
+        const declined=f.inbound('decline');await f.peers[0].emit('connection',declined);await Array.from(document.getElementById('chat-connection-request').querySelectorAll('button')).find(b=>b.textContent==='Decline').onclick();
+        check(declined.closed===1&&!session.resources.connections.decline&&!document.getElementById('generic-modal'),'decline closes channel and modal');
+        showModal(document.createElement('p'));const existing=document.getElementById('generic-modal');
+        const stacked=f.inbound('<unverified>');await f.peers[0].emit('connection',stacked);
+        const prompt=document.getElementById('chat-connection-request');
+        check(document.getElementById('generic-modal')===existing&&document.getElementById('generic-modal-stacked').contains(prompt),'existing dialog preserved');
+        check(prompt.querySelector('p').textContent.includes('<unverified>'),'peer identifier stays literal');
+        const stale=Array.from(prompt.querySelectorAll('button')).find(b=>b.textContent==='Accept').onclick;
+        showStackedModal(document.createElement('p'));const replacement=document.getElementById('generic-modal-stacked');
+        await stale();check(stacked.closed===1&&!session.resources.connections['<unverified>']&&document.getElementById('generic-modal-stacked')===replacement,'replaced consent cannot admit or remove replacement');
+        replacement.remove();existing.remove();
+        const pending=f.inbound('pending');await f.peers[0].emit('connection',pending);session.dispose();
+        check(!document.getElementById('chat-connection-request')&&pending.closed===1,'session disposal removes prompt and closes pending channel');
     }],
     ['expired source and rebuilt controls reject pending and saved callbacks', async check => {
         const f = p2pFixture(), session = f.start(), channel = session.connect('remote'), gate = p2pGate();
-        f.behavior.receive = () => gate.promise; const pending = channel.emit('data', 'late');
+        await channel.emit('open'); f.behavior.receive = () => gate.promise; const pending = channel.emit('data', 'late');
         const staleOpen = f.peers[0].first('open'); f.source(); await staleOpen('old-id'); gate.resolve(); await pending;
         check(!session.isCurrent() && f.peers[0].destroyed === 1 && !f.events.some(event => event[0] === 'data'), 'expired callbacks reject and dispose');
         const g = p2pFixture(), current = g.start(); g.input.remove(); check(!current.isCurrent(), 'replaced controls expire view ownership');
@@ -164,18 +270,16 @@ const p2pSessionCases = [
         check(g.start() === null && g.errors.includes('Peer unavailable'), 'constructor failure visible');
         delete g.behavior.create; check(!!g.start() && g.peers.length === 1, 'explicit reopen retries initialization');
     }],
-    ['real identity completion and signed sends cannot cross source replacement', async check => {
-        const f = p2pFixture(true), key = p2pGate();
-        f.behavior.fetch = () => ({ ok: true, json: async () => ({ id: 'did:old', alsoKnownAs: ['did:key:old'] }) }); f.behavior.key = () => key.promise;
-        f.start(); await p2pFlush(); f.source(); f.behavior.fetch = () => ({ ok: false }); f.start(); key.resolve('old-private-key'); await p2pFlush();
-        check(f.identity().did === null && f.identity().key === null, 'late identity stays out of replacement session');
-        const channel = f.session().connect('recipient'); channel.open = true; const signature = p2pGate(); f.behavior.sign = () => signature.promise;
-        const pending = sendMessage('captured text'); f.source(); f.start(); signature.resolve('signature'); await pending;
-        check(!channel.sent.some(packet => packet.type === 'message'), 'old signed text never reaches another session');
+    ['real chat never loads account identity or sends primary DID',async check=>{
+        const f=p2pFixture(true);f.start();await p2pFlush();
+        check(!f.fetches.length&&f.identity().did===null&&f.identity().key===null,'no identity read');
+        const channel=f.session().connect('recipient');channel.open=true;await channel.emit('open');await sendMessage('captured text');
+        check(channel.sent.every(p=>!p.did&&!p.didWeb&&!p.publicKeyJwk&&!p.signature),'actual transport no account identity');
+        f.source();f.start();check(myUsername==='Anonymous','fresh session reset');
     }],
     ['real packet handling rejects post-verification output from a closed channel', async check => {
         const f = p2pFixture(true); f.start(); const channel = f.session().connect('remote'), gate = p2pGate();
-        f.behavior.verify = () => gate.promise;
+        await channel.emit('open'); f.behavior.verify = () => gate.promise;
         const pending = channel.emit('data', { type: 'message', msgId: 'once', message: 'stale payload', signature: 'synthetic' });
         channel.close(); gate.resolve(true); await pending;
         check(!f.events.some(event => String(event[1]).includes('stale payload')), 'no stale message rendering or relay');

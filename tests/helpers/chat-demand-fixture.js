@@ -56,7 +56,7 @@ const chatDemandCases=[
             check(window.sendCollabInvite({docId:'doc'})===false,'no peers still gives synchronous false');
             peers[0].id='local-peer';await peers[0].emit('open','local-peer');
             check(document.getElementById('chat-messages').textContent.includes('Your Peer ID: local-peer'),'actual ready callback renders: '+errors.join(' / '));
-            check(myUsername==='Alice','signed-in username retained after demand loading');
+            check(myUsername==='Anonymous','account username not disclosed after demand loading');
             const packets=[];session.resources.connections.remote={peer:'remote',open:true,send:packet=>packets.push(packet),close(){}};
             activeDiscussionName='Existing room';
             const row=document.createElement('div');row.className='status-box';row.isCListRowCurrent=()=>true;root.appendChild(row);

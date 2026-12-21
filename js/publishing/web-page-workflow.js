@@ -22,9 +22,15 @@ function canOverwriteWebPage(request, account) {
  */
 function findWebPageAccount(page, accounts, parse) {
     const account = accounts.map(parse).filter(Boolean)
-        .find(data => data.type === page.service && data.instance === page.accountInstance && (data.permissions || '').includes('b'));
+        .find(data => data.type === page.service && data.instance === page.accountInstance && canUseStandaloneWebPageAccount(data));
     if (!account) throw new Error('Could not find a writable account this page was published with.');
     return structuredClone(account);
+}
+
+// PWS is a standalone HTML/plain-text destination until the broader b-permission
+// collection/file workflows are separately audited.
+function canUseStandaloneWebPageAccount(account){
+    return account.type==='PWS'?account.pwsStage==='connected'&&!!account.pwsOwnerDid:(account.permissions||'').includes('b');
 }
 
 /**

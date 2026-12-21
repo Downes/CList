@@ -38,6 +38,26 @@ jobs:
           name: CList-LocalRSS-windows
           path: dist/CList-LocalRSS.exe
 
+      - name: Test source desktop shortcuts
+        shell: pwsh
+        run: .\tests\windows-shortcuts.test.ps1
+
+      - name: Build Windows installers
+        shell: pwsh
+        run: .\build-windows-installer.ps1
+
+      - name: Verify Windows installers and shortcuts
+        shell: pwsh
+        run: .\tests\windows-installer.test.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CList-windows-installers
+          path: |
+            dist/CList-Setup.exe
+            dist/CList-LocalRSS-Setup.exe
+          if-no-files-found: error
+
   build-macos:
     runs-on: macos-latest
     steps:
@@ -131,6 +151,11 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
+          name: CList-windows-installers
+          path: release-assets/
+
+      - uses: actions/download-artifact@v8
+        with:
           name: CList-macos
           path: release-assets/
 
@@ -167,13 +192,17 @@ jobs:
 
             | Platform | Plain | With LocalRSS bundled |
             |----------|-------|------------------------|
-            | Windows  | `CList.exe` | `CList-LocalRSS.exe` |
+            | Windows (installer) | `CList-Setup.exe` | `CList-LocalRSS-Setup.exe` |
+            | Windows (portable) | `CList.exe` | `CList-LocalRSS.exe` |
             | macOS    | `CList-macos` | `CList-LocalRSS-macos` |
             | Linux    | `CList-linux` | `CList-LocalRSS-linux` |
 
             The "With LocalRSS bundled" builds include a local LocalRSS backend that starts automatically —
             no separate install needed. Use the plain build if you already run your own LocalRSS, or don't
             use it.
+
+            Windows installers install for the current user, add a Start Menu shortcut and offer a
+            desktop shortcut. Portable downloads remain available.
 
             Built from commit ${{ github.sha }}.
           files: release-assets/*

@@ -12,6 +12,7 @@ window.CList.defaults = {
     SURVEY: "https://survey.mooc.ca",
     ANNOTATIONS: "https://annotations.mooc.ca",
     COLLAB: "https://collab.mooc.ca",
+    PWS: "https://pws.mooc.ca",
     DISCUSSIONS: "https://discussions.mooc.ca",
     PROXYP: "https://proxyp.mooc.ca",
 };

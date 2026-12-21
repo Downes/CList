@@ -39,9 +39,30 @@ it contains every change currently on `main`.
 
 | Platform | File |
 |----------|------|
-| Windows  | `CList.exe` |
+| Windows (installer) | `CList-Setup.exe` |
+| Windows (portable) | `CList.exe` |
 | macOS    | `CList-macos` |
 | Linux    | `CList-linux` |
+
+Windows installers also have a LocalRSS variant (`CList-LocalRSS-Setup.exe`).
+They install for the current Windows user under Local AppData Programs and
+provide Start Menu and optional Desktop shortcuts (selected by default),
+plus standard uninstall support. Browser account data, TLS certificates
+and LocalRSS database are not part of the installed files. Portable EXEs
+remain available for use without installation. The macOS and Linux downloads
+remain portable for now.
+
+If working from a Windows source checkout, run
+`.\create-desktop-shortcuts.ps1` in the repository
+to create **CList (source)** shortcuts on the Desktop and in the Start Menu.
+Use `-WhatIf` to preview. These launch the checked-out `launcher.py` using
+the local Python installation, so neither a packaged application nor an
+installation is needed. They use the default local hostname/port.
+
+To build the Windows installers locally, build both portable EXEs with
+`build-windows.ps1` and `build-windows.ps1 -WithLocalRSS`, then run
+`build-windows-installer.ps1` with Inno Setup 6 installed. GitHub Actions
+does this automatically and verifies installation and uninstall on a runner.
 
 ## Architecture
 

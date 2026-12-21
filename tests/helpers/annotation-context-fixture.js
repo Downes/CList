@@ -42,18 +42,18 @@ const annotationContextCases=[
         globalThis.switchToEditor=async()=>true;
         check(await annotateNavigationReference(reference,'Retired',()=>false)===false&&inserts.length===1,'Retired request cannot insert');
     }],
-    ['configured federated and peer annotation stores share existing deduplication',async check=>{
+    ['configured and federated annotation stores deduplicate; peer announcements cannot authorize reading',async check=>{
         const C=annotationContextFixture();C.accounts=[{key:'native',value:JSON.stringify({type:'Annotate',instance:'https://native.invalid'})},
             {key:'hyp',value:JSON.stringify({type:'Hypothesis',instance:'https://hyp.invalid'})}];
         globalThis._getFederatedAnnotationAccounts=async()=>[{type:'Annotate',instance:'https://native.invalid'},
             {type:'Annotate',instance:'https://federated.invalid'},{type:'Hypothesis',instance:'https://hyp-federated.invalid'}];
         window.getPeerAnnotationStores=()=>['https://native.invalid','https://peer.invalid','https://peer.invalid'];
         let accounts=await _allAnnotationAccounts();
-        check(accounts.length===4,'Configured/federated/peer duplicates omitted');
-        check(accounts.some(a=>a.instance==='https://federated.invalid')&&accounts.some(a=>a.instance==='https://peer.invalid'&&a._peer),'Independent discovered sources retained');
+        check(accounts.length===3,'Configured/federated/peer duplicates omitted');
+        check(accounts.some(a=>a.instance==='https://federated.invalid')&&!accounts.some(a=>a.instance==='https://peer.invalid'||a._peer),'Independent discovered sources retained');
         check(accounts.filter(a=>a.type==='Hypothesis').length===1,'Configured Hypothesis overrides discovery');
         C.serviceAccess={capture:type=>({current:()=>type!=='Hypothesis'})};accounts=await _allAnnotationAccounts();
-        check(accounts.length===3&&!accounts.some(a=>a.type==='Hypothesis'),'Existing Hypothesis policy remains effective');
+        check(accounts.length===2&&!accounts.some(a=>a.type==='Hypothesis'),'Existing Hypothesis policy remains effective');
     }],
     ['shared identity helpers preserve links and source labels',async check=>{
         annotationContextFixture();const link=_didToProfileUrl('did:web:people.invalid:users:alice');

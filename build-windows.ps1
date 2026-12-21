@@ -52,6 +52,7 @@ python -m PyInstaller `
     --onefile `
     --noconsole `
     --name "$exeName" `
+    --icon "assets/icons/CList.ico" `
     --add-data "index.html;." `
     --add-data "defaults.js;." `
     --add-data "about.html;." `

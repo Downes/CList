@@ -233,6 +233,15 @@ textarea,
   background-color: var(--bg-input);
   color: var(--text-main);
 }
+input[type="text"],
+input[type="password"],
+input[type="url"],
+input[type="email"],
+input[type="number"],
+input[type="search"] {
+  height: calc(1.2rem + var(--pad-v) + var(--pad-v));
+  padding-block: 0;
+}
 body, html {
   height: 100%;
   margin: 0;
@@ -623,7 +632,7 @@ body a:hover, html a:hover { text-decoration: underline; }
   align-items: center;
   z-index: 1000;
 }
-#generic-modal, #generic-modal-stacked {
+#generic-modal, #generic-modal-stacked, #password-confirmation-modal {
   position: fixed;
   top: 0;
   left: 0;
@@ -639,7 +648,7 @@ body a:hover, html a:hover { text-decoration: underline; }
   z-index: 10001;
 }
 
-#modal-content, #modal-content-stacked {
+#modal-content, #modal-content-stacked, #password-confirmation-content {
   background-color: var(--bg-panel);
   color: var(--text-main);
   padding: 28px 32px;
@@ -751,7 +760,7 @@ body a:hover, html a:hover { text-decoration: underline; }
   }
 }
 html.dark-mode #divider { background-color: #3a3a3a; }
-html.dark-mode #modal-content, html.dark-mode #modal-content-stacked {
+html.dark-mode #modal-content, html.dark-mode #modal-content-stacked, html.dark-mode #password-confirmation-content {
     background-color: #252525; color: #e0e0e0;
     box-shadow: 0 4px 10px rgba(0,0,0,0.6);
 }

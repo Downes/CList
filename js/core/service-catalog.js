@@ -45,6 +45,7 @@ for (const [type, label, icon] of [
     ['Gist', 'Gist', 'code'],
     ['0x0', '0x0', 'upload'],
     ['CListBin', 'CListBin', 'storage'],
+    ['PWS', 'Portable Web Spaces', 'storage'],
     ['Dropbox', 'Dropbox', 'cloud_download'],
     ['Discord', 'Discord', 'forum'],
     ['Discussions', 'Room directory', 'forum'],

@@ -12,6 +12,21 @@ window.CList.ui.webPagePublishing = {
         const button = document.getElementById('republish-button');
         if (button) button.disabled = busy;
     },
+    chooseDestination(choices){
+        const container=window.CList.ui.view.postResult;container.innerHTML='';
+        const message=document.createElement('p');message.className='list-tip';message.textContent='Choose where to publish this page publicly.';container.appendChild(message);
+        return new Promise(resolve=>{
+            const controls=[];
+            for(const [index,choice] of choices.entries()){
+                const button=document.createElement('button');button.className='btn-small account-button';
+                button.textContent=choice.title+' — '+choice.instance;controls.push(button);
+                button.onclick=()=>{controls.forEach(item=>item.disabled=true);container.innerHTML='';resolve(index);};
+                container.appendChild(button);
+            }
+            const cancel=document.createElement('button');cancel.className='btn-small btn-secondary';cancel.textContent='Cancel';controls.push(cancel);
+            cancel.onclick=()=>{controls.forEach(item=>item.disabled=true);container.innerHTML='';resolve(null);};container.appendChild(cancel);
+        });
+    },
     chooseVersion(canOverwrite) {
         const container = window.CList.ui.view.postResult;
         container.innerHTML = '';

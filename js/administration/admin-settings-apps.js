@@ -35,6 +35,11 @@ return [
         description: 'Hocuspocus/Yjs real-time collaborative document editing server for CList.',
     },
     {
+        label: 'Portable Web Spaces', baseUrl: window.CList.defaults.PWS,
+        description: 'Optional PWS storage and sharing pilot - administrator provisioning settings.',
+        requiredKvstoreOrigin: 'https://kvstore.mooc.ca',
+    },
+    {
         label: 'Discussions', baseUrl: window.CList.defaults.DISCUSSIONS,
         description: 'Peer discovery / signaling service for CList P2P chat — stores ephemeral PeerJS peer IDs so users can find and join each other\'s discussions.',
     },

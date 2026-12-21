@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CList PWS encrypted KV experiment</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 54rem; }
+  input { font: inherit; padding: .5rem; width: min(24rem, 90%); }
+  .btn { background: #37833c; color: white; border: 0; border-radius: 3px; padding: .6rem 1rem; font: inherit; cursor: pointer; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  pre { background: #f2f4f3; color: #222; padding: 1rem; overflow-wrap: anywhere; white-space: pre-wrap; min-height: 8rem; }
+</style>
+<h1>Encrypted CList KV records in PWS</h1>
+<p>The original CList encryption helpers create synthetic encrypted records. PWS stores their existing <code>{key, value}</code> envelopes without changing the ciphertext. Use only a disposable local server; no CList accounts, session or stored data are accessed.</p>
+<label for="server">PWS server origin</label><br>
+<input id="server" type="url" value="http://localhost:3002" autocomplete="off">
+<p><button type="button" class="btn" id="run">Run encrypted KV experiment</button></p>
+<p>This creates a new test Space, adds two encrypted records, checks exact retrieval and decryption, updates and removes one record. The remaining synthetic record and Space stay on the test server. Temporary keys are not saved.</p>
+<h2>Results</h2>
+<pre id="log" role="status" aria-live="polite">Ready. No network requests have been made.</pre>
+<script src="../../js/core/crypto_utils.js"></script>
+<script type="module" src="./encrypted-kv-view.mjs"></script>
+</html>

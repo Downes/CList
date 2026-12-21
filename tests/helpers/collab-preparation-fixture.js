@@ -25,12 +25,14 @@ const collabPreparationCases = [
         check(target.modules===f.modules&&f.calls.join()==='server,load','existing dependencies returned without resource operations');
         check(f.states.at(-1).phase==='ready'&&f.states.at(-1).pending===0&&!JSON.stringify(f.states).includes('private-token'),'safe ready/count state');
     }],
-    ['override and local preparation preserve routing and anonymous defaults', async check => {
-        const f = collabPreparationFixture(); f.token(''); f.behavior.username='none';
-        const target=await f.controller.prepare({docId:'document',wsUrl:'wss://override.invalid'});
-        check(target.wsUrl==='wss://override.invalid'&&target.token==='anonymous'&&target.username==='Anonymous','captured override and legacy anonymous fallback');
-        check(f.calls.join()==='load','explicit server skips lookup');
-        const local=await f.controller.prepare({local:true}); check(local.wsUrl===null&&f.calls.join()==='load,load','local editor uses same preparation without server lookup');
+    ['untrusted legacy server is rejected before loading or credentials; configured and local succeed', async check => {
+        const f=collabPreparationFixture();
+        let error; try { await f.controller.prepare({docId:'document',wsUrl:'wss://override.invalid'}); } catch(e){error=e;}
+        check(error?.message.includes('not your configured server')&&f.calls.join()==='server','no loading or preparation for unknown origin');
+        f.token(''); f.behavior.username='none';
+        const target=await f.controller.prepare({docId:'document',wsUrl:'wss://captured.invalid'});
+        check(target.token==='anonymous'&&target.username==='Anonymous','configured server retains anonymous fallback');
+        const local=await f.controller.prepare({local:true}); check(local.wsUrl===null&&f.calls.join()==='server,server,load,load','local editor uses no server');
     }],
     ['source expiry during server lookup stops dependency loading', async check => {
         const f=collabPreparationFixture(),gate=collabPreparationGate();f.behavior.server=()=>gate.promise;

@@ -29,9 +29,9 @@ const latexPreparationCases = [
     }],
     ['explicit server/read-only and anonymous defaults preserve existing shared contracts', async check => {
         const f = latexPreparationFixture(); f.token(''); window.CList.state.username = 'none';
-        const target = await f.preparation.prepare({ docId: 'public/latex/notes', mode: 'read', wsUrl: 'wss://override.invalid' });
-        check(target.token === 'anonymous' && target.username === 'Anonymous' && target.mode === 'read' && target.wsUrl === 'wss://override.invalid', 'anonymous override');
-        check(!f.calls.includes('server'), 'override skips account lookup'); f.dispose();
+        const target = await f.preparation.prepare({ docId: 'public/latex/notes', mode: 'read', wsUrl: 'wss://selected.invalid' });
+        check(target.token === 'anonymous' && target.username === 'Anonymous' && target.mode === 'read' && target.wsUrl === 'wss://selected.invalid', 'anonymous override');
+        check(f.calls.includes('server'), 'explicit server verified against configured origin'); f.dispose();
     }],
     ['session changes during server lookup expire before dependency loading', async check => {
         const f = latexPreparationFixture(), gate = latexPreparationGate(); f.behavior.server = () => gate.promise;

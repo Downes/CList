@@ -48,6 +48,18 @@ test('Mastodon instance limits truncate with data warnings; unavailable metadata
     assert.equal(f.posts[2].body.status, 'Other server');
 });
 
+test('runtime Mastodon and Bluesky limits shorten only the announcement prefix, never its required link',async()=>{
+    const f=fixture(),link='https://pws.test/public/page.html',body='Long title '.repeat(60)+link;
+    f.metadata({ok:true,json:async()=>({configuration:{statuses:{max_characters:link.length+8}}})});
+    await f.context.publishMastodonStatus('token','https://social.test',body,null,{...f.options,requiredLink:link});
+    assert.ok(f.posts[0].body.status.endsWith(link));assert.ok(f.posts[0].body.status.length<=link.length+8);
+    await f.context.window.CList.publishers.Bluesky.publish({instance:'alice.test',id:'password'},'',body,[],{...f.options,requiredLink:link});
+    assert.ok(f.posts[1].body.record.text.endsWith(link));assert.ok(f.posts[1].body.record.text.length<=300);
+    f.metadata({ok:true,json:async()=>({configuration:{statuses:{max_characters:5}}})});
+    await assert.rejects(f.context.publishMastodonStatus('token','https://social.test',body,null,{requiredLink:link}),/link exceeds/);
+    assert.equal(f.posts.length,2);
+});
+
 test('both publishers report multiple reply targets without rendering and retain the first compatible target', async () => {
     const f = fixture();
     await f.context.window.CList.publishers.Mastodon.publish({ instance: 'alice@social.test', id: 'token' }, '', 'Reply', [
