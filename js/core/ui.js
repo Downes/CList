@@ -700,6 +700,9 @@ window.CList.ui.listing = function makeListing(
         image: firstImage ? firstImage.preview_url : '',
         ...(candidateImages.length && { images: candidateImages }),
         ...(item.replyToken && { replyToken: item.replyToken }),
+        // Generic escape hatch: a service's normalize() can stash extra, service-specific
+        // fields here for its own insertLink to recover (ui.js stays unaware of their shape).
+        ...(item.referenceExtra && item.referenceExtra),
     };
 
     // Create status actions

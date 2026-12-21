@@ -376,7 +376,7 @@ Participants in any activity may, and are expected to, participate to more or le
 
 A person may be very active in their own environment without a trace of this activity showing up to the wider community; they may be considering or reflecting on how to respond without committing themselves prematurely. They may participate in a private peer-to-peer conversation without involving the wider group (though we understand that CList has no control over any content that exits the personal environment).
 
-### e. Memory
+### f. Memory
 
 CList should enable a person to remember what they have done. Some of this should be explicit: at the person's request, CList should enable a person to save or back up records of what they have created, what they have done, or what they have decided. But it should also be helpfully implicit, allowing the user to recover lost documents, save previous versions, and record where a resource has been sent.
 
@@ -384,7 +384,7 @@ This also constitutes an essential constraint on CList: it should not substitute
 
 Internally, CList should support [FAIR principles](<https://www.data.cam.ac.uk/about/fair-principles>): for the user, everything in CList should be findable, accessible, interoperable, and reusable. CList should not have secret settings, hidden data, or undocumented constraints. Externally, it is recommended that CList prefer to contribute to and access data repositories that support the same principles, though of course users should not be limited by them.
 
-### f. Shaping the Learning Environment
+### g. Shaping the Learning Environment
 
 It is intended that any instance of CList be thought of as a person's *first draft* of what their learning environment should look like.
 
@@ -392,7 +392,7 @@ It is expected and hoped that individual users will be able to use resources acc
 
 It should be *possible*, using only the information and resources available in CList, including documentation and data models, to create new components to either replace existing components to to add new and unplanned capabilities.
 
-### g. Learning Communities
+### h. Learning Communities
 
 CList is designed with an explicit understanding that learning is not limited to individuals, and that people talking to people constitute a learning network as a community, or in other words, learning communities.
 

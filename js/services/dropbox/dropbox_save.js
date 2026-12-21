@@ -36,7 +36,6 @@ async function saveToDropbox(options = {}) {
         current();
         const file = options.prepare ? await options.prepare() : await prepareDropboxFile(request, {
             prepareFile: prepareLocalFile, packagePost,
-            slug: value => slugify(value, { maxLength: 60, fallback: 'clist-post' }),
         });
         if (!file) { state.phase = 'cancelled'; return { status: 'cancelled', keepOpen: true }; }
         current();

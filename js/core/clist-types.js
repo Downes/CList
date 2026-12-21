@@ -719,6 +719,10 @@
  * @property {function(string): string[]} onToggle Return the updated controller selection.
  * @property {function(): *} onPublish
  * @property {function(): *} onWebPage
+ * @property {?{actionsTip?: string, actions: Array<{key: string, label: string, icon?: string, run: function(): *}>,
+ *   emptyMessage?: string, standard: boolean, standardTip?: string}} [editorOptions]
+ *   Editor-supplied destinations from editorHandlers[x].getPostOptions(); standard:false hides
+ *   the account list, Publish button and To Web Page option.
  */
 
 /**

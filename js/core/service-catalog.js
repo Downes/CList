@@ -27,7 +27,7 @@ function createServiceCatalog() {
 }
 
 window.CList.serviceCatalog = createServiceCatalog();
-const auditedReaderGroups=Object.freeze({Mastodon:'mastodon-core',Bluesky:'bluesky'});
+const auditedReaderGroups=Object.freeze({Mastodon:'mastodon-core',Bluesky:'bluesky',Survey:'survey'});
 for (const [type, label, icon] of [
     ['Mastodon', 'Mastodon', 'forum'],
     ['Bluesky', 'Bluesky', 'cloud'],
@@ -50,5 +50,6 @@ for (const [type, label, icon] of [
     ['Discussions', 'Room directory', 'forum'],
     ['LOCALRSS', 'LocalRSS', 'rss_feed'],
     ['Calendar', 'Calendar', 'event_available'],
+    ['Survey', 'Survey', 'poll'],
     ['PublicFeed', 'Public feeds', 'public']
 ]) window.CList.serviceCatalog.registerAccountType({type, label, icon, ...(auditedReaderGroups[type]?{readerGroup:auditedReaderGroups[type]}:{})});

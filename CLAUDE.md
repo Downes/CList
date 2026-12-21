@@ -306,7 +306,7 @@ by CI and listed on `desktop.html` and the GitHub Releases page.
 - `interface.js` must load last (depends on all other scripts)
 - All shared state lives under `window.CList`: `config.flaskSiteUrl`, `state.username`,
   `accounts`, `readers`, `publishers`, `savers`, `loaders`, `schemas`
-- TinyMCE is loaded from `https://www.downes.ca/assets/tinymce/tinymce.min.js`
+- TinyMCE is vendored locally at `assets/vendor/tinymce/7.4.1/` (loaded via `window.ensureTinyMCE()` in `js/core/external-libraries.js`), not fetched from a CDN
 - Do **not** use `flask-cors` for kvstore — handle CORS entirely in Caddy (see README.md)
 
 Additional proxy servers besides Proxyp are planned in docs/roadmap.md. The experimental
@@ -612,3 +612,187 @@ pass incl all profiles/setup regressions. collab-setup-boundary v2026-12-10.24
 expects19; normal setup/editor checks pending. Next:i2; map docs/ai/collab-loading-plan.md.
 Keep document Share/Google issues deferred. Inventory387/foundation15/common240/
 all configured327/demand60.
+
+## Survey editor checkpoint (2026-12-18)
+
+Survey is a new onDemand editor group (three scripts, requires only editor-framework) —
+list/create/edit/delete surveys, share link, response count, CSV export; results charts
+deferred. requiresRegistration:true (signed-in kvstore user, no separate account) like
+LaTeX/Collab. Node:16 focused tests pass. survey-demand fixture PASS:21; normal
+picker/create/edit/results/delete checks pending.
+
+## Survey account-gating checkpoint (2026-12-19)
+
+Save vs Post distinction: local save/load (CList-local-storage, downloadable file) stays
+private-copy semantics; sending to a survey.mooc.ca-style instance is now Post, since it
+publishes the survey for other people to use. Per user direction ("Make it a first class
+account like other services... there may be multiple 'survey' instances"), Survey is no
+longer requiresRegistration — it's now a first-class account type (`window.CList.schemas
+['Survey']`, instanceFromKey:true, permission `e`), following the Etherpad pattern rather
+than the publishers-registry pattern: no `publishers['Survey']` entry, no `'w'` permission.
+
+`editorHandlers.survey` uses Etherpad's entry/implementation split: `survey_entry.js`
+(eager stub, `requiresAccount:true`, `isActive:()=>false`) lazy-loads the `survey` manifest
+group (`accountType:"Survey"`, no longer onDemand) via `ensureGroups`, which then fully
+redefines `editorHandlers.survey` with the real handler. `survey-io.js` takes an explicit
+`instance` param on every function (no more `window.CList.defaults.SURVEY`). The in-form
+button is relabeled "Post" (`_surveyPost`, threads the account's `instance`). The "My
+Surveys" button is built directly into `#editor-menu` inside `mountSurveyEditor()`
+(collab.js/latex.js pattern), not via `editorFunctions` — the stub-vs-full-handler timing
+means `editorFunctions` wouldn't render on first mount. Registered in `service-catalog.js`,
+`account-panel.js` (type list + icon), `service-preferences-state.js`; removed from
+`editor-feature-catalog.js` (account-gated editors with `isActive:()=>false` aren't listed
+there, same as Etherpad). Local save/load (`getContent`/`loadContent`) unchanged.
+
+Node: 57 tests pass across editor-metadata/feature-groups/file-recognition;
+tests/survey.test.cjs rewritten for the new design, 23/23 pass. Pending: update/restructure
+tests/survey-demand.browser.html (no longer purely onDemand) and normal browser checks
+(add a Survey account via Accounts panel, confirm "My Surveys" button, confirm Post/local
+save/load against a real or mocked instance).
+
+## Survey instance-on-data fix (2026-12-19)
+
+Bug: CList (local) save/load and save-to-file/reload of Survey content still failed ("No
+local editor is available for this content type") even after the earlier `editorLoadCapabilities()`
+fix, because `editorFeatureCandidates()` excludes any `requiresAccount:true` handler whenever
+it is not already the active editor (`isActive()` false), independent of `localOnly` — true
+root cause, confirmed by direct testing. Unlike Etherpad, Survey's content type has no
+fallback generic editor, so this exclusion is a hard block. **Not yet fixed** — still open;
+likely needs the Load flow to activate some available Survey account before mounting, or a
+change to the candidate-gating rule itself.
+
+Separately, and now fixed: `_surveyPost()` always posted/updated against
+`_surveyCurrentAccount?.instance` (whichever Survey account is currently active), which is
+wrong for an already-posted survey if a different Survey account becomes active before
+re-posting. Survey auth is instance-agnostic (same kvstore Bearer token for any instance —
+confirmed in `survey-io.js`), so an account's `instance` is a routing target, not a
+credential; a posted survey's `instance` should travel with the survey's own data instead.
+Fixed in `js/editors/survey/survey.js`: `_surveyGetContent()` now emits `instance` alongside
+`id`; `_surveyShowForm()` tags the survey with its own `instance` if present, else the active
+account's; `_surveyPost()` resolves target instance as `survey?.instance ?? _surveyCurrentAccount?.instance`.
+tests/survey.test.cjs: 25/25 pass (2 new cases covering instance round-trip and posting to
+the survey's own recorded instance under a different active account).
+
+## Survey standalone-editor redesign (2026-12-19) — supersedes the two checkpoints above
+
+Per user direction, a survey is just a type of structured data, not an account-gated editor:
+"CList needs to recognize that it is a survey by its form and/or title and/or extension... The
+survey engine is a place where we can save, post, and read surveys." `editorHandlers.survey`
+(`js/editors/survey/survey.js`) has **no `requiresAccount`** and opens with zero network calls
+(`initialize()` just mounts the form) — a survey can be created, edited, and saved entirely
+locally with no Survey account configured. A Survey account (`window.CList.schemas['Survey']`,
+multiple instances allowed, e.g. survey.mooc.ca / survey.downes.ca each as its own account) is
+only ever a **read-pane source** or a **post/save destination** — it never gates the editor, and
+it is the only account type offered as a Survey save destination (Survey never appears as a
+destination for other content types).
+
+Posting (`_surveyPost`): resolves target via `survey?.instance` first (a survey that was loaded
+with its own recorded instance posts straight back there, skipping the chooser even with other
+accounts configured — matches "if it has a value for 'instance', then only that instance can be
+listed as a publishing destination"), else `findAccountsByType('Survey')` — 0 accounts shows a
+"Cannot post" error modal, 1 auto-posts, 2+ opens a radio-button instance-chooser modal. Single
+destination only for now (user-confirmed scope — multi-destination fan-out post is a possible
+future extension, not implemented). A 409 on post (can't edit someone else's posted questions)
+shows a distinct "Cannot edit questions" error, not the generic one. "Post to Survey account" is
+registered as a saver (`window.CList.savers`), alongside ordinary local-save destinations
+(CList-local-storage, file, Dropbox) — Save and Post remain the same private-copy-vs-publish
+distinction used elsewhere, just with Survey added to Post's destination list.
+
+**Filename-from-title audit (user: "*all* files should be saved using their title as a filename
+if possible, not a generic 'presentation.json' or 'content.txt'... fix it everywhere in this
+pass")** — `prepareLocalFile()` (`js/files/file-save-workflow.js`) now derives every local-save
+filename from the document's own title via the shared `slugify()` (`utilities.js`), never a
+hardcoded generic string, across all three structural cases: native (`getFileContent`, e.g.
+annotations) falls back to the write-pane title then `'annotation.json'` only if there is truly
+no title anywhere; `handler.fileExtension` editors (raw JSON — Survey, Slides) prefer a title
+found inside the handler's own serialized content (`contentTitle`) over the write-pane title,
+since both hide `#write-title-row` and never sync it; packaged-HTML-post editors use the
+write-pane title, falling back to `'document.html'`. Survey specifically uses
+`fileExtension: 'survey.json'` (not plain `'json'`) to implement the user's named
+`<title>.survey.json` convention — content-based recognition (`format: 'clist-survey-v1'` in
+`file-recognition.js`) means the double extension is cosmetic/identifying only, not required for
+reload. Dropbox save (`dropbox_save_workflow.js`) reuses `prepareLocalFile` directly, so it
+inherited this fix for free; its own now-redundant filename fallback (`deps.slug`/`base`) was
+removed as dead code. LaTeX's own `nativeFile()` already derived filenames from the document
+title and needed no change. Slides' title-sync depends on its vendored/minified bundle
+(`slides/clist-slides-poc/`), which was not modified — it gets the same safe fallback chain as
+everyone else, just with no confirmed source for a real in-editor title today.
+
+Node: tests/survey.test.cjs 27/27, tests/file-save.test.cjs 21/21 (3 new filename-from-title
+cases), tests/dropbox-save.test.cjs full suite green after the same fix. Pending: update/
+restructure `tests/survey-demand.browser.html` and `tests/helpers/survey-demand-fixture.js`
+(stale `'survey-entry'` group-id references, from the superseded design); normal browser checks
+(Save/Post/read-pane/instance-chooser against a real or mocked Survey instance, filename-from-
+title on an actual local save). Unrelated, pre-existing: `tests/annotation-editor-demand.test.cjs`
+has one failing manifest script-count assertion (expects `common.size` 166, actual 165) — drift
+from earlier manifest changes, not caused by this redesign; flagged, not yet fixed.
+
+## Survey live-testing fixes + question-level read entries (2026-12-20)
+
+Three bugs from the user's first live test of the standalone-editor redesign, all now
+user-confirmed fixed: (a) Survey account not showing in the Read pane without a manual
+permission edit — schema's `permissions` field default was `'e'` (`editors.js`'s gate, which
+doesn't apply to Survey's account-less editor) instead of `'r'` (`reader.js`'s gate, the one
+that actually matters here); (b) saving a second survey then loading it showed a blank editor
+— `mountSurveyEditor()` never called `loadPredefinedContent('survey')`, so content stashed by
+`switchToEditor`/file-load was silently dropped (every other content-carrying editor — Slides/
+TinyMCE/LaTeX/Annotate — already calls it; Survey didn't). (c) "Save to CList storage doesn't
+work" — exhaustive trace through `page-store-save*.js`/`page-store.js`/`page-store-browser.js`
+found no distinct save-side bug (Survey's `getContent`/`contentTypes` satisfy everything the
+generic PageStore saver needs); the save-to-local-storage *load-back* half funnels through the
+same `loadPredefinedContent` delivery path as (b), so fixing (b) fixed this too — confirmed by
+the user re-testing rather than by a separate code change. A separate, minor, still-open issue
+noted in passing: PageStore's local-save title comes from the hidden generic `#write-title`
+field, which Survey never writes to, so a CList-local-storage save currently captures a stale
+title; not raised by the user, not fixed.
+
+New feature, per user direction ("when we read a survey and display it in the read pane, we
+should be presenting each question as a separate entry. That way, single questions can be
+targets for loading into the editor"): `survey-read.js`'s `_surveyLoadList` now flattens each
+survey's questions into their own raw entries immediately following their survey's in the array
+passed to `context.render()` — `renderFeed()` is a plain per-item loop with no grouping, so this
+is the only way to make a question its own `makeListing` row rather than markup nested inside
+the survey's expandable `full_content`. `bindSurveyRow` branches on a new `item.isSurveyQuestion`
+flag: a question row gets one action, "Add this question to the open survey editor" (reusing
+`surveyAddQuestionToEditor`); a survey row keeps its four existing actions (load/results/copy/
+delete) unchanged. The old inline `_surveyRenderQuestionsHtml`/`.survey-add-question-btn`/
+`full_content`/`expandOnTitleClick` approach was removed as superseded, not kept alongside the
+new entries (would have been a redundant second "add to editor" control for the same question).
+
+Node: new `tests/survey-read.test.cjs` (6 tests, first-ever dedicated coverage for this file —
+none existed before), plus `tests/survey.test.cjs`'s existing 28 (2 new: the `loadPredefinedContent`
+delivery fix, confirming it's not a no-op in the sandbox) — 34/34 across both. Confirmed working
+on clist.mooc.ca by the user for (a)/(b)/(c); the new per-question-entry feature has not yet had
+a normal browser check (reading a real survey's Read pane, confirming each question row appears
+and its "Add to editor" button lands the question in an open editor). `tests/survey-demand.browser.html`
+restructuring (noted as pending above) remains pending.
+
+## Survey "Publish as form" + services/survey split (2026-12-20)
+
+Per user direction: survey service scripts now live in `js/services/survey/` (`survey-account.js`
+— the Survey schema, extracted unchanged from survey.js; `survey-io.js`; `survey-read.js`; new
+`survey-form.js`), and only the editor stays in `js/editors/survey/` (`survey-view.js`, `survey.js`).
+All six remain in the one onDemand `survey` group (index.html order: account, io, form, view,
+survey, read). The survey app gained `GET /s/{id}.json`, JSON replies on `POST /s/{id}`, and
+`GET /service` (features list) — see /srv/apps/survey/CLAUDE.md.
+
+Post flow (user-specified): with the Survey editor open, Post first shows **only** Survey accounts
+(only the survey's own instance once it has one). After it is posted there, the panel redraws
+with the usual destinations too (account list + To Web Page), and publishing to them places the
+survey as a plain HTML form that submits back to the instance (`POST /s/{id}`, fields `q{id}`).
+Mechanism (generic, optional editor hooks):
+- `editorHandlers[x].getPostOptions()` — **synchronous** (populatePostOptions is called from many
+  refresh sites); returns `{actionsTip, actions:[{key,label,icon,run}], emptyMessage, standard,
+  standardTip}` or null. `publish.js populatePostOptions` passes it as `editorOptions` to
+  `publishing-view.js mount`, which draws `makeEditorPostActions()` and, when `standard:false`,
+  stops there.
+- Survey's `getPublicationDraft` / `getPublishContent` build the form from the instance's public
+  copy (`getPublicSurvey`), refusing if the survey is closed or the editor has unposted changes
+  (`surveyFormMatchesEditor`). The small inline submit script is added only when the instance's
+  `/service` lists `json-submit` (`surveyServiceFeatures`, cached per instance); otherwise a
+  notice says respondents go to the instance's thank-you page.
+Open question (ROADMAP): many hosts strip `<form>`/`<script>`; no per-destination capability check yet.
+
+Node: survey 43, publishing-view +1, and the other focused publishing/feature-group suites —
+103/103; file-recognition/editor-metadata/file-save 68/68 (two file-recognition fixtures lacked
+`slugify`, left over from the filename-from-title change; test-only fix). Browser checks pending.

@@ -255,7 +255,9 @@ function _restoreAnnotationFile(value, insert = false) {
 
         getFileContent: () => {
             const target = structuredClone(_annotateTarget());
-            return { type: 'application/vnd.clist.annotation+json', value: JSON.stringify({
+            return { type: 'application/vnd.clist.annotation+json',
+                name: slugify(target.title, { fallback: 'annotation' }) + '.json',
+                value: JSON.stringify({
                 format: 'clist-annotation-v1', body: editorHandlers['annotate-edit'].getContent(),
                 target, references: structuredClone(_annotationFileReferences(target, getReferences())),
             }) };

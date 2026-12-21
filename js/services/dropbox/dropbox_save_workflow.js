@@ -1,10 +1,8 @@
 // Dropbox save decisions and explicit operations. No DOM or live editor/account reads.
+// Filename comes straight from prepareFile() (file-save-workflow.js), which always derives a
+// title-based name now -- no Dropbox-specific fallback naming needed here.
 async function prepareDropboxFile(request, deps) {
-    const output = await deps.prepareFile(request, { packagePost: deps.packagePost });
-    if (!output) return null;
-    const base = request.page?.kind === 'file' ? request.page.title.replace(/\.[^./]+$/, '')
-        : request.page?.title || request.title;
-    return { ...output, name: output.name || deps.slug(base) + '.html' };
+    return await deps.prepareFile(request, { packagePost: deps.packagePost });
 }
 async function runDropboxFileSave(file, deps) {
     deps.assertCurrent();

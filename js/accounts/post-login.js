@@ -64,7 +64,7 @@ async function finishAuthSetup(attempt,panel) {
     if(plan.discover&&defaults.LOCALRSS)plan.steps.push(postLoginStep(publicFeedSetupAccount(defaults.LOCALRSS,'clist-changelog','CList Changelog')));
     else if(!defaults.LOCALRSS)plan.discovered=true;
     if(!target.local){
-        const descriptors=[...(plan.discover?[collabSetupAccount(defaults),annotationSetupAccount(defaults)]:[]),clistbinSetupAccount(defaults)];
+        const descriptors=[...(plan.discover?[collabSetupAccount(defaults),annotationSetupAccount(defaults),discussionsSetupAccount(defaults),proxypSetupAccount(defaults)]:[]),clistbinSetupAccount(defaults)];
         for(const descriptor of descriptors.filter(Boolean))plan.steps.push(postLoginStep(descriptor));
     }
     return work();
@@ -89,4 +89,18 @@ function annotationSetupAccount(defaults) {
     if (!defaults.ANNOTATIONS) return null;
     const key=defaults.ANNOTATIONS;
     return {key,label:'Annotations',registerUrl:key.replace(/\/$/,'')+'/api/register',data:{type:'Annotate',instance:key,title:key.replace('https://',''),permissions:'rw'}};
+}
+
+// No registerUrl: Discussions has no remote-registration endpoint, only kvstore bearer auth.
+function discussionsSetupAccount(defaults) {
+    if (!defaults.DISCUSSIONS) return null;
+    const key=defaults.DISCUSSIONS;
+    return {key,label:'Room directory',data:{type:'Discussions',instance:key,title:'discussions.mooc.ca',permissions:'d'}};
+}
+
+// No registerUrl: Proxyp is a connection setting, not a remote account.
+function proxypSetupAccount(defaults) {
+    if (!defaults.PROXYP) return null;
+    const key=defaults.PROXYP;
+    return {key,label:'Proxyp',data:{type:'Proxyp',instance:key,title:'proxyp.mooc.ca',permissions:'p'}};
 }

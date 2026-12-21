@@ -74,7 +74,11 @@ function cancelEditorLoad(operation, review = false) {
 }
 function editorLoadCapabilities() {
     if (typeof editorFeatureCandidates === 'function') {
-        return editorFeatureCandidates(editorHandlers, typeof isRegistered === 'function' && isRegistered(), true);
+        // localOnly left at its default (false): an account-gated editor (Etherpad, Survey) is
+        // still a load candidate when it's the currently active editor, same as the built-in
+        // editor switcher and "Load blank" already allow — loading into it then just calls its
+        // loadContent() on the already-selected account, no blind initialize()/account choice.
+        return editorFeatureCandidates(editorHandlers, typeof isRegistered === 'function' && isRegistered());
     }
     return Object.entries(editorHandlers).filter(([, handler]) => typeof handler.initialize === 'function'
         && !handler.requiresAccount && !(typeof handler.visible === 'function' && !handler.visible()))

@@ -22,7 +22,7 @@ order do not change. External/generated bundles remain in `js/vendor/`.
 | `js/administration/` | App Settings |
 | `js/reader/` | Shared reader/menu/navigation, public feeds and OPML |
 | `js/search/` | Find interface and shared provider support; provider implementations have subdirectories |
-| `js/editors/` | Shared editor framework; HTML, annotation, LaTeX and Slides implementations have subdirectories |
+| `js/editors/` | Shared editor framework; HTML, annotation, LaTeX, Slides and Survey implementations have subdirectories |
 | `js/references/` | References/citations and tags |
 | `js/collections/` | Collection data, browsing, imports, opening and editor |
 | `js/files/` | Local pages, file loading/saving and My Pages |
@@ -37,6 +37,9 @@ order do not change. External/generated bundles remain in `js/vendor/`.
 Native Annotate service modules are in `js/services/annotate/`; the local annotation
 editor is in `js/editors/annotation/`. Shared annotation functions remain in
 `js/annotations/`. Room directory account metadata is in `js/services/discussions/`.
+The Survey editor (form panel, editor handler) is in `js/editors/survey/`; the Survey
+account schema, instance I/O, read-pane reader and "Publish as form" builder are in
+`js/services/survey/`. All six files stay in the one onDemand `survey` group (2026-12-20).
 Collab account/core/entry files share a directory but keep independent load groups.
 Directory membership does not determine loading or enabled-service policy.
 

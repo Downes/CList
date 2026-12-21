@@ -10,6 +10,10 @@ const deferred = () => { let resolve, reject; const promise = new Promise((a, b)
 
 function workflow() {
     const ctx = vm.createContext({ console, structuredClone });
+    // Mirrors utilities.js's slugify() without loading that whole module (it touches
+    // window.addEventListener at top level, which this minimal sandbox lacks).
+    ctx.slugify = (text, { maxLength = 50, fallback = '' } = {}) => (text || '').toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, maxLength) || fallback;
     vm.runInContext(source('file-save-workflow'), ctx);
     return ctx;
 }
@@ -23,11 +27,48 @@ test('local export retains native annotation and slide bodies and exact loaded f
     const native = JSON.stringify({ format: 'clist-annotation-v1', body: 'Note', target: { url: 'https://target.invalid' } });
     const annotation = await ctx.prepareLocalFile(request({ handler: { getFileContent: async () => ({ value: native,
         type: 'application/vnd.clist.annotation+json' }), getContent() { throw Error('body-only export'); } } }), {});
-    assert.equal(annotation.value, native); assert.equal(annotation.name, 'annotation.json');
+    assert.equal(annotation.value, native); assert.equal(annotation.name, 'draft.json'); // title-derived, not a generic name
     assert.equal(annotation.mimeType, 'application/vnd.clist.annotation+json');
     const slides = await ctx.prepareLocalFile(request({ handler: { fileExtension: 'json', contentTypes: ['application/json'],
         getContent: async () => '{"slides":[]}' }, page: { kind: 'file', title: 'slides.wrong' } }), {});
     assert.equal(slides.value, '{"slides":[]}'); assert.equal(slides.name, 'slides.wrong'); assert.equal(slides.raw, true);
+});
+
+test('a new fileExtension document names itself from its own serialized title, not the generic write-pane title or a placeholder', async () => {
+    const ctx = workflow();
+    // The handler's own content carries the real title (e.g. Survey/Slides, which hide the
+    // generic write-pane title field); that must win over request.title.
+    const survey = await ctx.prepareLocalFile(request({ handler: { fileExtension: 'json', contentTypes: ['application/json'],
+        getContent: async () => JSON.stringify({ title: 'Customer Feedback' }) } }), {});
+    assert.equal(survey.name, 'customer-feedback.json');
+    // No usable title anywhere: falls back to a fixed word, never a bare generic filename like
+    // the old 'presentation.json'.
+    const blank = await ctx.prepareLocalFile(request({ handler: { fileExtension: 'json', contentTypes: ['application/json'],
+        getContent: async () => '{}' }, title: '' }), {});
+    assert.equal(blank.name, 'document.json');
+});
+
+test('a Survey-style double extension (fileExtension "survey.json") produces <title>.survey.json', async () => {
+    const ctx = workflow();
+    const survey = await ctx.prepareLocalFile(request({ handler: { fileExtension: 'survey.json', contentTypes: ['application/json'],
+        getContent: async () => JSON.stringify({ title: 'Course Feedback' }) } }), {});
+    assert.equal(survey.name, 'course-feedback.survey.json');
+});
+
+test('a native (getFileContent) document without its own name falls back to the write-pane title, then a fixed word', async () => {
+    const ctx = workflow();
+    const titled = await ctx.prepareLocalFile(request({ handler: { getFileContent: async () => ({ value: '{}',
+        type: 'application/vnd.clist.annotation+json' }) }, title: 'Why this matters' }), {});
+    assert.equal(titled.name, 'why-this-matters.json');
+    const untitled = await ctx.prepareLocalFile(request({ handler: { getFileContent: async () => ({ value: '{}',
+        type: 'application/vnd.clist.annotation+json' }) }, title: '' }), {});
+    assert.equal(untitled.name, 'annotation.json');
+});
+
+test('a fresh packaged post names its download from its title instead of the generic content.txt', async () => {
+    const ctx = workflow(); const handler = { contentTypes: ['text/plain'], getContent: async () => 'Body' };
+    const wrapped = await ctx.prepareLocalFile(request({ handler, title: 'My New Post' }), { packagePost: async () => '<div>Snapshot</div>' });
+    assert.equal(wrapped.name, 'my-new-post.html');
 });
 
 test('local export packages fresh documents with captured title, references and handler; loaded files round-trip raw', async () => {
@@ -143,6 +184,8 @@ function controller() {
         setLoadedPage: page => { events.push(['loaded', plain(page)]); ctx.currentLoadedPage = page; },
         showLocalFileSaveResult: result => events.push(['result', result]),
         showErrorModal: message => events.push(['error', message]), packagePost: async () => { throw Error('unexpected package'); },
+        slugify: (text, { maxLength = 50, fallback = '' } = {}) => (text || '').toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, maxLength) || fallback,
     });
     vm.runInContext('const _localFileHandles = {};', ctx);
     vm.runInContext(source('file-save-workflow'), ctx); vm.runInContext(source('file-save'), ctx);

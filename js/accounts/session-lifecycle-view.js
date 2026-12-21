@@ -7,6 +7,7 @@ window.CList.ui.sessionLifecycle={
         // Account presentation may precede these independent tool views.
         if(typeof populateReadAccountList==='function')populateReadAccountList(accounts);
         if(typeof populatePostOptions==='function')populatePostOptions(accounts);
+        if(typeof populateEditorList==='function'&&window.CList.ui?.editorSwitch?.canRefreshChoices?.())populateEditorList();
         updateUIVisibility();
     },
     notice(message){if(message)showStatusMessage(message);},

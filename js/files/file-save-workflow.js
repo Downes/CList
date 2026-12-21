@@ -19,9 +19,13 @@ async function prepareLocalFile(request, deps) {
     if (typeof value !== 'string') throw new Error('The editor did not return text content.');
     const nativeExtension=nativeName?.match(/\.[^.]+$/)?.[0]?.toLowerCase();
     const savedNativeName=nativeExtension&&page?.kind==='file'&&page.title?.toLowerCase().endsWith(nativeExtension)?page.title:nativeName;
-    const name = nativeType ? (savedNativeName || (page?.kind === 'file' ? page.title : 'annotation.json'))
-        : handler?.fileExtension ? (page?.kind === 'file' ? page.title : 'presentation.' + handler.fileExtension)
-            : raw ? page.title : undefined;
+    // A handler's own serialized content (fileExtension editors like Survey/Slides) may carry
+    // a more specific title than the generic write-pane title field, which some of these editors
+    // hide and never sync. Prefer that when present.
+    const contentTitle = (() => { try { return typeof value === 'string' ? JSON.parse(value)?.title : null; } catch { return null; } })();
+    const name = nativeType ? (savedNativeName || (page?.kind === 'file' ? page.title : slugify(title, { fallback: 'annotation' }) + '.json'))
+        : handler?.fileExtension ? (page?.kind === 'file' ? page.title : slugify(contentTitle || title, { fallback: 'document' }) + '.' + handler.fileExtension)
+            : raw ? page.title : slugify(title, { fallback: 'document' }) + '.html';
     const mimeType = nativeType || (raw ? handler?.contentTypes?.[0] || 'text/plain' : 'text/html');
     return { value, name, raw, mimeType, title: raw ? name : title };
 }

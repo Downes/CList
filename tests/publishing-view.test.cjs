@@ -103,3 +103,40 @@ test('Post contains no repeated ORCID choice and delegates without identity opti
  const button=list.querySelector('button');button.listeners.click();assert.equal(calls[0].length,0);
  list.isConnected=false;button.listeners.click();assert.equal(calls.length,1);
 });
+
+test('an editor can supply its own Post destinations, hiding or keeping the standard ones', async () => {
+    const f = panelFixture(), ran = [], errors = [];
+    f.context.showErrorModal = (message, options) => errors.push([message, options.title]);
+    let options = { actionsTip: 'Post this survey to a survey account', standard: false,
+        actions: [{ key: 's1', label: 'Mine', icon: 'poll', run: async () => ran.push('s1') },
+            { key: 's2', label: 'Broken', run: async () => { throw Error('nope'); } }] };
+    f.context.currentEditor = 'survey';
+    f.context.editorHandlers = { survey: { getPostOptions: () => options } };
+    f.context.populatePostOptions(f.accounts);
+    assert.equal(f.panel.children.length, 1);                 // only the editor's own list
+    const list = f.panel.children[0];
+    assert.equal(list.children[0].textContent, 'Post this survey to a survey account');
+    const [mine, broken] = list.children.slice(1);
+    assert.equal(mine.className, 'btn-small account-button');
+    assert.equal(mine.textContent, 'pollMine');
+    assert.equal(f.button('blog'), undefined);
+    await mine.listeners.click(); await new Promise(r => setTimeout(r));
+    broken.listeners.click(); await new Promise(r => setTimeout(r));
+    assert.deepEqual(ran, ['s1']);
+    assert.deepEqual(errors, [['nope', 'Could not post']]);
+    assert.equal(broken.disabled, false);
+
+    options = { ...options, standard: true, standardTip: 'Or publish it as a form on a page' };
+    f.context.populatePostOptions(f.accounts);
+    assert.ok(f.button('blog'));
+    assert.ok(f.panel.children.find(el => el.id === 'final-post-button'));
+    assert.equal(f.panel.children.at(-1).children[1].textContent, 'publicTo Web Page');
+
+    options = { actions: [], emptyMessage: 'No Survey accounts are configured.', standard: false };
+    f.context.populatePostOptions(f.accounts);
+    assert.equal(f.panel.children[0].children[1].textContent, 'No Survey accounts are configured.');
+
+    f.context.editorHandlers = { survey: {} };                // ordinary editors are unchanged
+    f.context.populatePostOptions(f.accounts);
+    assert.ok(f.button('blog'));
+});

@@ -81,6 +81,10 @@ test('failed credential persistence or changed session during refresh prevents D
 
 function workflowFixture() {
     const ctx = vm.createContext({ structuredClone });
+    // Mirrors utilities.js's slugify() without loading that whole module (it touches
+    // window.addEventListener at top level, which this minimal sandbox lacks).
+    ctx.slugify = (text, { maxLength = 50, fallback = '' } = {}) => (text || '').toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, maxLength) || fallback;
     for (const name of ['file-save-workflow', 'dropbox_save_workflow']) vm.runInContext(source(name), ctx);
     return ctx;
 }
@@ -96,17 +100,17 @@ function operations(extra = {}) {
 
 test('Dropbox exports reuse native annotation/slide snapshots, raw original filenames and exact document metadata', async () => {
     const ctx = workflowFixture(), packaged = [];
-    const deps = { prepareFile: ctx.prepareLocalFile, slug: title => 'slug-' + title,
+    const deps = { prepareFile: ctx.prepareLocalFile,
         packagePost: async options => { packaged.push(options); return '<div>Packaged</div>'; } };
     const annotation = await ctx.prepareDropboxFile(exportRequest({ handler: { getFileContent: async () => ({ type: 'application/vnd.clist.annotation+json', value: '{"annotation":"native"}' }) } }), deps);
-    assert.equal(annotation.name, 'annotation.json'); assert.equal(annotation.value, '{"annotation":"native"}');
+    assert.equal(annotation.name, 'captured-title.json'); assert.equal(annotation.value, '{"annotation":"native"}');
     const slide = await ctx.prepareDropboxFile(exportRequest({ handler: { fileExtension: 'json', getContent: async () => '{"slides":[]}' } }), deps);
-    assert.equal(slide.name, 'presentation.json'); assert.equal(slide.value, '{"slides":[]}');
+    assert.equal(slide.name, 'captured-title.json'); assert.equal(slide.value, '{"slides":[]}');
     const raw = await ctx.prepareDropboxFile(exportRequest({ page: { kind: 'file', title: 'wrong.xml' }, handler: { getContent: async () => '' } }), deps);
     assert.equal(raw.name, 'wrong.xml'); assert.equal(raw.value, '');
     const handler = { contentTypes: ['text/plain'], getContent: async () => 'Exact <body>' };
     const html = await ctx.prepareDropboxFile(exportRequest({ title: ' Exact title ', references: [{ url: 'https://ref.invalid' }], handler }), deps);
-    assert.equal(html.name, 'slug- Exact title .html'); assert.equal(packaged[0].content, 'Exact <body>');
+    assert.equal(html.name, 'exact-title.html'); assert.equal(packaged[0].content, 'Exact <body>');
     assert.equal(packaged[0].fileMetadata.title, ' Exact title '); assert.equal(packaged[0].referenceHtml, '<p>Refs</p>');
     assert.deepEqual(plain(packaged[0].fileMetadata.references), [{ url: 'https://ref.invalid' }]);
     assert.equal(packaged[0].editorHandler, handler);

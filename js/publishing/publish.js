@@ -119,8 +119,11 @@ function togglePublishSelection(key) {
 function populatePostOptions(accounts) {
     if (typeof availableServiceAccounts === 'function') accounts = availableServiceAccounts(accounts);
     const selectedKeys = reconcilePublishSelection(accounts);
+    // An editor may supply its own destinations (e.g. Survey, before it is posted to a survey account)
+    const handler = typeof currentEditor !== 'undefined' && typeof editorHandlers !== 'undefined' ? editorHandlers[currentEditor] : null;
+    const editorOptions = typeof handler?.getPostOptions === 'function' ? handler.getPostOptions() : null;
     window.CList.ui.publishing.mount(accounts, {
-        selectedKeys, busy: window.CList.state.publishing.busy,
+        selectedKeys, busy: window.CList.state.publishing.busy, editorOptions,
         onToggle: key => { togglePublishSelection(key); return [...window.CList.state.publishing.selectedAccountKeys]; },
         onPublish: postAll, onWebPage: postToWebPage,
     });

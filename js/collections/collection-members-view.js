@@ -75,22 +75,27 @@ window.CList.ui.collectionMembers = {
 function _buildCollectionPickerContents(picker, collections, onSelect, anchorEl) {
     dismissOnOutsideClick(picker, anchorEl);
 
+    // Same destination-list presentation as the Save panel (save-view.js): a prompt line,
+    // then one account-button row per choice. Shared by every "Add to collection" entry point.
+    const tip = document.createElement('div');
+    tip.className   = 'list-tip';
+    tip.textContent = 'Select a collection to add this to';
+    picker.appendChild(tip);
+
     if (!collections.length) {
         const msg = document.createElement('p');
         msg.className   = 'feed-status-message';
         msg.textContent = 'No collections yet — create one below.';
         picker.appendChild(msg);
     } else {
-        const list = document.createElement('ul');
-        list.className = 'collection-picker-list';
+        const list = document.createElement('div');
+        list.className = 'account-list';
         for (const col of collections) {
-            const li  = document.createElement('li');
             const btn = document.createElement('button');
-            btn.className   = 'btn btn-small';
+            btn.className   = 'btn-small account-button';
             btn.textContent = col.title;
             btn.addEventListener('click', () => onSelect(col.title, col));
-            li.appendChild(btn);
-            list.appendChild(li);
+            list.appendChild(btn);
         }
         picker.appendChild(list);
     }
@@ -103,7 +108,7 @@ function _buildCollectionPickerContents(picker, collections, onSelect, anchorEl)
     nameInput.placeholder = 'New collection name…';
     nameInput.maxLength   = 50;
     const createBtn = document.createElement('button');
-    createBtn.className   = 'btn btn-small';
+    createBtn.className   = 'btn-small btn-interior';
     createBtn.textContent = 'Create & add';
     createBtn.addEventListener('click', () => {
         const name = nameInput.value.trim();

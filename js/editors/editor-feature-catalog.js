@@ -30,6 +30,7 @@ for (const [key, group, label, icon, contentTypes, requiresRegistration] of [
     ['annotate-edit','annotation-editor','Annotate','edit',['text/plain','text/html','application/vnd.clist.annotation+json'],false],
     ['collection','collections','Collection','playlist_add',[],false],
     ['event','calendar-tools','Event','event',[],false],
+    ['survey','survey','Survey','poll',['application/vnd.clist.survey+json'],false],
 ]) window.CList.editorFeatures.register({key, group, label, icon, contentTypes, requiresRegistration});
 
 // Loaded handlers remain authoritative; retain legacy/service/extension discovery.

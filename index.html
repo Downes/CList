@@ -349,9 +349,9 @@
   "js/core/app-startup.js?v=2026-12-15.4",
   "js/accounts/local-kvstore.js?v=2026-12-13.12",
   "js/core/utilities.js?v=2026-12-13.12",
-  "js/core/ui.js?v=2026-12-14.24",
+  "js/core/ui.js?v=2026-12-20.1",
   "js/accounts/kvstore.js?v=2026-12-17.40",
-  "js/accounts/session-lifecycle-view.js?v=2026-12-14.32",
+  "js/accounts/session-lifecycle-view.js?v=2026-12-19.2",
   "js/accounts/session-lifecycle.js?v=2026-12-14.34",
   "js/core/interface.js?v=2026-12-17.37"
 ]
@@ -590,7 +590,7 @@
     ],
     "scripts": [
       "js/editors/editors.js?v=2026-12-07.9",
-      "js/editors/editor-feature-catalog.js?v=2026-12-17.1",
+      "js/editors/editor-feature-catalog.js?v=2026-12-18.1",
       "js/editors/editor-state.js?v=2026-11-20.1",
       "js/editors/editor-switch-view.js?v=2026-12-17.11",
       "js/editors/editor-switch.js?v=2026-12-17.1",
@@ -602,7 +602,7 @@
       "js/editors/editor-panes.js?v=2026-12-12.7",
       "js/editors/editor-load-state.js?v=2026-12-14.21",
       "js/editors/editor-load-view.js?v=2026-12-17.1",
-      "js/editors/editor-load.js?v=2026-12-17.1"
+      "js/editors/editor-load.js?v=2026-12-19.3"
     ]
   },
   {
@@ -1120,6 +1120,21 @@
     ]
   },
   {
+    "id": "survey",
+    "onDemand": true,
+    "requires": [
+      "editor-framework"
+    ],
+    "scripts": [
+      "js/services/survey/survey-account.js?v=2026-12-20.5",
+      "js/services/survey/survey-io.js?v=2026-12-20.5",
+      "js/services/survey/survey-form.js?v=2026-12-20.5",
+      "js/editors/survey/survey-view.js?v=2026-12-20.5",
+      "js/editors/survey/survey.js?v=2026-12-20.5",
+      "js/services/survey/survey-read.js?v=2026-12-20.5"
+    ]
+  },
+  {
     "id": "tags",
     "requires": [
       "references",
@@ -1190,7 +1205,7 @@
       "js/collections/collections.js?v=2026-12-14.20",
       "js/collections/collection-session.js?v=2026-11-20.1",
       "js/collections/collection-workflow.js?v=2026-11-20.1",
-      "js/collections/collection-members-view.js?v=2026-11-20.1",
+      "js/collections/collection-members-view.js?v=2026-12-20.2",
       "js/collections/collection-members.js?v=2026-12-10.46",
       "js/collections/collection-browser-view.js?v=2026-12-17.22",
       "js/collections/collection-browser.js?v=2026-12-10.27",
@@ -1201,7 +1216,7 @@
       "js/collections/collection-opening-view.js?v=2026-11-20.1",
       "js/collections/collection-opening.js?v=2026-11-20.1",
       "js/collections/collection-entry-workflow.js?v=2026-11-20.1",
-      "js/collections/collection-entry-view.js?v=2026-11-20.1",
+      "js/collections/collection-entry-view.js?v=2026-12-20.1",
       "js/collections/collection-entry.js?v=2026-11-20.1",
       "js/collections/collection-draft-state.js?v=2026-11-22.10",
       "js/collections/collection-draft.js?v=2026-11-22.10",
@@ -1472,7 +1487,7 @@
     ],
     "scripts": [
       "js/publishing/publishing-workflow.js?v=2026-12-11.10",
-      "js/publishing/publishing-view.js?v=2026-12-16.9",
+      "js/publishing/publishing-view.js?v=2026-12-20.1",
       "js/publishing/web-page-records.js",
       "js/publishing/web-page-workflow.js?v=2026-12-16.8",
       "js/files/my-pages-state.js?v=2026-11-20.1",
@@ -1484,7 +1499,7 @@
       "js/publishing/save-state.js?v=2026-11-20.1",
       "js/publishing/save-view.js?v=2026-12-07.7",
       "js/publishing/save-panel.js?v=2026-12-10.29",
-      "js/publishing/publish.js?v=2026-12-16.9"
+      "js/publishing/publish.js?v=2026-12-20.1"
     ]
   },
   {

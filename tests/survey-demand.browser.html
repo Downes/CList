@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8"><title>Survey demand loading checks</title>
+<h1>Survey demand loading checks</h1><p>Real production manifest, feature-plan and feature-loader. Survey
+is now account-gated (like Etherpad): an eager entry stub registers an inactive handler, which lazily
+loads the implementation group on first mount and threads the selected account through. Script delivery
+and mount effects are mocked; no DOM, network or account-picker UI is exercised.</p>
+<pre id="result">Running…</pre>
+<script src="../js/core/feature-plan.js?v=2026-12-13.7"></script>
+<script src="../js/core/feature-loader.js?v=2026-12-14.31"></script>
+<script src="helpers/survey-demand-fixture.js?v=2026-12-19.1"></script>
+<script>
+(async()=>{const result=document.getElementById('result');let count=0;try{
+for(const [name,run] of surveyDemandCases){let timer;try{await Promise.race([run((value,message)=>{if(!value)throw Error(name+': '+message);count++;}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),5000);})]);}finally{clearTimeout(timer);}}
+result.textContent='PASS: '+count+' checks';}catch(error){console.error(error);result.textContent='FAIL: '+error.message;}})();
+</script>

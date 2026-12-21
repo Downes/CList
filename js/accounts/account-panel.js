@@ -314,7 +314,7 @@ function kvstoreAccountsPanel(options = {}) {
         heading.textContent = 'Pick an account type to add'; flow.appendChild(heading);
         const list = document.createElement('div'); list.className = 'account-list';
         const local = window.CList.isLocalMode?.();
-        const types = ['Mastodon', 'Bluesky', 'WordPress', 'Blogger', 'Etherpad', 'Collab', 'AI', 'Proxyp', 'Annotate', 'Hypothesis', 'ORCID', 'gRSShopper', 'JSONBin', 'Gist', '0x0', 'CListBin', 'Dropbox', 'Discord', 'Discussions', 'LOCALRSS', 'Calendar'];
+        const types = ['Mastodon', 'Bluesky', 'WordPress', 'Blogger', 'Etherpad', 'Collab', 'AI', 'Proxyp', 'Annotate', 'Hypothesis', 'ORCID', 'gRSShopper', 'JSONBin', 'Gist', '0x0', 'CListBin', 'Dropbox', 'Discord', 'Discussions', 'LOCALRSS', 'Calendar', 'Survey'];
         for (const type of types.filter(type => (!local || (type !== 'Collab' && type !== 'Annotate'))
             && (!window.CList.serviceAccess || window.CList.serviceAccess.capture(type).current()))) {
             const button = document.createElement('button'); button.className = 'btn-small account-button';
@@ -387,6 +387,7 @@ function kvstoreAccountsPanel(options = {}) {
             Discussions: 'forum',
             LOCALRSS:  'rss_feed',
             Calendar:  'event_available',
+            Survey:    'poll',
         };
         if (type === 'Mastodon') {
             const span = document.createElement('span');

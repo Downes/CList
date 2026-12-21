@@ -19,7 +19,7 @@ window.CList.ui.collectionEntries = {
         const list = document.createElement('ul'); list.className = 'collection-picker-list';
         for (const [kind, items] of [['collection', records.collections], ['page', records.pages]]) for (const record of items) {
             const row = document.createElement('li'), button = document.createElement('button');
-            button.className = 'btn btn-small'; button.textContent = kind === 'collection' ? `${record.title || record.name} (collection)` : record.title || record.url;
+            button.className = 'btn-small btn-interior'; button.textContent = kind === 'collection' ? `${record.title || record.name} (collection)` : record.title || record.url;
             button.onclick = () => choose({ kind, record }); row.appendChild(button); list.appendChild(row);
         }
         view.root.appendChild(list);

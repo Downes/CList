@@ -403,6 +403,23 @@ function findAccountByType(type, opts = {}) {
     return null;
 }
 
+// Same filtering as findAccountByType, but returns every match instead of just the first —
+// for features that can post/save to any number of accounts of a type (e.g. Survey's
+// "choose a destination" picker), not just the first one found.
+function findAccountsByType(type, opts = {}) {
+    if (!opts.includeDisabled && window.CList?.serviceAccess && !window.CList.serviceAccess.capture(type).current()) return [];
+    const accounts = opts.accounts || (window.CList && window.CList.accounts) || [];
+    const matches = [];
+    for (const account of accounts) {
+        const parsedValue = parseAccountValue(account);
+        if (parsedValue && parsedValue.type === type
+            && (!opts.permission || (parsedValue.permissions || '').includes(opts.permission))) {
+            matches.push({ account, parsedValue });
+        }
+    }
+    return matches;
+}
+
 // Fetches window.CList.accounts if it isn't already loaded (mirrors getAccounts'
 // own throw-on-failure — callers keep their own try/catch, error message, and
 // fallback behavior). Reuse only an owned registry; coalesce same-source reads.

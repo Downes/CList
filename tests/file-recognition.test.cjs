@@ -76,6 +76,7 @@ test('native slide snapshots/layouts and annotation documents use their embedded
         [{format:'clist-slides-yjs-v1',update:'AQID'},'application/vnd.clist.slides+json'],
         [{format:'clist-slide-layout-v1',id:'layout',label:'Layout',update:'AQID'},'application/vnd.clist.slide-layout+json'],
         [annotation(),'application/vnd.clist.annotation+json'],
+        [{format:'clist-survey-v1',title:'Feedback',description:'',is_open:true,questions:[{type:'text',prompt:'Why?'}]},'application/vnd.clist.survey+json'],
     ]) {
         const text = JSON.stringify(data), result = ctx.recognizeSavedContent(new TextEncoder().encode(text),'application/xml','notes.txt');
         assert.equal(result.type,type);
@@ -90,7 +91,8 @@ test('recognized malformed native files reject explicitly instead of silently be
     const ctx=recognitionFixture();
     for(const data of [{format:'clist-slides-yjs-v1'}, {format:'clist-slide-layout-v1',update:'AQID'},
         {...annotation(),body:42}, {...annotation(),references:[null]},
-        {format:'clist-document-v1',content:{type:'image/png',value:'bad'}}]) {
+        {format:'clist-document-v1',content:{type:'image/png',value:'bad'}},
+        {format:'clist-survey-v1',title:'Bad',questions:'not-an-array'}]) {
         assert.throws(()=>ctx.recognizeSavedContent(JSON.stringify(data),'text/plain','file'),/Invalid CList/);
     }
 });
@@ -105,7 +107,10 @@ test('native document envelope retains exact source and permits only known edito
 
 function filesFixture(extra={}) {
     const ctx=recognitionFixture({window:{CList:{state:{},config:{},ui:{view:{}},loaders:[],savers:[]}},
-        document:{getElementById:()=>null},showStatusMessage(){},showErrorModal(message){throw Error(message);},...extra});
+        document:{getElementById:()=>null},showStatusMessage(){},showErrorModal(message){throw Error(message);},
+        // Mirrors utilities.js's slugify(), as in file-save.test.cjs (file-save-workflow.js names saves with it)
+        slugify:(text,{maxLength=50,fallback=''}={})=>(text||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,maxLength)||fallback,
+        ...extra});
     vm.runInContext(source('files'),ctx);
     for(const name of ['file-save-workflow','file-save-view','file-save']) vm.runInContext(source(name),ctx);
     return ctx;
@@ -226,6 +231,8 @@ test('actual annotation native-file API round-trips body, target and convergent 
         console:{error(){}},document:{getElementById:id=>id===bodyRoot.id?bodyRoot:bodyRoot.querySelector('#'+id),createElement:tag=>new NavigationElement(tag)},
         tinymce:{get:()=>({getContent:()=>body,setContent:value=>{body=value;}})},
         getReferences:()=>references,setReferences:value=>{references=value;},
+        // annotate-editor.js names the native file with utilities.js's slugify()
+        slugify:(text,{fallback=''}={})=>(text||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||fallback,
         escapeHtml:value=>String(value).replaceAll('<','&lt;'),cleanHTMLContent:value=>value,
     });
     for(const name of ['annotate_draft_state', 'annotate_draft_view', 'annotate_draft', 'annotate_body_view', 'annotate_body', 'annotate_send_view', 'annotate_send'])vm.runInContext(source(name),ctx);

@@ -6,10 +6,15 @@ window.CList.ui.publishing = {
     // Plain selection/busy inputs and controller callbacks; no state writes here.
     /** @param {CListAccountRecord[]} accounts
      * @param {CListPublishingPanelOptions} options */
-    mount(accounts, { selectedKeys, busy, onToggle, onPublish, onWebPage }) {
+    mount(accounts, { selectedKeys, busy, onToggle, onPublish, onWebPage, editorOptions }) {
         const panel = document.getElementById('post-options');
         panel.innerHTML = '';
-        panel.appendChild(makeAccountList('Select accounts to publish to', accounts,
+        if (editorOptions) {
+            panel.appendChild(makeEditorPostActions(editorOptions));
+            // the editor isn't ready for ordinary destinations yet (e.g. an unposted survey)
+            if (!editorOptions.standard) { this.setBusy(busy); return; }
+        }
+        panel.appendChild(makeAccountList(editorOptions?.standardTip || 'Select accounts to publish to', accounts,
             account => (account.permissions || '').includes('w'),
             key => this.selection(panel, onToggle(key))));
         this.selection(panel, selectedKeys);
@@ -66,6 +71,44 @@ window.CList.ui.publishing = {
         showErrorModal(message, { title: 'Publishing Failed' });
     },
 };
+
+// Editor-supplied Post destinations ({actionsTip, actions:[{key,label,icon,run}], emptyMessage}),
+// drawn like the account list. Each action runs its own work; failures are reported here.
+function makeEditorPostActions({ actionsTip, actions = [], emptyMessage }) {
+    const list = document.createElement('div');
+    list.className = 'account-list';
+    const tip = document.createElement('div');
+    tip.className = 'list-tip';
+    tip.textContent = actionsTip || 'Post to';
+    list.appendChild(tip);
+    if (!actions.length && emptyMessage) {
+        const empty = document.createElement('div');
+        empty.className = 'feed-status-message';
+        empty.textContent = emptyMessage;
+        list.appendChild(empty);
+    }
+    actions.forEach(action => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-small account-button';
+        if (action.key) btn.dataset.editorAction = action.key;
+        const iconEl = document.createElement('span');
+        iconEl.className = 'material-icons';
+        iconEl.textContent = action.icon || 'send';
+        const nameEl = document.createElement('span');
+        nameEl.textContent = action.label;
+        btn.append(iconEl, nameEl);
+        btn.addEventListener('click', () => {
+            if (btn.disabled) return;
+            btn.disabled = true;
+            Promise.resolve().then(() => action.run()).catch(error => {
+                console.error('[publishing] editor post action failed', error);
+                showErrorModal(error?.message || String(error), { title: 'Could not post' });
+            }).finally(() => { btn.disabled = false; });
+        });
+        list.appendChild(btn);
+    });
+    return list;
+}
 
 // Builds the "To Web Page" option — publishes the editor's raw content, unwrapped and
 // untruncated, to the account's CListBin destination (pastebin.mooc.ca by default).

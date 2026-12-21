@@ -100,6 +100,10 @@ function _recognitionNativeJSON(data, original) {
             editor: 'annotate-edit', page: { references: _recognitionAnnotationReferences(data),
                 ...(typeof data.title === 'string' ? { title: data.title } : {}) } };
     }
+    if (data.format === 'clist-survey-v1') {
+        if (!Array.isArray(data.questions)) throw new Error('Invalid CList survey file.');
+        return { type: 'application/vnd.clist.survey+json', value: original.replace(/^\uFEFF/, '') };
+    }
     if (data.format === 'clist-document-v1') {
         if (!_recognitionObject(data.content) || typeof data.content.value !== 'string'
             || !['text/plain', 'text/html'].includes(data.content.type)) throw new Error('Invalid CList document file.');
