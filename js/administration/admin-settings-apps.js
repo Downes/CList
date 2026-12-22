@@ -42,7 +42,8 @@ return [
     {
         label: 'Portable Web Spaces', baseUrl: window.CList.defaults.PWS,
         description: 'Optional PWS storage and sharing pilot - administrator provisioning settings.',
-        requiredKvstoreOrigin: 'https://kvstore.mooc.ca',
+        // Pin to this install's own kvstore; the fallback keeps the pin from ever being empty (an empty pin is not enforced)
+        requiredKvstoreOrigin: window.CList.defaults.KVSTORE || 'https://kvstore.mooc.ca',
     },
     {
         label: 'Discussions', baseUrl: window.CList.defaults.DISCUSSIONS,

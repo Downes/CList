@@ -3,6 +3,8 @@ window.CList.ui = window.CList.ui || {};
 window.CList.ui.migrationPreparation = {
     bind(root, actions) {
         const find = id => root.querySelector('#migrate-' + id);
+        // Suggest this install's own kvstore as the destination; the template's value is the fallback
+        if (window.CList.defaults?.KVSTORE) find('new-url').value = window.CList.defaults.KVSTORE;
         find('prepare-btn').onclick = actions.prepare;
         find('cancel-btn').onclick = actions.cancel;
         for (const id of ['new-url', 'new-username', 'new-password', 'register']) {

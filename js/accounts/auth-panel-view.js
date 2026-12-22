@@ -1,6 +1,13 @@
 window.CList.ui = window.CList.ui || {};
 window.CList.ui.authPanel = function(root) {
     const find = id => root.querySelector('#'+id);
+    // A self-hosted install offers its own paired kvstore first, so new users land on it by default
+    const ownKvstore = window.CList.defaults?.KVSTORE, serverList = find('serverSelect');
+    if (ownKvstore && serverList && !Array.from(serverList.querySelectorAll('option')).some(option => option.value === ownKvstore)) {
+        const option = document.createElement('option'); option.value = ownKvstore;
+        try { option.textContent = new URL(ownKvstore).host; } catch { option.textContent = ownKvstore; }
+        serverList.insertBefore(option, serverList.firstChild);
+    }
     let serverError = find('authServerError');
     if (!serverError) { serverError = document.createElement('p'); serverError.id = 'authServerError'; serverError.className = 'error-message'; find('changeServerPanel').appendChild(serverError); }
     const retry=document.createElement('button');retry.id='authRegistrationRetry';retry.className='btn-small';retry.textContent='Retry registration';
