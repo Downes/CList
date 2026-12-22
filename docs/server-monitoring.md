@@ -242,18 +242,22 @@ Reload Caddy, then check: `curl https://status.example.org/health` should return
 CList's Admin lists each service that has admin settings. The service with
 `serverStatus: true` also supplies the **Server** view. That entry, "Server Status",
 is in `js/administration/admin-settings-apps.js`. Its address comes from
-`window.CList.defaults.SERVER_STATUS`, falling back to the address written in the
-entry. kvstore can't set that default yet, so for now change the fallback address to
-your own server_status address.
+`window.CList.defaults.SERVER_STATUS` in `defaults.js`, which your kvstore writes.
+There is no address in the code to edit.
 
-Then, signed in to CList as an admin:
+Signed in to CList as an admin:
 
-1. Open **Admin**, choose **Server Status**, and enter:
+1. Open **Admin**, choose **KVStore**, set **Default Server Status** to your
+   server_status address (for example `https://status.example.org`), and save.
+   kvstore rewrites `defaults.js` at once; reload CList to pick it up. (If your
+   kvstore isn't set up to write `defaults.js`, add `SERVER_STATUS: '<address>'`
+   to that file by hand.)
+2. Choose **Server Status** and enter:
    - `BESZEL_URL`: `http://beszel:8090` (the hub's address on the private network)
    - `BESZEL_USER`: the read-only user's email
    - `BESZEL_PASSWORD`: its password. It's stored as a secret and never shown again.
    - `ALLOWED_KVSTORE_URLS`: your kvstore's public https address
-2. Save, then choose **Server**. Tiles and the container table should appear at once.
+3. Save, then choose **Server**. Tiles and the container table should appear at once.
    The charts fill in as Beszel collects history (an hour for the 1h view, a day for
    the 24h view).
 

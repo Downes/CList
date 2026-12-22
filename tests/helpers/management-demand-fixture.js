@@ -1,7 +1,7 @@
 // Real production graph/loader and deferred module definitions. Captured entry
 // coordination uses controlled preparation/mounts; no identity or server writes.
 window.CList = {state:{}, ui:{}, schemas:{}, config:{flaskSiteUrl:'https://store.invalid'},
-    defaults:{}, keys:{}, storage:{mode:'remote'}, isLocalMode:()=>false};
+    defaults:{SERVER_STATUS:'https://status.invalid'}, keys:{}, storage:{mode:'remote'}, isLocalMode:()=>false};
 function getSiteSpecificCookie(url,key){return key==='username'?'alice':'synthetic-session';}
 async function derivePublicKeyJwkAndDidKey(){return {didKey:'did:key:fixture'};}
 async function decryptWithKey(key,value){return value;}
