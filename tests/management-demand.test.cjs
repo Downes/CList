@@ -16,5 +16,5 @@ test('identity migration and administration use guarded first-use loading withou
     }
     context.deliverManagementDemandScript=async url=>vm.runInContext(fs.readFileSync(url.split('?')[0],'utf8'),context,{filename:url});
     let count=0;await vm.runInContext('runManagementDemandChecks',context)((ok,label)=>{assert.ok(ok,label);count++;});
-    assert.equal(count,43);
+    assert.equal(count,45);
 });

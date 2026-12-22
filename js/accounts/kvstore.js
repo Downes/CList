@@ -381,7 +381,7 @@ function playAppSettings() {
     root.className = 'kvcontainer';
     // Keep the existing mobile pane and desktop modal destinations.
     root._managementDesktop = window.innerWidth > 768;
-    if (root._managementDesktop) showModal(root, {wide: true, title: 'App Settings'});
+    if (root._managementDesktop) showModal(root, {wide: true, title: 'Admin'});
     else { history.pushState({panel: 'me'}, ''); openLeftInterface(root); }
     return openManagementTools('admin-settings', root);
 }

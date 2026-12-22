@@ -935,7 +935,7 @@
 /** @typedef {{serverUrl:string,local:boolean,epoch:number,username:(string|null),token:(string|null),expires:(string|null),key:(string|null)}} CListSessionSnapshot Private cookie/tab-key capture; never presentation state. */
 /** @typedef {{generation:number,phase:('restoring'|'guest'|'ready'|'logging-out'|'logged-out'|'failed'),error:(string|null),stage:(string|null),elapsedMs:number,timings:Object<string,number>}} CListSessionLifecycleState Safe lifetime/feedback only. */
 
-/** @typedef {{label:string,baseUrl:string,description?:string,requiresKvstoreUrlHeader?:boolean,requiredKvstoreOrigin?:string}} CListAdminApp Captured public metadata, never credentials. */
+/** @typedef {{label:string,baseUrl:string,description?:string,requiresKvstoreUrlHeader?:boolean,requiredKvstoreOrigin?:string,serverStatus?:boolean}} CListAdminApp Captured public metadata, never credentials. */
 /** @typedef {{key:string,label:string,type:string,sensitive:boolean,help:string}} CListAdminField Normalized schema field. */
 /** @typedef {{schema:CListAdminField[],values:Object.<string,string>}} CListAdminSettingsData Private normalized values, including sensitive/masked fields. */
 /** @typedef {{storeUrl:string,token:(string|null),username:(string|null),epoch:number,local:boolean}} CListAdminSession Private source-session capture. */

@@ -807,6 +807,13 @@ default. The wire format remains GET `{schema,values}` and PUT changed fields on
 with `{values}` returned. Backend field keys remain open strings; duplicate schema
 keys/invalid shapes fail closed. Sensitive values display only Set (hidden)/not set.
 
+An app with `serverStatus: true` also serves GET `/admin/server` (summary) and
+`/admin/server/history?range=1h|24h` (`{systems:[{name,points:[{t,cpu,mem,disk,
+load1,sent,recv}]}]}`) for the desktop Admin modal's "Server" section, read with
+the same admin session headers. `readServerStatus()` coerces values to finite
+numbers or null; a failed history read shows a note while the summary still
+renders. Only the Server section reads on open; app settings load on first visit.
+
 `CListAdminWrite` retains private payload, per-field draft versions and independent
 pending/accepted/uncertain/rejected receipt state. `CListAdminSettingsState` exposes
 only owner/app/phase/error/dirty count/busy. Boolean toggles save one key immediately;

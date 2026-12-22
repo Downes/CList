@@ -1066,6 +1066,36 @@ body a:hover, html a:hover { text-decoration: underline; }
 .modal-options { flex: 0 0 25%; min-width: 0; overflow-wrap: anywhere; }
 .modal-detail { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .modal-detail [hidden] { display: none !important; }
+
+/* Admin modal "Server" view (admin-settings-view.js): stat tiles with small sparklines.
+   Series colours are the dataviz reference palette's validated slots 1 (blue) and 2 (orange). */
+.admin-modal { --server-series-1: #257de0; --server-series-2: #f47230; }
+html.dark-mode .admin-modal { --server-series-1: #338ced; --server-series-2: #e76624; }
+.server-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.server-status-note { color: var(--text-muted); font-size: 0.85em; }
+.server-system { margin-bottom: 20px; }
+.server-system-title { margin: 14px 0 4px; }
+.server-system-state { font-weight: normal; font-size: 0.85em; color: var(--text-muted); }
+.server-system-host { color: var(--text-muted); margin: 0 0 10px; }
+.server-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.server-tile { border: 1px solid var(--border-main); border-radius: var(--radius-xl); padding: 8px 10px; background: var(--bg-panel); min-width: 0; }
+.server-tile-label { color: var(--text-muted); font-size: 0.85em; }
+.server-tile-value { font-size: 1.15em; font-weight: 600; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.server-tile-sub, .server-tile-empty, .server-tile-legend { color: var(--text-muted); font-size: 0.8em; }
+.server-tile-legend { display: flex; gap: 12px; margin-top: 2px; }
+.server-spark { display: block; width: 100%; height: 40px; margin-top: 6px; cursor: crosshair; }
+.server-spark-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.server-spark-line.server-spark-1 { stroke: var(--server-series-1); }
+.server-spark-line.server-spark-2 { stroke: var(--server-series-2); }
+.server-spark-area { fill: var(--server-series-1); opacity: 0.12; }
+.server-spark-cross { stroke: var(--text-light); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.server-swatch { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.server-swatch.server-spark-1 { background: var(--server-series-1); }
+.server-swatch.server-spark-2 { background: var(--server-series-2); }
+.server-containers { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.server-containers th, .server-containers td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border-light); }
+.server-containers th { color: var(--text-muted); font-weight: 600; }
+.server-containers .num { text-align: right; white-space: nowrap; }
 #modal-content.modal-content--wide .modal-source-title,
 #modal-content-stacked.modal-content--wide .modal-source-title {
   display: none;

@@ -12,9 +12,9 @@ async function runManagementDemandChecks(check){
     const optional=groups.filter(group=>ids.includes(group.id)),files=new Set(optional.flatMap(group=>group.scripts));
     check(optional.length===3&&optional.every(group=>group.onDemand),'all three management groups demand-only');
     check(optional.reduce((sum,group)=>sum+group.scripts.length,0)===32,'32 management scripts deferred');
-    check(plan.scripts.length===405&&plan.foundation.scripts.length===8,'total and foundation retained');
+    check(plan.scripts.length===406&&plan.foundation.scripts.length===8,'total and foundation retained');
     check(plan.forAccountTypes([]).scripts.length===165&&plan.forAccountTypes(null).scripts.length===256,'common and all-account selections reduced');
-    check(groups.filter(group=>group.onDemand).length===28&&groups.filter(group=>group.onDemand).reduce((sum,group)=>sum+group.scripts.length,0)===149,'28 groups and 149 demand scripts');
+    check(groups.filter(group=>group.onDemand).length===28&&groups.filter(group=>group.onDemand).reduce((sum,group)=>sum+group.scripts.length,0)===150,'28 groups and 150 demand scripts');
     for(const types of [[],null,['Mastodon'],['Collab','Calendar']]){
         check(!plan.forAccountTypes(types).scripts.some(url=>files.has(url)),'normal account profile omits management implementations');
     }
@@ -98,8 +98,16 @@ async function runManagementDemandChecks(check){
         await openManagementTools('identity',localPanel);for(let i=0;i<30;i++)await Promise.resolve();
         check(localPanel.querySelector('#did-status').textContent.includes('No identity key yet'),'actual local Identity panel works without a server identity');
         check(reads===1&&!localPanel.querySelector('#migrate-new-url'),'local Identity does not fetch hosted identity or initialize migration');
-        admin=document.createElement('div');document.body.appendChild(admin);admin._managementDesktop=true;
+        admin=document.createElement('div');document.body.appendChild(admin);
         check(await openManagementTools('admin-settings',admin)===true&&admin.textContent.includes('App Settings'),'actual administration picker mounts on explicit opening');
         check(reads===1&&writes===0,'administration picker alone sends no settings request or write');
+        // Desktop opens the sectioned Admin modal; only the Server section reads (summary + history), never settings.
+        local=false;C.storage.mode='remote';
+        admin.remove();admin=document.createElement('div');document.body.appendChild(admin);admin._managementDesktop=true;
+        let modalOptions=null;globalThis.showModal=(node,options)=>{modalOptions=options;};
+        check(await openManagementTools('admin-settings',admin)===true&&modalOptions?.title==='Admin'&&modalOptions.sections[0].label==='Server',
+            'desktop administration opens the Admin modal with Server first');
+        for(let i=0;i<30;i++)await Promise.resolve();
+        check(reads===3&&writes===0,'desktop Admin reads only server status until an app section is chosen');
     }finally{globalThis.fetch=savedFetch;hosted?.remove();localPanel?.remove();admin?.remove();}
 }

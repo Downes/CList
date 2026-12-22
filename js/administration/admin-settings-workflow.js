@@ -46,3 +46,33 @@ async function writeAdminSettings(app,session,operation,deps) {
     return normalizeAdminSettings(operation.schema,body.values);
 }
 function adminBooleanLabel(label,on) {return on||!/enabled$/i.test(label)?label:label.replace(/enabled$/i,word=>word[0]==='E'?'Disabled':'disabled');}
+// Server view transport: the admin summary plus chart series from a server_status app.
+// Remote values are untrusted: numbers are coerced, everything else stays plain strings for textContent.
+const SERVER_STATUS_RANGES=['1h','24h'];
+function serverStatusNumber(value){const n=Number(value);return value===null||value===undefined||value===''||!Number.isFinite(n)?null:n;}
+function normalizeServerHistory(body){
+    if(!body||!Array.isArray(body.systems))return null;
+    return body.systems.map(system=>({name:String(system?.name??''),points:(Array.isArray(system?.points)?system.points:[]).map(point=>({
+        t:String(point?.t??''),cpu:serverStatusNumber(point?.cpu),mem:serverStatusNumber(point?.mem),disk:serverStatusNumber(point?.disk),
+        load1:serverStatusNumber(point?.load1),sent:serverStatusNumber(point?.sent),recv:serverStatusNumber(point?.recv)
+    }))}));
+}
+/** Reads /admin/server and /admin/server/history; a failed history read only drops the charts. */
+async function readServerStatus(app,session,range,deps){
+    deps.assertCurrent();if(!SERVER_STATUS_RANGES.includes(range))throw new Error('Unknown chart range.');
+    const headers=adminSettingsHeaders(app,session),base=app.baseUrl.replace(/\/$/,'');
+    const get=async path=>{
+        const response=await deps.fetch(base+path,{headers,cache:'no-store'});
+        let body=null;try{body=await response.json();}catch{}
+        return {ok:response.ok,status:response.status,body};
+    };
+    const [summary,history]=await Promise.all([get('/admin/server'),get('/admin/server/history?range='+range).catch(error=>({ok:false,status:0,body:{message:error.message}}))]);
+    deps.assertCurrent();
+    if(!summary.ok){
+        const error=new Error(typeof summary.body?.message==='string'?summary.body.message:'Could not load server status (HTTP '+summary.status+').');
+        error.code=summary.status===409?'not_configured':summary.status===502?'beszel_unavailable':null;throw error;
+    }
+    if(!summary.body||!Array.isArray(summary.body.systems))throw new Error('Invalid server status response.');
+    const series=history.ok?normalizeServerHistory(history.body):null;
+    return {summary:summary.body,history:series,historyError:series?null:(typeof history.body?.message==='string'?history.body.message:'Chart history unavailable (HTTP '+history.status+').')};
+}

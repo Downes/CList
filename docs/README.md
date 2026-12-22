@@ -30,6 +30,8 @@ with the [adopted contract](ai/document-sharing-contract.md) and
 The [SH01 investigation](ai/document-sharing-sh01-audit.md) keeps source,
 live read-only and user-browser evidence separate.
 Broader planned work, including additional proxy servers, is in the [roadmap](roadmap.md).
+To run your own CList service host with the Admin → Server view, follow
+[Server monitoring for CList services](server-monitoring.md) (Beszel + server_status).
 
 | Area | Audience | Starting point |
 |---|---|---|

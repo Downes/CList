@@ -8,7 +8,7 @@ test.after(()=>console.log('Google demand shared assertions:',checks));
 test('production selection defers Google for every ordinary account-selection mode',()=>{
     const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]),plan=context.createFeaturePlan(groups);
     const group=groups.find(group=>group.id==='search-google'),provider=group.scripts[0];assert.equal(group.onDemand,true);
-    assert.equal(plan.scripts.length,405);assert.equal(plan.foundation.scripts.length,8);
+    assert.equal(plan.scripts.length,406);assert.equal(plan.foundation.scripts.length,8);
     assert.equal(plan.forAccountTypes([]).scripts.length,165);assert.equal(plan.forAccountTypes(null).scripts.length,256);
     for(const [types,disabled] of [[[],[]],[null,[]],[null,null],[['Mastodon'],[]],[['Mastodon'],['Mastodon']]])assert.ok(!plan.forAccountTypes(types,disabled).scripts.includes(provider));
     assert.ok(plan.resolve(['search-google']).scripts.includes(provider));

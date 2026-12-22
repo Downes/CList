@@ -11,6 +11,14 @@ return [
         description: 'Credential storage and identity provider for CList — this kvstore instance.',
     },
     {
+        // Temporary fallback URL: kvstore regenerates defaults.js and has no
+        // DEFAULT_SERVER_STATUS setting yet. Drop the fallback once it does
+        // (planned with the Admin modal "Server" rework).
+        // serverStatus: this app also serves /admin/server(+/history) for the Admin "Server" view.
+        label: 'Server Status', baseUrl: window.CList.defaults.SERVER_STATUS || 'https://status.mooc.ca', serverStatus: true,
+        description: 'Admin-only server monitoring API — reads host and container stats from the internal Beszel hub. Settings hold the Beszel readonly login.',
+    },
+    {
         label: 'Pastebin', baseUrl: window.CList.defaults.PASTEBIN,
         description: 'Stores arbitrary text content (JSON, OPML, HTML) at a short public URL — used by CList to publish collections and other structured content.',
     },

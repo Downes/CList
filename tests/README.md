@@ -9,8 +9,8 @@ authentication; private PWS sharing remains unimplemented. Focused Node:
 183 pass. Follow-up full sweep: **2,615 pass, zero failures/skips/cancellations**.
 The initial 45 failures were 39 stale manifest/catalogue assertions, five missing
 annotation-fixture utility/cascade failures, and one stale generated shell CSS.
-Current manifest: 405 total, 165 common, 8 foundation, 256 all-account selected,
-28 demand-only groups / 149 scripts. No loading policy or chat behavior changed
+Current manifest: 406 total, 165 common, 8 foundation, 256 all-account selected,
+28 demand-only groups / 150 scripts. No loading policy or chat behavior changed
 in the follow-up.
 User-reported browser fixture verification (2026-12-21): 7/7 pages passed,
 179 checks total: peer sessions 44, peer controls 15, chat messages 13,

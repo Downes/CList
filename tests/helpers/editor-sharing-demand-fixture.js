@@ -3,7 +3,7 @@ async function runEditorSharingDemandChecks(check) {
  const plan=createFeaturePlan(editorSharingDemandGroups),group=editorSharingDemandGroups.find(g=>g.id==='editor-sharing'),core=editorSharingDemandGroups.find(g=>g.id==='collab-core');
  check(group.onDemand&&group.scripts.length===1,'one dispatch implementation is demand-only');
  check(core.onDemand&&core.scripts.length===28,'Collab core is demand-only');
- check(plan.scripts.length===405&&plan.forAccountTypes([]).scripts.length===165&&plan.forAccountTypes(null).scripts.length===256,'production selection counts');
+ check(plan.scripts.length===406&&plan.forAccountTypes([]).scripts.length===165&&plan.forAccountTypes(null).scripts.length===256,'production selection counts');
  check(!plan.forAccountTypes([]).scripts.includes(group.scripts[0]),'unconfigured profile omits panel dispatch');
  check(!plan.forAccountTypes(null).scripts.includes(group.scripts[0]),'all configured profile also omits panel dispatch');
  check(plan.forAccountTypes([]).scripts.some(url=>url.startsWith('js/editors/editor-sharing.js?')),'visibility and compatibility API remain common');

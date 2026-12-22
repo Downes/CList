@@ -75,21 +75,75 @@ function renderGenericAdminSettingsPanel(panel,baseUrl){
     return createAdminSettings(panel,app).load();
 }
 
+// Mobile Admin: a "Server" entry first (same view as the desktop Server section, loaded only
+// when tapped), then one entry per app's settings.
 function createAdminSettingsPicker(options){
-    const session=JSON.stringify(adminSettingsSession()),apps=adminSettingsApps();
-    return window.CList.ui.adminSettings.picker(apps,(panel,app)=>{
+    const session=JSON.stringify(adminSettingsSession()),apps=adminSettingsApps(),statusApp=apps.find(app=>app.serverStatus);
+    const server={label:'Server'};let root=null;
+    const showApp=label=>Array.from(root?.querySelectorAll('button')||[]).find(button=>button.textContent===label)?.click();
+    root=window.CList.ui.adminSettings.picker([server,...apps],(panel,app)=>{
         if(JSON.stringify(adminSettingsSession())!==session){window.CList.ui.adminSettings.message(panel,'The account changed. Reopen App Settings.');return;}
-        return createAdminSettings(panel,app).load();
+        if(app!==server)return createAdminSettings(panel,app).load();
+        panel.textContent='';
+        if(!statusApp){window.CList.ui.serverStatus.message(panel,'No server status service is configured.');return;}
+        return createServerStatus(panel,statusApp,()=>showApp(statusApp.label)).load();
     },options);
+    return root;
 }
-function kvstoreAppSettingsPanel(){return createAdminSettingsPicker({back:()=>history.back()});}
-function openAppSettingsModal(){const root=createAdminSettingsPicker({desktop:true,back:closeAppSettingsModal});showModal(root,{wide:true,title:'App Settings'});}
-function closeAppSettingsModal(){document.getElementById('generic-modal')?.remove();}
 function openAdminSettingsHelpModal(label,schema){return window.CList.ui.adminSettings.help(label,schema);}
 function closeAdminSettingsHelpModal(){closeStackedModal();}
 
+// Admin "Server" controller. Same captured-session ownership as createAdminSettings; a newer
+// request (range change, Refresh) supersedes an older one, whose late reply is dropped.
+function createServerStatus(panel,app,openSettings){
+    const session=adminSettingsSession(),sessionKey=JSON.stringify(session),owner={id:++_adminSettingsSequence};_adminPanels.set(panel,owner);
+    const view=window.CList.ui.serverStatus;let request=0,range='1h';
+    const current=()=>panel.isConnected&&_adminPanels.get(panel)===owner&&JSON.stringify(adminSettingsSession())===sessionKey;
+    const load=async(next=range)=>{
+        if(!current())return;range=next;const id=++request;
+        if(!panel.firstChild)view.message(panel,'Loading server status…');
+        try{
+            const result=await readServerStatus(app,session,range,{fetch:(...args)=>fetch(...args),assertCurrent(){if(!current()||request!==id)throw new Error('Replaced server status request.');}});
+            if(current()&&request===id)view.render(panel,result,range,{refresh:option=>load(option)});
+        }catch(error){
+            if(!current()||request!==id)return;
+            console.error('Server status read failed:',error);
+            // Not configured / hub rejected the login are fixed in the Server Status settings, so offer a way there.
+            view.message(panel,error.message,{error:error.code!=='not_configured',retry:()=>load(range),settings:error.code?openSettings:null});
+        }
+    };
+    return {load};
+}
+
+// Desktop Admin modal: "Server" first and shown on open, then one section per app's settings.
+// Section panels stay mounted while switching, so unsaved drafts survive; each app loads on first visit.
+function openAdminModal(root){
+    const session=JSON.stringify(adminSettingsSession()),apps=adminSettingsApps(),view=window.CList.ui.adminSettings;
+    root.className='admin-modal';root.textContent='';
+    const panel=()=>{const node=document.createElement('div');root.appendChild(node);return node;};
+    const serverPanel=panel(),statusApp=apps.find(app=>app.serverStatus);
+    const showSection=label=>{
+        const nav=root.parentElement?.querySelector('.modal-options');
+        Array.from(nav?.querySelectorAll('button')||[]).find(button=>button.lastChild?.textContent===label)?.click();
+    };
+    const sections=[{label:'Server',icon:'dns',content:serverPanel}];
+    for(const app of apps){
+        const content=panel();let opened=false;
+        sections.push({label:app.label,icon:'settings',content,onSelect(){
+            if(opened)return;opened=true;
+            if(JSON.stringify(adminSettingsSession())!==session){view.message(content,'The account changed. Reopen Admin.');return;}
+            return createAdminSettings(content,app).load();
+        }});
+    }
+    // Panels must be empty here: the wide shell treats the first heading it finds as the source title.
+    showModal(root,{wide:true,title:'Admin',sections});
+    if(!statusApp){window.CList.ui.serverStatus.message(serverPanel,'No server status service is configured.');return;}
+    // load() reports its own failures in the panel, so the mount does not wait for the network.
+    createServerStatus(serverPanel,statusApp,()=>showSection(statusApp.label)).load();
+}
+
 window.CList.managementTools = window.CList.managementTools || {};
 window.CList.managementTools['admin-settings'] = root => {
-    root.appendChild(createAdminSettingsPicker(root._managementDesktop
-        ? {desktop: true, back: closeAppSettingsModal} : {back: () => history.back()}));
+    if (root._managementDesktop) return openAdminModal(root);
+    root.appendChild(createAdminSettingsPicker({back: () => history.back()}));
 };

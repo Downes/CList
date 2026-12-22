@@ -25,8 +25,8 @@ function adminSettingsFixture(){
 }
 function adminTestGate(){let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};}
 const adminSettingsCases=[
- ['mobile and desktop picker callbacks keep their source account',async check=>{
-  for(const desktop of [false,true]){const f=adminSettingsFixture(),picker=createAdminSettingsPicker({desktop,back(){}});fixtureAttach(picker);f.token('replacement');const button=Array.from(picker.querySelectorAll('button')).find(button=>button.textContent==='LocalRSS Reader');await button.onclick();check(f.requests.length===0&&picker.textContent.includes('account changed'),'stale picker cannot send replacement credentials');}
+ ['mobile picker callbacks keep their source account',async check=>{
+  for(const label of ['LocalRSS Reader','Server']){const f=adminSettingsFixture(),picker=createAdminSettingsPicker({back(){}});fixtureAttach(picker);f.token('replacement');const button=Array.from(picker.querySelectorAll('button')).find(button=>button.textContent===label);await button.onclick();check(f.requests.length===0&&picker.textContent.includes('account changed'),'stale picker cannot send replacement credentials: '+label);}
  }],
  ['newer secret input survives acceptance and masked uncertainty needs review',async check=>{
   const f=adminSettingsFixture();await f.open();await f.click('Change');f.edit('api_key','first-private');const gate=adminTestGate();f.behavior.put=()=>gate.promise;const pending=f.click('Save');f.edit('api_key','newer-private');gate.resolve({ok:true,json:async()=>({values:{enabled:'true',title:'Original',api_key:'masked'}})});await pending;
