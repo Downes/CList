@@ -1,7 +1,8 @@
 # Extra build-time dependencies for the "CList + LocalRSS" build variant
 # (build-*.sh/ps1 --with-localrss), needed only to PyInstaller-bundle
 # localrss_bundled/app.py. Bundle scripts install these automatically.
-# Source launcher users also need these in their Python environment.
+# Source launcher setup installs these into its own environment:
+# python launcher.py --setup-localrss
 # Not needed for a plain CList build.
 #
 # Pinned to match the commit the app.py snapshot in localrss_bundled/ was

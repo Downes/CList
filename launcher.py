@@ -58,6 +58,7 @@ def parse_args():
     parser.add_argument('--setup-local-hostname', action='store_true', help='one-time offline localhost.mooc.ca hosts setup (requests administrator permission)')
     parser.add_argument('--setup-local-hostname-worker', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--check-localrss', action='store_true', help='check bundled dependencies without starting services')
+    parser.add_argument('--setup-localrss', action='store_true', help='prepare the source-launch LocalRSS Python environment (downloads dependencies once)')
     parser.add_argument('--host', choices=('localhost', 'localhost.mooc.ca'), default='localhost', help='local browser hostname (ORCID: localhost.mooc.ca)')
     parser.add_argument('--port', type=int, default=None, help='override the fixed port')
     return parser.parse_args()
@@ -213,9 +214,9 @@ def maybe_start_bundled_localrss():
         spec.loader.exec_module(localrss_module)
     except Exception as e:
         print(f'LocalRSS: failed to load bundled backend, skipping ({e})', file=sys.stderr)
-        if not getattr(sys, 'frozen', False):
+        if isinstance(e, ImportError) and not getattr(sys, 'frozen', False):
             command_prefix = '& ' if platform.system() == 'Windows' else ''
-            print(f'Install source-launch dependencies with: {command_prefix}"{sys.executable}" -m pip install -r "{os.path.join(BASE_DIR, "requirements-localrss.txt")}"', file=sys.stderr)
+            print(f'Prepare the dedicated source runtime with: {command_prefix}"{sys.executable}" "{os.path.join(BASE_DIR, "launcher.py")}" --setup-localrss', file=sys.stderr)
         return
 
     try:
@@ -819,6 +820,31 @@ def main():
     if args.check_local_hostname:
         from desktop_hosts import mapping_status, system_hosts_path
         raise SystemExit(0 if mapping_status(system_hosts_path().read_bytes()) else 1)
+
+    # Source checkouts can use a verified, dedicated Python environment without
+    # editing shortcuts or installing anything during ordinary startup. The
+    # packaged executables always use their own bundled dependencies.
+    frozen = getattr(sys, 'frozen', False)
+    if args.setup_localrss:
+        if frozen or not get_localrss_bundle_dir():
+            raise SystemExit('--setup-localrss is only for source checkouts with LocalRSS.')
+        from localrss_source_runtime import runtime_directory, setup_runtime
+        try:
+            runtime = setup_runtime(BASE_DIR, runtime_directory(BASE_DIR, get_localrss_data_dir()))
+            print(f'LocalRSS source runtime ready: {runtime}')
+        except (OSError, subprocess.CalledProcessError, RuntimeError) as error:
+            raise SystemExit(f'LocalRSS setup failed: {error}. No runtime was marked ready.')
+        return
+    if not frozen and get_localrss_bundle_dir():
+        from localrss_source_runtime import runtime_directory, source_relaunch
+        runtime = runtime_directory(BASE_DIR, get_localrss_data_dir())
+        try:
+            code = source_relaunch(BASE_DIR, runtime, sys.argv[1:])
+        except OSError as error:
+            print(f'LocalRSS: could not launch prepared source runtime: {error}', file=sys.stderr)
+        else:
+            if code is not None:
+                raise SystemExit(code)
 
     if args.check_localrss:
         from localrss_bundle import check_localrss_bundle

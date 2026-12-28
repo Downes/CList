@@ -11677,3 +11677,18 @@ Run `node --test tests/p2p-session.test.cjs tests/p2p-control.test.cjs`. Open `t
 ### Chat identity action correction (2026-12-21)
 
 User reported PASS: 76 session browser checks and successful live accept/reject; the post-admission Share identity action appeared incorrectly on the joiner side. The action now appears only for an inbound, locally accepted channel, not for outgoing joins or aliases/role claims received from peers. 54 targeted Node tests passed (peer controls, peer sessions, chat demand/entry, feature groups and JS organization). Recheck `https://localhost:51888/tests/p2p-control.browser.html?v=2026-12-21.6` (34 assertions expected) and refresh both clients for a live UI retest. No agent browser execution.
+
+### Source-launch LocalRSS dependency recovery (2026-12-28)
+
+Windows source launcher using C:\Python313\python.exe had missing aiohttp,
+Flask and both shared CList backend packages. `python launcher.py --setup-localrss`
+explicitly installs all requirements in a dedicated per-user venv outside the
+served tree, verifies the complete bundle, and marks it ready for later launches.
+Normal launch and existing shortcuts reuse it without installing packages.
+Failed setup and requirement changes invalidate readiness. Frozen builds retain
+their packaged dependency checks. Python tests (no package installs/network):
+`python -m unittest discover -s tests -p 'localrss_*test.py' -v` (11 passed)
+and `python -m unittest discover -s tests -p 'launcher_*test.py' -v` (27 passed).
+Live gate: run setup once using the shortcut's Python, restart the launcher,
+confirm successful LocalRSS startup or a pre-existing listener on port 8787.
+Actual user-profile installation and package downloads not performed by agent.

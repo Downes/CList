@@ -239,11 +239,16 @@ collect their package resources, and run the resulting executable with
 `--check-localrss`. A missing dependency fails the build. Released bundled
 executables do not require users to install Python packages.
 
-Running `python launcher.py` directly uses your own Python environment. For that
-source-launch workflow, install the complete backend requirements once with
-`python -m pip install -r requirements-localrss.txt`; installing only aiohttp may
-leave other dependencies missing. Source startup reports that command if backend
-loading fails. Build dependencies are installed automatically by bundle scripts.
+For a source checkout, run `python launcher.py --setup-localrss` once while
+online. This creates a dedicated, per-user Python virtual environment outside
+the served application tree and the LocalRSS database directory, installs the
+complete requirements, and checks them. Subsequent `python launcher.py` and
+existing source shortcuts automatically reuse that verified environment with
+the same launcher arguments. Normal startup does not install packages or
+contact a package registry. If the requirements file changes or setup fails,
+rerun the setup command; a partial environment is never selected automatically.
+You can check the selected runtime with `python launcher.py --check-localrss`.
+Frozen applications do not use this source runtime.
 
 
 Desktop startup serves assets and proxy requests concurrently using a threaded

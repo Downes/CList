@@ -448,6 +448,10 @@ checks to work around missing imports. Run Python tests with
 `python -m unittest discover -s tests -p 'localrss_*test.py' -v` for bundle/backend
 changes; report these separately from Node. Source-launch dependency requirements
 are distinct from frozen builds, which must work without end-user pip installs.
+Source users explicitly run `python launcher.py --setup-localrss`; the launcher
+uses the verified per-user virtual environment on subsequent source launches.
+Never run pip automatically during ordinary startup or select a partially prepared
+runtime. Keep the environment outside the served checkout and database directory.
 
 
 ## Local file saves and My Pages
