@@ -35,12 +35,7 @@ window.CList.schemas['Annotate'] = {
             "instance": {
                 "label": "Instance or server URL",
                 "placeholder": "https://your-server.example",
-                "suggestions": [
-                    {
-                        "label": "https://annotations.mooc.ca",
-                        "value": "https://annotations.mooc.ca"
-                    }
-                ]
+                "suggestions": []
             }
         },
         fields: [
@@ -63,7 +58,7 @@ window.CList.schemas['Annotate'] = {
     },
     type: 'Annotate',
     instanceFromKey: true,
-    kvKey: { label: 'Store URL', placeholder: 'https://annotations.mooc.ca' },
+    kvKey: { label: 'Store URL', placeholder: 'https://annotations.example.org' },
     fields: [
         { key: 'title',       label: 'Title',       editable: true, inputType: 'text', placeholder: 'My Annotations', default: '' },
         { key: 'permissions', label: 'Permissions', editable: true, inputType: 'text', placeholder: 'rw',              default: 'rw' },

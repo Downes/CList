@@ -48,6 +48,17 @@ provide its runtime handler; schemas, hooks and existing registry dispatch remai
 the execution/form contracts. Catalog `readerGroup` is an audited opt-in for scoped
 reader readiness, not a field read from stored accounts.
 
+A service hosted by the CList server itself gets its address from `window.CList.defaults`
+(`defaults.js`, written by kvstore's Admin → KVStore settings), never a hardcoded host.
+Name the key with catalogue `defaultsKey` (e.g. `PASTEBIN`): when that address is blank,
+`serviceCatalog.offered(type)` hides the type from New Account (existing accounts keep
+working), and the shared account form suggests the address as the server choice, so
+schemas keep static `*.example.org` placeholders and empty `suggestions`. Editor features
+that need a hosted service list its key in `requiresDefaults` in
+`editor-feature-catalog.js`. Code that calls such a service reads the default at use time
+and throws a plain "this server has no … set up" error when it is blank — no fallback
+to another host.
+
 ---
 
 ## File layout

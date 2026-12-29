@@ -1,7 +1,7 @@
 const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {menuShellDocument}=require('./helpers/menu-shell-dom.cjs');
-const context=vm.createContext({document:menuShellDocument(),structuredClone,URL,console:{error(){}},window:{CList:{state:{},config:{},ui:{},publishers:{},readers:{}},addEventListener(){}}});
+const context=vm.createContext({document:menuShellDocument(),structuredClone,URL,console:{error(){}},window:{CList:{state:{},config:{},ui:{},publishers:{},readers:{},defaults:{DISCORD_BRIDGE:'https://discord.mooc.ca'}},addEventListener(){}}});
 const files=['feature-plan','feature-loader','app-startup','service-catalog','service-preferences-state','service-preferences-workflow','account-state',
     'session-lifecycle-workflow','session-lifecycle','service-preferences','service-preferences-view','ui','oauth_account_workflow','oauth_account','oauth_account_view','oauth-client',
     'discord','discord_reader','discord_setup_requests','discord_setup','discord_setup_view','discord_admin','discord_admin_view','discord_account'];

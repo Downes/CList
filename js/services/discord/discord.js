@@ -68,7 +68,9 @@ window.CList.schemas['Discord'] = {
     ]
 };
 
-const DISCORD_BRIDGE_URL = 'https://discord.mooc.ca';
+// This server's Discord bridge (Admin → KVStore, Default Discord Bridge); '' when none is set up.
+const DISCORD_BRIDGE_URL = String(window.CList.defaults?.DISCORD_BRIDGE ?? '').trim().replace(/\/+$/, '');
+const DISCORD_NO_BRIDGE = 'This server has no Discord bridge set up. Ask its administrator to connect one.';
 
 (function () {
     window.CList.publishers['Discord'] = {
@@ -82,6 +84,7 @@ const DISCORD_BRIDGE_URL = 'https://discord.mooc.ca';
             window.CList.serviceAccess?.capture('Discord').assert();
             options.assertCurrent?.();
             if (!accountData.channel) throw new Error('This Discord account has no channel configured.');
+            if (!DISCORD_BRIDGE_URL) throw new Error(DISCORD_NO_BRIDGE);
             const resp = await fetch(`${DISCORD_BRIDGE_URL}/send`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...kvstoreAuthHeader() },

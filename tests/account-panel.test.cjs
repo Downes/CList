@@ -14,13 +14,20 @@ const changeTitle = (root, value) => {
 };
 
 test('Discussions appears in New Account and opens its actual generic form without writing',async()=>{
-    const f=fixture({panel:true});f.load('discussions-account.js');
+    const f=fixture({panel:true});f.cList.defaults={DISCUSSIONS:'https://directory.invalid'};f.load('discussions-account.js');
     const root=f.ctx.kvstoreAccountsPanel();await f.flush();await root.querySelector('#add-account-btn').click();
     const choice=root.querySelectorAll('button').find(button=>button.textContent.endsWith('Room directory'));
     assert.ok(choice,'Discussions choice');await choice.click();
     assert.equal(root.querySelector('#sharedForm').style.display,'block');
     assert.ok(root.textContent.includes('Room directory URL'));
     assert.equal(root.querySelector('#permissionsInput').value,'d');assert.equal(f.writes.length,0);assert.deepEqual(f.errors,[]);
+});
+
+test('a service whose server address is blank in Admin is left out of New Account',async()=>{
+    const f=fixture({panel:true});f.cList.defaults={DISCUSSIONS:''};f.load('discussions-account.js');
+    const root=f.ctx.kvstoreAccountsPanel();await f.flush();await root.querySelector('#add-account-btn').click();
+    assert.equal(root.querySelectorAll('button').some(button=>button.textContent.endsWith('Room directory')),false);
+    assert.equal(f.writes.length,0);assert.deepEqual(f.errors,[]);
 });
 
 test('ORCID appears in the real New Account picker and saves through the shared encrypted path',async()=>{

@@ -4,7 +4,7 @@ window.CList.schemas = window.CList.schemas || {};
 window.CList.accountHooks = window.CList.accountHooks || {};
 window.CList.schemas.PWS = {
     type:'PWS', instanceFromKey:true,
-    kvKey:{label:'Space URL',placeholder:'https://pws.mooc.ca/space/<id>/'},
+    kvKey:{label:'Space URL',placeholder:'https://pws.example.org/space/<id>/'},
     fields:[
         {key:'title',label:'Title',editable:true,inputType:'text',default:'My Web Space'},
         {key:'permissions',editable:false,inputType:'hidden',default:''},

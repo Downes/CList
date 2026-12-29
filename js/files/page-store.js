@@ -40,6 +40,7 @@ window.CList = window.CList || {};
             contentType: record.contentType,
             createdAt: record.createdAt,
             updatedAt: record.updatedAt,
+            owner: record.owner ?? null,
         };
     }
 
@@ -101,6 +102,8 @@ window.CList = window.CList || {};
                         sourceId: page.sourceId ?? null,
                         references: Array.isArray(page.references) ? page.references : [],
                         publications: Array.isArray(page.publications) ? page.publications : [],
+                        // Which local session made it; browsers share storage between accounts.
+                        owner: page.owner ?? null,
                     };
                     return { write: 'put', record, result: record };
                 }
@@ -124,6 +127,8 @@ window.CList = window.CList || {};
                     sourceUri: page.sourceUri ?? existing.sourceUri,
                     sourceId: page.sourceId ?? existing.sourceId,
                     references: Array.isArray(page.references) ? page.references : existing.references,
+                    // An owner is never replaced; an unowned page is claimed by whoever saves it next.
+                    owner: existing.owner ?? page.owner ?? null,
                 };
                 return { write: 'put', record, result: record };
             });
@@ -280,6 +285,7 @@ window.CList = window.CList || {};
                         sourceId: record.sourceId ?? null,
                         references: Array.isArray(record.references) ? record.references : [],
                         publications: Array.isArray(record.publications) ? record.publications : [],
+                        owner: record.owner ?? null,
                     },
                 }));
 

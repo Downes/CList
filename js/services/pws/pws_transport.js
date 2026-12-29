@@ -1,7 +1,13 @@
 /// <reference path="../../core/clist-types.js" />
 // Native PWS v0.5 setup transport. No credentials in discovery or ordinary reads.
-const PWS_HOSTED_ORIGIN = 'https://pws.mooc.ca';
-const PWS_HOSTED_ISSUER = 'https://kvstore.mooc.ca';
+// This server's hosted PWS and the kvstore that issues its admin tokens, from defaults.js.
+// '' when blank or invalid, so every hosted-provisioning check fails closed.
+const PWS_HOSTED_ORIGIN = pwsDefaultOrigin('PWS');
+const PWS_HOSTED_ISSUER = pwsDefaultOrigin('KVSTORE');
+/** @param {string} key @returns {string} */
+function pwsDefaultOrigin(key) {
+    try { return new URL(String(window.CList.defaults?.[key] ?? '').trim()).origin; } catch { return ''; }
+}
 const PWS_SPACE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
 
 /** @param {string} value @returns {CListPwsSpaceLocator} */

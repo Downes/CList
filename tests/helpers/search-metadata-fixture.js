@@ -2,7 +2,7 @@
 function searchMetadataFixture() {
     const calls=[],errors=[],loads=[],busy=[],prompts=[];
     let options=[],change,token='token',registered=false,target={};
-    const C=window.CList={state:{username:'user'},config:{flaskSiteUrl:'store'},keys:{ACCESS_TOKEN:'token'},accounts:[],readers:{},ui:{}};
+    const C=window.CList={state:{username:'user'},config:{flaskSiteUrl:'store'},keys:{ACCESS_TOKEN:'token'},defaults:{PROXYP:'https://proxyp.mooc.ca'},accounts:[],readers:{},ui:{}};
     C.searchProviders=createSearchProviderCatalog();
     for(const key of ['google','duckduckgo','commons','oasis','openalex']) C.searchProviders.register({key,group:'search-'+key,label:key,requiresLogin:key==='google',requiresAccount:key==='google'});
     C.ui.isHandlerVisible=handler=>{

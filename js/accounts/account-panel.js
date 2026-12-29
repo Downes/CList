@@ -316,7 +316,8 @@ function kvstoreAccountsPanel(options = {}) {
         const local = window.CList.isLocalMode?.();
         const types = ['Mastodon', 'Bluesky', 'WordPress', 'Blogger', 'Etherpad', 'Collab', 'AI', 'Proxyp', 'Annotate', 'Hypothesis', 'ORCID', 'gRSShopper', 'JSONBin', 'Gist', '0x0', 'CListBin', 'PWS', 'Dropbox', 'Discord', 'Discussions', 'LOCALRSS', 'Calendar', 'Survey'];
         for (const type of types.filter(type => (!local || (type !== 'Collab' && type !== 'Annotate'))
-            && (!window.CList.serviceAccess || window.CList.serviceAccess.capture(type).current()))) {
+            && (!window.CList.serviceAccess || window.CList.serviceAccess.capture(type).current())
+            && (!window.CList.serviceCatalog?.offered || window.CList.serviceCatalog.offered(type)))) {
             const button = document.createElement('button'); button.className = 'btn-small account-button';
             button.onclick = () => selectAccountType(type); button.appendChild(typePickerIcon(type));
             const label = document.createElement('span'); label.textContent = window.CList.serviceCatalog?.getAccountType(type)?.label || type;

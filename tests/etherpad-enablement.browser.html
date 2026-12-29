@@ -1,14 +1,14 @@
 <!doctype html>
 <meta charset="utf-8"><title>Etherpad enablement checks</title>
 <pre id="result">Running checks…</pre>
-<script>window.CList={state:{},config:{},ui:{},readers:{}};const editorHandlers={};</script>
+<script>window.CList={state:{},config:{},ui:{},readers:{},defaults:{PROXYP:'https://proxyp.mooc.ca'}};const editorHandlers={};</script>
 <script src="../js/core/session-source.js?v=2026-12-13.12"></script>
 <script src="../js/core/utilities.js?v=2026-12-13.12"></script>
 <script src="../js/core/feature-plan.js?v=2026-12-11.2"></script>
 <script src="../js/core/feature-loader.js?v=2026-12-11.2"></script>
 <script src="../js/core/script-loading.js?v=2026-12-13.13"></script>
 <script src="../js/core/app-startup.js?v=2026-12-14.3"></script>
-<script src="../js/core/service-catalog.js?v=2026-12-11.2"></script>
+<script src="../js/core/service-catalog.js?v=2026-12-29.1"></script>
 <script src="../js/accounts/service-preferences-state.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/service-preferences-workflow.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/account-state.js?v=2026-12-11.2"></script>
@@ -17,20 +17,20 @@
 <script src="../js/accounts/service-preferences.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/service-preferences-view.js?v=2026-12-11.2"></script>
 <script src="../js/editors/editor-state.js?v=2026-12-11.2"></script>
-<script src="../js/editors/editor-switch.js?v=2026-12-11.2"></script>
+<script src="../js/editors/editor-switch.js?v=2026-12-29.1"></script>
 <script src="helpers/startup-foundation-fixture.js?v=2026-12-11.2"></script>
 <script src="helpers/service-settings-fixture.js?v=2026-12-11.2"></script>
 <script src="helpers/discord-loading-fixture.js?v=2026-12-11.2"></script>
 <script src="../js/services/etherpad/etherpad_entry.js?v=2026-12-11.2"></script>
 <script src="helpers/etherpad-enablement-fixture.js?v=2026-12-11.2"></script>
-<script src="../js/services/etherpad/etherpad_requests.js?v=2026-12-11.2"></script>
-<script src="../js/services/etherpad/etherpad_document_requests.js?v=2026-12-11.2"></script>
+<script src="../js/services/etherpad/etherpad_requests.js?v=2026-12-29.1"></script>
+<script src="../js/services/etherpad/etherpad_document_requests.js?v=2026-12-29.1"></script>
 <script src="../js/services/etherpad/etherpad_document_workflow.js?v=2026-12-11.2"></script>
 <script src="../js/services/etherpad/etherpad_document.js?v=2026-12-11.2"></script>
 <script src="../js/services/etherpad/etherpad_document_view.js?v=2026-12-11.2"></script>
 <script src="../js/services/etherpad/etherpad_connection.js?v=2026-12-11.2"></script>
 <script src="../js/services/etherpad/etherpad_connection_view.js?v=2026-12-11.2"></script>
-<script src="../js/services/etherpad/etherpad.js?v=2026-12-11.2"></script>
+<script src="../js/services/etherpad/etherpad.js?v=2026-12-29.1"></script>
 <script>
 (async()=>{const result=document.getElementById('result');let count=0;
 try{for(const [name,run] of etherpadEnablementCases){result.textContent='Checking: '+name;await run((value,message)=>{if(!value)throw Error(name+': '+message);count++;});}result.textContent='PASS: '+count+' checks';}

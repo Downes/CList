@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 function fixture() {
-    const calls = [], CList = { schemas: {}, readers: {}, publishers: {} };
+    const calls = [], CList = { schemas: {}, readers: {}, publishers: {}, defaults: { DISCORD_BRIDGE: 'https://discord.mooc.ca' } };
     const ctx = vm.createContext({ window: { CList }, structuredClone,
         kvstoreAuthHeader: () => ({ Authorization: 'Bearer captured-token' }),
         removeHtml: content => content.replace(/<[^>]*>/g, ''),

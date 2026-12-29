@@ -105,7 +105,7 @@ function createDidManagementView() {
             </details>
             <div style="margin:0.6em 0;">
                 <label>Other account's server URL</label>
-                <input type="text" id="prove-other-url" placeholder="https://kvstore.downes.ca"
+                <input type="text" id="prove-other-url" placeholder="https://kvstore.example.org"
                     style="width:100%; box-sizing:border-box; padding:0.35em 0.5em; font-size:0.9em; border:1px solid #ccc; border-radius:4px;">
             </div>
             <div style="margin:0.6em 0;">
@@ -125,7 +125,7 @@ function createDidManagementView() {
             <details class="did-help">
                 <summary>What is this?</summary>
                 <p>Move your accounts and DID identity to a different Account Server. All your credentials are exported, re-encrypted with your new server's key, and uploaded securely. Your old account is not deleted — both will exist until you delete the old one.</p>
-                <p><strong>Note:</strong> The destination server must allow connections from this app's origin. Any kvstore server configured to accept requests from <code>clist.mooc.ca</code> will work.</p>
+                <p><strong>Note:</strong> The destination server must allow connections from this app's origin. Any kvstore server configured to accept requests from this app's address will work.</p>
             </details>
 
             <button class="btn btn-small" id="migrate-open-btn">Open migration tools</button>

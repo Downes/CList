@@ -28,12 +28,7 @@ window.CList.schemas['Discussions'] = {
             "instance": {
                 "label": "Instance or server URL",
                 "placeholder": "https://your-server.example",
-                "suggestions": [
-                    {
-                        "label": "https://discussions.mooc.ca",
-                        "value": "https://discussions.mooc.ca"
-                    }
-                ]
+                "suggestions": []
             }
         },
         fields: [
@@ -54,7 +49,7 @@ window.CList.schemas['Discussions'] = {
     },
     type: 'Discussions',
     instanceFromKey: true,
-    kvKey: { label: 'Room directory URL', placeholder: 'https://discussions.mooc.ca' },
+    kvKey: { label: 'Room directory URL', placeholder: 'https://discussions.example.org' },
     fields: [
         { key: 'title',       label: 'Server name', editable: true, inputType: 'text', placeholder: 'My room directory', default: '' },
         { key: 'permissions', label: 'Permissions', editable: true, inputType: 'text', placeholder: 'd',                     default: 'd' },

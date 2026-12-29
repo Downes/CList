@@ -9,7 +9,10 @@ async function requestOasisSearch(query,start,{fetch,signal,headers}) {
 
     const url = new URL('http://oasis.geneseo.edu/basic_search.php'); url.searchParams.set('search_query',query);
     if (start) url.searchParams.set('start',String(start));
-    const response = await fetch('https://proxyp.mooc.ca',{method:'POST',signal,
+    // OASIS has no CORS, so searches go through this server's Proxyp service.
+    const proxy = String(window.CList.defaults?.PROXYP ?? '').trim().replace(/\/+$/,'');
+    if (!proxy) throw new Error('This server has no Proxyp service set up, which OASIS search needs. Ask its administrator to connect one.');
+    const response = await fetch(proxy,{method:'POST',signal,
         headers:{'Content-Type':'application/x-www-form-urlencoded',...headers},body:new URLSearchParams({url:url.toString()})});
     if (!response.ok) throw new Error(`OASIS returned HTTP ${response.status}.`);
     const text = await response.text(); return text;

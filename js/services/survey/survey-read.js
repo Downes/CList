@@ -252,7 +252,7 @@ function surveyOpenLinkDialog() {
     const input = document.createElement('input');
     input.type = 'url';
     input.className = 'input-field';
-    input.placeholder = 'https://survey.mooc.ca/s/\u2026';
+    input.placeholder = 'https://survey.example.org/s/\u2026';
     label.appendChild(input);
     const error = document.createElement('p');
     error.className = 'error-message';
@@ -262,7 +262,7 @@ function surveyOpenLinkDialog() {
         { label: 'Open', onClick: close => {
             const link = parseSurveyLink(input.value);
             if (!link) {
-                error.textContent = 'That is not a survey address. Survey addresses look like https://survey.mooc.ca/s/ followed by the survey\u2019s id.';
+                error.textContent = 'That is not a survey address. Survey addresses look like https://survey.example.org/s/ followed by the survey\u2019s id.';
                 error.style.display = 'block';
                 return;
             }

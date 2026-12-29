@@ -2,6 +2,7 @@
 async function requestDiscordMessages(channel, headers, signal, fetcher) {
     window.CList.serviceAccess?.capture('Discord').assert();
     if (!channel) return [];
+    if (!DISCORD_BRIDGE_URL) throw new Error(DISCORD_NO_BRIDGE);
     const response = await fetcher(`${DISCORD_BRIDGE_URL}/messages?channel=${encodeURIComponent(channel)}`, { headers, signal });
     if (!response.ok) throw new Error(`Bridge request failed: HTTP ${response.status}`);
     const data = await response.json();

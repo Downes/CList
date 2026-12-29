@@ -60,7 +60,7 @@ function mountMigrationControls(root) {
             <div id="migrate-step-1">
                 <div style="margin:0.6em 0;">
                     <label>Destination server URL</label>
-                    <input type="text" id="migrate-new-url" value="https://kvstore.mooc.ca"
+                    <input type="text" id="migrate-new-url" placeholder="https://kvstore.example.org"
                         style="width:100%; box-sizing:border-box; padding:0.35em 0.5em; font-size:0.9em; border:1px solid #ccc; border-radius:4px;">
                 </div>
                 <div style="margin:0.6em 0;">

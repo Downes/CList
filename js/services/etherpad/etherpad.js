@@ -62,13 +62,14 @@ window.CList.schemas['Etherpad'] = {
     fields: [
         { key: 'title',       label: 'Title',           editable: true, inputType: 'text', placeholder: 'My Etherpad',                                default: '' },
         { key: 'permissions', label: 'Permissions',     editable: true, inputType: 'text', placeholder: 'e',                                          default: 'e' },
-        { key: 'id',          label: 'Proxy Server URL',editable: true, inputType: 'text', placeholder: 'https://www.downes.ca/cgi-bin/proxyp.cgi',   default: '' },
+        { key: 'id',          label: 'Proxy Server URL',editable: true, inputType: 'text', placeholder: 'https://proxyp.example.org',                 default: '' },
     ]
 };
 // 
 
 
-const proxyUrl = 'https://proxyp.mooc.ca';
+// This server's Proxyp (defaults.js PROXYP); '' when none, which the request functions refuse.
+const proxyUrl = String(window.CList.defaults?.PROXYP ?? '').trim().replace(/\/+$/, '');
 
 // The specific Etherpad account (parsed kvstore entry) currently active in the editor,
 // set by the handler's initialize() and used by callEtherpadApi() — so API calls target

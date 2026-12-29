@@ -13,4 +13,6 @@ window.CList.defaults = {
     PROXYP: "https://proxyp.mooc.ca",
     PWS: "https://pws.mooc.ca",
     SERVER_STATUS: "https://status.mooc.ca",
+    LATEX_COMPILE: "https://texcompile.mooc.ca",
+    DISCORD_BRIDGE: "https://discord.mooc.ca",
 };

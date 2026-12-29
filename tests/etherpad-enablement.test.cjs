@@ -2,7 +2,7 @@ const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {menuShellDocument}=require('./helpers/menu-shell-dom.cjs');
 class XmlParser {parseFromString(){return {documentElement:{localName:'opml'},querySelector:()=>null};}}
-const context=vm.createContext({document:menuShellDocument(),DOMParser:XmlParser,structuredClone,URL,URLSearchParams,AbortSignal,Blob,FormData,console:{error(){}},window:{CList:{state:{},config:{},ui:{},readers:{},defaults:{LOCALRSS:'https://public.invalid'}},addEventListener(){}}});
+const context=vm.createContext({document:menuShellDocument(),DOMParser:XmlParser,structuredClone,URL,URLSearchParams,AbortSignal,Blob,FormData,console:{error(){}},window:{CList:{state:{},config:{},ui:{},readers:{},defaults:{LOCALRSS:'https://public.invalid',PROXYP:'https://proxyp.mooc.ca'}},addEventListener(){}}});
 const files=['session-source','utilities','feature-plan','feature-loader','app-startup','service-catalog','service-preferences-state','service-preferences-workflow','account-state','session-lifecycle-workflow','session-lifecycle','service-preferences','service-preferences-view','editor-state','editor-switch'];
 context.editorHandlers={};
 for(const name of files)vm.runInContext(fs.readFileSync(scriptPath(name + '.js'),'utf8'),context);

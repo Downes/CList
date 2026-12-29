@@ -6,10 +6,10 @@
 <p>Real Collab setup workflow/controller/view/factory, registration transport and shared account persistence/recovery. HTTP, cookie sessions, KV/encryption/keys and panel effects mocked; no external requests or real writes. Live registration, real crypto, WebSocket/editor connections and full account-panel integration not exercised. Test 2026-11-23.11.</p>
 <pre id="result">Checking…</pre>
 <script>
-window.CList={state:{},config:{}};
+window.CList={state:{},config:{},defaults:{COLLAB:'https://collab.mooc.ca'}};
 window.fetch=()=>Promise.reject(new Error('Unexpected external request'));
 </script>
-<script src="../js/core/service-catalog.js?v=2026-12-11.2"></script>
+<script src="../js/core/service-catalog.js?v=2026-12-29.1"></script>
 <script src="../js/accounts/service-preferences-state.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/service-preferences-workflow.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/account-state.js?v=2026-12-11.2"></script>
@@ -23,8 +23,8 @@ window.fetch=()=>Promise.reject(new Error('Unexpected external request'));
 <script src="../js/services/collab/collab_setup_workflow.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/account-registration-setup.js?v=2026-12-11.2"></script>
 <script src="../js/services/collab/collab_setup.js?v=2026-12-11.2"></script>
-<script src="../js/services/collab/collab_setup_view.js?v=2026-12-11.2"></script>
-<script src="../js/services/collab/collab_account.js?v=2026-12-11.2"></script>
+<script src="../js/services/collab/collab_setup_view.js?v=2026-12-29.1"></script>
+<script src="../js/services/collab/collab_account.js?v=2026-12-29.1"></script>
 <script src="helpers/oauth-account-fixture.js?v=2026-12-11.2"></script>
 <script src="helpers/collab-setup-fixture.js?v=2026-12-11.2"></script>
 <script>

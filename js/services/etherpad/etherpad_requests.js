@@ -1,6 +1,9 @@
 // Explicit read-only connection discovery. Legacy document operations remain in etherpad.js.
+// Etherpad calls go through this server's Proxyp; shared with etherpad_document_requests.js.
+const ETHERPAD_NO_PROXY = 'This server has no Proxyp service set up, which Etherpad needs. Ask its administrator to connect one.';
 async function readEtherpadPads(target, deps) {
     if (typeof window !== 'undefined') window.CList?.serviceAccess?.capture('Etherpad').assert();
+    if (!target.proxy) throw new Error(ETHERPAD_NO_PROXY);
 
     const response = await deps.fetch(target.proxy, {
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...target.headers },

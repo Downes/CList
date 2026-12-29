@@ -241,9 +241,17 @@ passes back the `revision` it last read:
     url:         string,
     publishedAt: string,   // ISO 8601
     revision:    number,   // the page's stored revision at the moment of publishing
-  }>
+  }>,
+  owner: { storeUrl: string, username: string } | null  // local session that made it
 }
 ```
+
+**`owner`** (added 2026-12-29). Browser storage is shared by every account on a computer, so a
+page may record which session made it (`username` is `''` when signed out). Set on create, never
+replaced; an ownerless page (older records, or callers that don't pass one) is claimed by the next
+save that supplies one. Imports keep it. `list()` summaries include it. Used today only by Slides
+recovery copies, which are offered only to their owner, with ownerless ones listed under "Older
+copies (creator unknown)". It prevents confusion between accounts; it is not access control.
 
 **`recordPublication(id, { service, accountId, url })`.** Annotates an
 existing page with its publication status; does not create a page. Entries in `publications` are

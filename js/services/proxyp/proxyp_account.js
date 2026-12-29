@@ -27,12 +27,7 @@ window.CList.schemas['Proxyp'] = {
             "instance": {
                 "label": "Instance or server URL",
                 "placeholder": "https://your-server.example",
-                "suggestions": [
-                    {
-                        "label": "https://proxyp.mooc.ca",
-                        "value": "https://proxyp.mooc.ca"
-                    }
-                ]
+                "suggestions": []
             }
         },
         fields: [
@@ -53,7 +48,7 @@ window.CList.schemas['Proxyp'] = {
     },
     type: 'Proxyp',
     instanceFromKey: true,
-    kvKey: { label: 'Proxy URL', placeholder: 'https://proxyp.mooc.ca' },
+    kvKey: { label: 'Proxy URL', placeholder: 'https://proxyp.example.org' },
     fields: [
         { key: 'title',       label: 'Title',       editable: true, inputType: 'text', placeholder: 'My Proxy', default: '' },
         { key: 'permissions', label: 'Permissions', editable: true, inputType: 'text', placeholder: 'p',        default: 'p' },

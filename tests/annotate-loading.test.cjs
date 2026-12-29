@@ -2,7 +2,7 @@ const {scriptPath}=require('./helpers/script-paths.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element}=require('./helpers/account-fixture.cjs');const body=new Element('body');
 const document={body,getElementById:()=>null,createElement(tag){const node=new Element(tag);Object.defineProperty(node,'isConnected',{get(){return !!this.parentNode?.isConnected;}});return node;}};
-const context=vm.createContext({URL,history:{pushState(){}},window:{CList:{ui:{},readers:{}},addEventListener(){}},document,structuredClone,AbortController,setTimeout:()=>0,escapeHtml:value=>String(value),console:{error(){}}});
+const context=vm.createContext({URL,history:{pushState(){}},window:{CList:{ui:{},readers:{},defaults:{ANNOTATIONS:'https://annotations.invalid',DISCORD_BRIDGE:'https://discord.invalid'}},addEventListener(){}},document,structuredClone,AbortController,setTimeout:()=>0,escapeHtml:value=>String(value),console:{error(){}}});
 for(const file of ['feature-plan','feature-loader','app-startup','service-catalog','service-preferences-state','service-preferences-workflow','account-state','session-lifecycle-workflow','session-lifecycle','oauth_callback','account-reauthorization','account-form','account-panel','reader-state','reader'])vm.runInContext(fs.readFileSync(scriptPath(file + '.js'),'utf8'),context,{filename:file+'.js'});
 for(const file of ['startup-foundation','discord-loading','annotate-loading'])vm.runInContext(fs.readFileSync('tests/helpers/'+file+'-fixture.js','utf8'),context);
 let count=0;

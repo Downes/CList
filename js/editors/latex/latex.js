@@ -35,7 +35,6 @@
 ;(function () {
 
     const COLLAB_WS_URL = window.CList.defaults.COLLAB.replace(/^http/, 'ws')
-    const COMPILE_URL   = 'https://texcompile.mooc.ca/compile'
 
     // --- Minimal styles, injected once ---
 
@@ -220,7 +219,7 @@
         return controlsController ||= createLatexControlsController({
             capture: captureControlSource, current: controlSourceCurrent,
             state: value => { window.CList.state.latexControls = value },
-            compile: source => compileLatexSource({ url: COMPILE_URL, token: source.token, source: source.text, project: source.project ? deps.buildCompileSnapshot(source.project) : undefined }, { fetch: source.fetch }),
+            compile: source => compileLatexSource({ url: latexCompileUrl(window.CList.defaults), token: source.token, source: source.text, project: source.project ? deps.buildCompileSnapshot(source.project) : undefined }, { fetch: source.fetch }),
             url: blob => URL.createObjectURL(blob), revoke: url => URL.revokeObjectURL(url),
             link: (source, mode) => getRealtimeDocShareLink(source.wsUrl, source.docId, mode),
             copy: (link, isCurrent) => copyToClipboard(link, { successMsg: 'Link copied.', failMsg: 'Could not copy link — select it and copy manually.', isCurrent }),

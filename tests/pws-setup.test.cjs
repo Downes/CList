@@ -11,7 +11,7 @@ async function fixture(accountKey){
     const key=accountKey??await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
     const rows=new Map(), spaces=new Map(), calls=[], writes=[];
     let enabled=true,token='admin-session',postOutcome=201;
-    const CList={config:{flaskSiteUrl:issuer},state:{username:'alice',authEpoch:1},keys:{USERNAME:'user',ACCESS_TOKEN:'token'},
+    const CList={config:{flaskSiteUrl:issuer},defaults:{PWS:origin,KVSTORE:issuer},state:{username:'alice',authEpoch:1},keys:{USERNAME:'user',ACCESS_TOKEN:'token'},
         serviceAccess:{capture:()=>({current:()=>enabled})},storage:{mode:'remote',kv:{
             list:async()=>[...rows].map(([key,value])=>({key,value})),
             get:async name=>rows.has(name)?{key:name,value:rows.get(name)}:null,

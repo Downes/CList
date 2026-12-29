@@ -32,12 +32,7 @@ window.CList.schemas['Survey'] = {
             "instance": {
                 "label": "Instance or server URL",
                 "placeholder": "https://your-server.example",
-                "suggestions": [
-                    {
-                        "label": "https://survey.mooc.ca",
-                        "value": "https://survey.mooc.ca"
-                    }
-                ]
+                "suggestions": []
             }
         },
         fields: [
@@ -58,7 +53,7 @@ window.CList.schemas['Survey'] = {
     },
     type: 'Survey',
     instanceFromKey: true,
-    kvKey: { label: 'Instance URL', placeholder: 'https://survey.mooc.ca' },
+    kvKey: { label: 'Instance URL', placeholder: 'https://survey.example.org' },
     fields: [
         { key: 'title',       label: 'Label',       editable: true, inputType: 'text', placeholder: 'My Survey', default: '' },
         // 'e' (editors.js) only gates account-bound editors (requiresAccount:true); Survey's

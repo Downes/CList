@@ -3,7 +3,7 @@ function createCollabSetupView(container) {
     const root = document.createElement('div'); container.appendChild(root);
     const title = document.createElement('h3'); title.textContent = 'Add Collab Server'; root.appendChild(title);
     const label = document.createElement('label'); label.textContent = 'WebSocket URL'; label.setAttribute('for', 'collab-ws-input'); root.appendChild(label);
-    const input = document.createElement('input'); input.id = 'collab-ws-input'; input.type = 'text'; input.value = 'wss://collab.mooc.ca'; input.placeholder = input.value; root.appendChild(input);
+    const input = document.createElement('input'); input.id = 'collab-ws-input'; input.type = 'text'; input.value = String(window.CList.defaults?.COLLAB ?? '').trim().replace(/^http/, 'ws'); input.placeholder = 'wss://collab.example.org'; root.appendChild(input);
     function button(parent, id, text, secondary = false) { const node = document.createElement('button'); node.id = id; node.className = 'btn-small' + (secondary ? ' btn-secondary' : ''); node.textContent = text; parent.appendChild(node); return node; }
     const connect = button(root, 'collab-connect-btn', 'Connect & Register'), back = button(root, 'collab-back-btn', 'Back', true);
     const feedback = document.createElement('div'); feedback.id = 'collab-register-status'; feedback.setAttribute('role', 'status'); root.appendChild(feedback);

@@ -1,6 +1,8 @@
-const DISCORD_SETUP_SERVER = 'https://discord.mooc.ca';
+// Same bridge as discord.js (defaults.js DISCORD_BRIDGE); '' when this server has none.
+const DISCORD_SETUP_SERVER = String(window.CList.defaults?.DISCORD_BRIDGE ?? '').trim().replace(/\/+$/, '');
 async function discordSetupResponse(path, options, fetcher) {
     window.CList.serviceAccess?.capture('Discord').assert();
+    if (!DISCORD_SETUP_SERVER) throw new Error('This server has no Discord bridge set up. Ask its administrator to connect one.');
     let response;
     try { response = await fetcher(DISCORD_SETUP_SERVER + path, options); }
     catch (_) { throw new Error('Discord relay request could not be confirmed.'); }

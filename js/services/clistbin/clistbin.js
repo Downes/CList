@@ -28,12 +28,7 @@ window.CList.schemas['CListBin'] = {
             "instance": {
                 "label": "Instance or server URL",
                 "placeholder": "https://your-server.example",
-                "suggestions": [
-                    {
-                        "label": "https://pastebin.mooc.ca",
-                        "value": "https://pastebin.mooc.ca"
-                    }
-                ]
+                "suggestions": []
             }
         },
         fields: [
@@ -54,7 +49,7 @@ window.CList.schemas['CListBin'] = {
     },
     type: 'CListBin',
     instanceFromKey: true,
-    kvKey: { label: 'Instance URL', placeholder: 'https://pastebin.mooc.ca' },
+    kvKey: { label: 'Instance URL', placeholder: 'https://pastebin.example.org' },
     fields: [
         { key: 'title',       label: 'Label',       editable: true, inputType: 'text', placeholder: 'My CListBin', default: '' },
         { key: 'permissions', label: 'Permissions', editable: true, inputType: 'text', placeholder: 'b',           default: 'b' },

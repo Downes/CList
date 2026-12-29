@@ -347,11 +347,13 @@
 /**
  * Trusted recognition metadata, independent of runtime schemas/permissions.
  * Contains no credentials, service URLs or executable handlers.
- * @typedef {{type:string,label:string,icon:string,readerGroup?:string}} CListAccountTypeDescriptor
+ * defaultsKey names the window.CList.defaults address a type needs; blank there means not offered.
+ * @typedef {{type:string,label:string,icon:string,readerGroup?:string,defaultsKey?:string}} CListAccountTypeDescriptor
  */
 
 /** Trusted local editor discovery; contains no executable handler, account or content.
- * @typedef {{key:string,group:string,label:string,icon:string,contentTypes:ReadonlyArray<string>,requiresRegistration:boolean}} CListEditorFeatureDescriptor */
+ * requiresDefaults lists window.CList.defaults addresses it needs; any blank one hides it.
+ * @typedef {{key:string,group:string,label:string,icon:string,contentTypes:ReadonlyArray<string>,requiresRegistration:boolean,requiresDefaults?:ReadonlyArray<string>}} CListEditorFeatureDescriptor */
 /** @typedef {Object} CListEditorFeatureCatalog
  * @property {function(CListEditorFeatureDescriptor):CListEditorFeatureDescriptor} register
  * @property {function(string):(CListEditorFeatureDescriptor|null)} get
@@ -372,6 +374,7 @@
  * @property {function(CListAccountTypeDescriptor):CListAccountTypeDescriptor} registerAccountType
  * @property {function(*):(CListAccountTypeDescriptor|null)} getAccountType
  * @property {function():CListAccountTypeDescriptor[]} listAccountTypes
+ * @property {function(*):boolean} offered
  */
 
 /**

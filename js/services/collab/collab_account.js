@@ -29,12 +29,7 @@ window.CList.schemas['Collab'] = {
             "instance": {
                 "label": "Instance or server URL",
                 "placeholder": "https://your-server.example",
-                "suggestions": [
-                    {
-                        "label": "https://collab.mooc.ca",
-                        "value": "https://collab.mooc.ca"
-                    }
-                ]
+                "suggestions": []
             }
         },
         fields: [
@@ -56,7 +51,7 @@ window.CList.schemas['Collab'] = {
     },
     type: 'Collab',
     instanceFromKey: true,
-    kvKey: { label: 'WebSocket URL', placeholder: 'wss://collab.mooc.ca' },
+    kvKey: { label: 'WebSocket URL', placeholder: 'wss://collab.example.org' },
     fields: [
         { key: 'title',       label: 'Server name', editable: true, inputType: 'text', placeholder: 'My Collab Server', default: '' },
         { key: 'permissions', label: 'Permissions', editable: true, inputType: 'text', placeholder: 'e',                default: 'e' },

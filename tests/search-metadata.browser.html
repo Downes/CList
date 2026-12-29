@@ -7,7 +7,7 @@
 <script src="../js/search/search-provider-catalog.js?v=2026-12-14.2"></script>
 <script src="../js/search/find-state.js?v=2026-12-11.2"></script>
 <script src="../js/search/find.js?v=2026-12-14.3"></script>
-<script src="helpers/search-metadata-fixture.js?v=2026-12-11.2"></script>
+<script src="helpers/search-metadata-fixture.js?v=2026-12-29.1"></script>
 <script>
 (async()=>{const result=document.getElementById('result');let count=0;try{
 for(const [name,run] of searchMetadataCases){let timer;try{await Promise.race([run((value,message)=>{if(!value)throw Error(name+': '+message);count++;}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(name+': timed out')),5000);})]);}finally{clearTimeout(timer);}}

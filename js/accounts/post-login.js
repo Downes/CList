@@ -75,14 +75,14 @@ async function finishAuthSetup(attempt,panel) {
 function clistbinSetupAccount(defaults) {
     if (!defaults.PASTEBIN) return null;
     const key=defaults.PASTEBIN;
-    return {key,label:'CListBin',data:{type:'CListBin',instance:key,title:'pastebin.mooc.ca',permissions:'b'}};
+    return {key,label:'CListBin',data:{type:'CListBin',instance:key,title:key.replace('https://',''),permissions:'b'}};
 }
 
 // Captured default used by post-login setup; the generic workflow owns receipts/storage.
 function collabSetupAccount(defaults) {
     if (!defaults.COLLAB) return null;
     const base=defaults.COLLAB;const key=base.replace(/^http/,'ws');
-    return {key,label:'Collaborative editor',registerUrl:base.replace(/\/$/,'')+'/api/register',data:{type:'Collab',instance:key,title:'collab.mooc.ca',permissions:'e'}};
+    return {key,label:'Collaborative editor',registerUrl:base.replace(/\/$/,'')+'/api/register',data:{type:'Collab',instance:key,title:base.replace('https://',''),permissions:'e'}};
 }
 
 function annotationSetupAccount(defaults) {
@@ -95,12 +95,12 @@ function annotationSetupAccount(defaults) {
 function discussionsSetupAccount(defaults) {
     if (!defaults.DISCUSSIONS) return null;
     const key=defaults.DISCUSSIONS;
-    return {key,label:'Room directory',data:{type:'Discussions',instance:key,title:'discussions.mooc.ca',permissions:'d'}};
+    return {key,label:'Room directory',data:{type:'Discussions',instance:key,title:key.replace('https://',''),permissions:'d'}};
 }
 
 // No registerUrl: Proxyp is a connection setting, not a remote account.
 function proxypSetupAccount(defaults) {
     if (!defaults.PROXYP) return null;
     const key=defaults.PROXYP;
-    return {key,label:'Proxyp',data:{type:'Proxyp',instance:key,title:'proxyp.mooc.ca',permissions:'p'}};
+    return {key,label:'Proxyp',data:{type:'Proxyp',instance:key,title:key.replace('https://',''),permissions:'p'}};
 }

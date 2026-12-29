@@ -74,6 +74,8 @@ function _populateBuiltInEditors(generation = _editorPickerGeneration) {
 // Explicit discovery-to-implementation bridge, through the existing shared loader.
 async function ensureEditorImplementation(key, current) {
     if (!current()) return false;
+    if (typeof editorFeatureOffered === 'function' && !editorFeatureOffered(window.CList.editorFeatures?.get(key)))
+        throw new Error('That editor is not offered on this server.');
     if (!editorHandlers[key]) {
         const metadata = window.CList.editorFeatures?.get(key);
         if (!metadata) throw new Error(`Editor '${key}' is not supported.`);

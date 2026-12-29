@@ -128,7 +128,7 @@
                 if(!isCurrent())throw new Error('The reading request expired.')
                 const session=readerSession()
                 if(!session.token)throw new Error('Log in to CList to export a PDF. You can still read the shared source.')
-                return compileLatexSource({url:'https://texcompile.mooc.ca/compile',token:session.token,
+                return compileLatexSource({url:typeof latexCompileUrl==='function'?latexCompileUrl(window.CList.defaults):null,token:session.token,
                     ...(typeof source==='string'?{source}:{project:source})},{fetch})
             }
             return {waitForSync:true,createReader:(element,{document:doc,current:owned,Y})=>{

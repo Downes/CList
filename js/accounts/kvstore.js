@@ -258,13 +258,18 @@ function kvstoreMePanel() {
     // App Settings is cosmetically hidden for non-admins — the real security boundary is
     // each app's own ADMIN_USERNAMES check server-side (see admin_settings.py).
     // The admin list comes from the paired kvstore (defaults.js); the built-in name is only a fallback.
-    const listedAdmins = window.CList.defaults?.ADMIN_USERNAMES;
-    const admins = Array.isArray(listedAdmins) ? listedAdmins : [window.CList.config.adminUsername];
-    if (!admins.includes(window.CList.state.username)) {
+    if (!clistListedAdmin()) {
         div.querySelectorAll('[data-admin-only="1"]').forEach(el => el.style.display = 'none');
     }
     return div;
 }
+// Display-only admin check (see the Admin entry above); servers enforce their own lists.
+function clistListedAdmin() {
+    const listedAdmins = window.CList.defaults?.ADMIN_USERNAMES;
+    const admins = Array.isArray(listedAdmins) ? listedAdmins : [window.CList.config.adminUsername];
+    return admins.includes(window.CList.state.username);
+}
+window.clistListedAdmin = clistListedAdmin;
 
 function playFollowing() {
     history.pushState({ panel: 'me' }, '');

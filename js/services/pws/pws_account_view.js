@@ -23,7 +23,7 @@ function pwsRenderAccountActions(context) {
             const before=field('_key').value, title=field('title').value;
             const current=()=>isCurrent()&&use.current()&&field('_key').value===before&&field('title').value===title;
             if (mode==='edit'&&context.isDirty()) {feedback.textContent='Save or discard the account changes before continuing.';return;}
-            if (label==='Create Space' && !window.confirm('Create this saved Space on pws.mooc.ca using your dedicated PWS identity?')) return;
+            if (label==='Create Space' && !window.confirm('Create this saved Space on '+pwsHostedHostLabel()+' using your dedicated PWS identity?')) return;
             const locks=['#submitBtn','#deleteBtn'].map(id=>root.querySelector(id)).filter(Boolean).map(node=>({node,disabled:node.disabled}));
             locks.forEach(({node})=>node.disabled=true);
             busy=true;buttons.forEach(b=>b.disabled=true);feedback.textContent='Working…';
@@ -61,3 +61,6 @@ function pwsRenderAccountActions(context) {
     }
     showState();
 }
+// Names this server's hosted PWS (Admin → KVStore) in prompts, not a fixed host.
+function pwsHostedHostLabel() { try { return new URL(String(window.CList.defaults?.PWS ?? '').trim()).host; } catch { return "this server's PWS"; } }
+window.pwsHostedHostLabel = pwsHostedHostLabel;

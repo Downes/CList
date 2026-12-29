@@ -25,7 +25,7 @@ function fixture() {
         URL, structuredClone, document: { getElementById: () => null }, console: { error() {} }, setTimeout: fn => timers.push(fn),
         window: { location: { origin: 'https://clist.test' }, CList: {
             config: { flaskSiteUrl: 'https://kv.test' }, keys: { SERVICE_TYPE_PREFERENCES:'clist:service-type-preferences', ACCESS_TOKEN: 'access_token' },
-            defaults: { ANNOTATIONS: 'https://anno.test' }, state: { username: 'stephen' },
+            defaults: { ANNOTATIONS: 'https://anno.test', DISCORD_BRIDGE: 'https://discord.test' }, state: { username: 'stephen' },
             storage: { kv: {
                 put: async (...args) => writes.push(args), get: async () => null,
                 add: async (...args) => writes.push(args),

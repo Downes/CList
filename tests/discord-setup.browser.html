@@ -5,8 +5,8 @@
 <h1>Discord account setup and channels</h1>
 <p>Real subscription/admin controllers, request modules, views, registry/edit decorator and shared account APIs. Relay HTTP, cookies/session, encrypted KV storage and reader/account-panel effects mocked. No external requests or real writes. Live Discord/relay, real encryption, full account-form and reader integration not exercised. Test 2026-11-23.12.</p>
 <pre id="result">Checking…</pre>
-<script>window.CList={state:{},config:{}};window.fetch=()=>Promise.reject(new Error('Unexpected external request'));</script>
-<script src="../js/core/service-catalog.js?v=2026-12-11.2"></script>
+<script>window.CList={state:{},config:{},defaults:{DISCORD_BRIDGE:'https://discord.mooc.ca'}};window.fetch=()=>Promise.reject(new Error('Unexpected external request'));</script>
+<script src="../js/core/service-catalog.js?v=2026-12-29.1"></script>
 <script src="../js/accounts/service-preferences-state.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/service-preferences-workflow.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/account-state.js?v=2026-12-11.2"></script>
@@ -15,7 +15,7 @@
 <script src="../js/accounts/oauth_account.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/oauth_account_view.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/oauth-client.js?v=2026-12-11.2"></script>
-<script src="../js/services/discord/discord_setup_requests.js?v=2026-12-11.2"></script>
+<script src="../js/services/discord/discord_setup_requests.js?v=2026-12-29.1"></script>
 <script src="../js/services/discord/discord_setup.js?v=2026-12-11.2"></script>
 <script src="../js/services/discord/discord_setup_view.js?v=2026-12-11.2"></script>
 <script src="../js/services/discord/discord_admin.js?v=2026-12-11.2"></script>

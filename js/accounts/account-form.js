@@ -223,7 +223,7 @@ function createAccountHelpView(type, content, newAccount=false) {
             help.appendChild(feedback);bindAccountHelpExport(link,help,feedback);
         }
     }
-    if (newAccount && definition.onboarding) help.appendChild(createAccountOnboardingView(definition.onboarding));
+    if (newAccount && definition.onboarding) help.appendChild(createAccountOnboardingView(definition.onboarding, accountGuideServerSuggestions(type)));
     for (const item of [...definition.fields, ...(newAccount?definition.create:definition.edit)]) {
         const p=document.createElement('p'),strong=document.createElement('strong');strong.textContent=item.label+': ';
         const text=document.createElement('span');text.textContent=item.text;p.append(strong,text);help.appendChild(p);
@@ -273,8 +273,16 @@ function resolveAccountGuideLink(link, instance) {
     if (base && url.origin!==new URL(base).origin) throw new Error('This service link must stay on the selected instance.');
     return url.href;
 }
+// Suggests this server's own address for the type (its catalogue defaultsKey, set in
+// Admin → KVStore) instead of a fixed host in the schema; none when that address is blank.
+function accountGuideServerSuggestions(type) {
+    const key=window.CList.serviceCatalog?.getAccountType?.(type)?.defaultsKey;
+    const url=key?String(window.CList.defaults?.[key]??'').trim():'';
+    return url?[{label:url,value:url}]:[];
+}
+window.accountGuideServerSuggestions = accountGuideServerSuggestions;
 let _accountGuideSequence=0;
-function createAccountOnboardingView(definition) {
+function createAccountOnboardingView(definition, serverSuggestions=[]) {
     const root=document.createElement('div'),targets=[];
     const copy=text=>text.replaceAll('{appOrigin}',typeof location==='undefined'?'this CList origin':location.origin);
     const stage=value=>{
@@ -306,9 +314,10 @@ function createAccountOnboardingView(definition) {
         const field=document.createElement('div'),label=document.createElement('label');input=document.createElement('input');
         input.type='text';input.inputMode='url';input.id='account-guide-instance-'+(++_accountGuideSequence);input.placeholder=definition.instance.placeholder;label.htmlFor=input.id;label.textContent=definition.instance.label;
         field.append(label,input);
-        if (definition.instance.suggestions?.length) {
+        const suggestions=[...serverSuggestions,...(definition.instance.suggestions||[]).filter(entry=>!serverSuggestions.some(own=>own.value===entry.value))];
+        if (suggestions.length) {
             const choices=document.createElement('datalist');choices.id=input.id+'-suggestions';input.setAttribute('list',choices.id);
-            for (const suggestion of definition.instance.suggestions) {const option=document.createElement('option');option.value=suggestion.value;option.label=suggestion.label;choices.appendChild(option);}field.appendChild(choices);
+            for (const suggestion of suggestions) {const option=document.createElement('option');option.value=suggestion.value;option.label=suggestion.label;choices.appendChild(option);}field.appendChild(choices);
         }
         use=document.createElement('button');use.type='button';use.className='btn-small btn-interior';use.textContent='Use this instance';
         feedback=document.createElement('p');feedback.hidden=true;feedback.setAttribute('role','status');

@@ -3,7 +3,8 @@ const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const vm = require('node:vm')
 
-function setup(records = []) {
+const me = { storeUrl: 'https://kvstore.test', username: 'alice' }
+function setup(records = [], session = { owner: me }) {
     class Element {
         children = []; events = {}; textContent = ''; className = ''
         append(...nodes) { nodes.forEach(node => { node.parent = this; this.children.push(node) }) }
@@ -39,12 +40,12 @@ function setup(records = []) {
         setTimeout: (callback, delay) => { timers.set(++timerId, { callback, delay }); return timerId }, clearTimeout: id => timers.delete(id) })
     vm.runInContext(readFileSync('js/editors/slides/slides-recovery.js', 'utf8').replace('export function', 'function'), context)
     controller = context.createSlideRecovery({ editor, store, report: value => reports.push(value), showError: value => errors.push(value),
-        showDialog: body => { choices = body; dialogOpen = true; return () => { dialogOpen = false } } })
+        showDialog: body => { choices = body; dialogOpen = true; return () => { dialogOpen = false } }, owner: () => session.owner })
     return { controller, store, editor, container, document, window, timers, reports, errors, writes, rows,
         edit(value) { state = value; controller.changed() }, state: () => state,
         choices: () => choices, dialogOpen: () => dialogOpen }
 }
-const recovery = { id: 'old', revision: 3, contentType: 'application/vnd.clist.slides-recovery+json', content: JSON.stringify({ update: 'recovered' }), updatedAt: '2026-11-10T12:00:00Z' }
+const recovery = { id: 'old', owner: me, revision: 3, contentType: 'application/vnd.clist.slides-recovery+json', content: JSON.stringify({ update: 'recovered' }), updatedAt: '2026-11-10T12:00:00Z' }
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
 test('debounces edits, bounds continuous editing, and saves complete snapshots and references', async () => {
@@ -176,4 +177,64 @@ test('recovery choices can be reopened from Load without inline messages', async
     await s.controller.show()
     assert.equal(s.dialogOpen(), false)
     assert.match(s.reports.at(-1), /No slide recovery copies/)
+})
+
+const text = node => node.textContent + node.children.map(text).join('')
+const rowsOf = choices => choices.children.filter(node => node.children.length)
+
+test('copies record their session; another account never sees them', async () => {
+    const s = setup(); await s.controller.start()
+    s.edit('mine'); await s.controller.flush()
+    assert.deepEqual(s.writes[0].owner, me)
+    const other = setup([...s.rows.values()], { owner: { storeUrl: 'https://kvstore.test', username: 'bob' } })
+    await other.controller.start()
+    assert.equal(other.dialogOpen(), false, 'no prompt for another account')
+    await other.controller.show()
+    assert.equal(other.dialogOpen(), false)
+    assert.match(other.reports.at(-1), /No slide recovery copies/)
+})
+
+test('ownerless copies are listed only from Load, under creator unknown', async () => {
+    const legacy = { ...recovery, id: 'legacy', owner: null }
+    const s = setup([legacy]); await s.controller.start()
+    assert.equal(s.dialogOpen(), false, 'startup does not offer copies of unknown origin')
+    await s.controller.show()
+    assert.equal(s.dialogOpen(), true)
+    assert.match(text(s.choices()), /creator unknown/)
+    rowsOf(s.choices())[0].children[2].events.click(); await settle()
+    assert.equal(s.rows.has('legacy'), false)
+    assert.doesNotMatch(text(s.choices()), /creator unknown/, 'heading goes with its last copy')
+    assert.equal(s.dialogOpen(), false)
+})
+
+test('own copies come first and the startup prompt still shows ownerless ones beneath', async () => {
+    const legacy = { ...recovery, id: 'legacy', owner: null }
+    const s = setup([legacy, recovery]); await s.controller.start()
+    assert.equal(s.dialogOpen(), true)
+    const nodes = s.choices().children
+    assert.equal(nodes.length, 3)
+    assert.match(text(nodes[1]), /creator unknown/)
+    nodes[0].children[2].events.click(); await settle()
+    assert.equal(s.rows.has('old'), false)
+    assert.equal(s.dialogOpen(), true, 'the ownerless copy remains')
+})
+
+test('a restored ownerless copy is saved as this session', async () => {
+    const legacy = { ...recovery, id: 'legacy', owner: null }
+    const s = setup([legacy]); await s.controller.show()
+    rowsOf(s.choices())[0].children[1].events.click(); await settle()
+    s.edit('claimed'); await s.controller.flush()
+    assert.equal(s.writes.at(-1).id, 'legacy')
+    assert.deepEqual(s.writes.at(-1).owner, me)
+})
+
+test('changing account mid-edit starts a new copy instead of adding to the old one', async () => {
+    const session = { owner: me }
+    const s = setup([], session); await s.controller.start()
+    s.edit('alice work'); await s.controller.flush()
+    session.owner = { storeUrl: 'https://kvstore.test', username: 'bob' }
+    s.edit('bob work'); await s.controller.flush()
+    assert.notEqual(s.writes[1].id, s.writes[0].id)
+    assert.equal(s.writes[1].owner.username, 'bob')
+    assert.equal(s.rows.get(s.writes[0].id).owner.username, 'alice')
 })
