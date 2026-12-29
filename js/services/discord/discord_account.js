@@ -18,8 +18,8 @@ window.CList.accountFlows.Discord = function (context) {
         if (!entry || !entry.current() || entry.token !== controls.botTokenEl || entry.status !== controls.statusEl) {
             const owner = capture();
             const admin = createDiscordAdminController({ capture, current, jobs: adminJobs,
-                read: token => readDiscordAdminChannels(token, fetcher),
-                write: (command, token, values, accepted) => writeDiscordAdminChannel(command, token, values, fetcher, accepted),
+                read: token => readDiscordAdminChannels(token, fetcher, owner.headers),
+                write: (command, token, values, accepted) => writeDiscordAdminChannel(command, token, values, fetcher, accepted, owner.headers),
                 changed: () => controller?.load(), state: value => { window.CList.state.discordAdminSetup = value; },
                 log: error => console.error('[Discord admin]', error),
             }, createDiscordAdminView(controls)); entry = { admin, current:()=>current(owner), token: controls.botTokenEl, status: controls.statusEl }; admins.set(controls.panelEl, entry);

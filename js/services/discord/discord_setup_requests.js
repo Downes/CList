@@ -21,16 +21,17 @@ async function readDiscordSetupChannels(headers, fetcher) {
     const response = await discordSetupResponse('/channels', { headers }, fetcher);
     return discordSetupRows(await response.json());
 }
-async function readDiscordAdminChannels(token, fetcher) {
+// headers: the kvstore login header; an unclaimed bridge needs it to accept its first bot.
+async function readDiscordAdminChannels(token, fetcher, headers = {}) {
     const query = '?bot_token=' + encodeURIComponent(token);
     const results = await Promise.allSettled([
-        discordSetupResponse('/admin/channels' + query, undefined, fetcher).then(async response => discordSetupRows(await response.json(), true)),
-        discordSetupResponse('/admin/guilds' + query, undefined, fetcher).then(async response => discordSetupRows(await response.json(), true)),
+        discordSetupResponse('/admin/channels' + query, { headers }, fetcher).then(async response => discordSetupRows(await response.json(), true)),
+        discordSetupResponse('/admin/guilds' + query, { headers }, fetcher).then(async response => discordSetupRows(await response.json(), true)),
     ]);
     if (results[0].status === 'rejected') throw results[0].reason;
     return { channels: results[0].value, guilds: results[1].status === 'fulfilled' ? results[1].value : [], warning: results[1].status === 'rejected' ? 'Guilds could not be loaded. Retry Manage Channels to refresh them.' : '' };
 }
-async function writeDiscordAdminChannel(command, token, values, fetcher, accepted) {
+async function writeDiscordAdminChannel(command, token, values, fetcher, accepted, headers = {}) {
     let path, payload;
     if (command === 'create') {
         if (!values.guild_id || !values.name) throw Object.assign(new Error('Choose a guild and enter a channel name.'), { definite: true });
@@ -42,6 +43,6 @@ async function writeDiscordAdminChannel(command, token, values, fetcher, accepte
         if (!values.id) throw Object.assign(new Error('The channel ID is missing. Reload channels.'), { definite: true });
         path = '/admin/channels/' + encodeURIComponent(values.id); payload = { bot_token: token };
     }
-    await discordSetupResponse(path, { method: command === 'delete' ? 'DELETE' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }, fetcher);
+    await discordSetupResponse(path, { method: command === 'delete' ? 'DELETE' : 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }, fetcher);
     accepted(); // A 2xx is accepted even if the relay has no readable JSON body.
 }
