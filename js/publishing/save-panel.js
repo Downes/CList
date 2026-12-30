@@ -61,23 +61,24 @@ function populateSaveOptions() {
     const panel = _savePanel = {id: state.panelId, owner: captureSavePanelOwner()};
     try {
         const options = window.CList.savers.filter(handler => window.CList.ui.isHandlerVisible(handler))
-            .map(handler => ({label: handler.label, icon: handler.icon, logoSrc: handler.logoSrc,
-                select: () => selectSaveDestination(panel, handler)}));
+            .flatMap(handler => (handler.destinations ? handler.destinations() : [null]).map(destination => ({
+                label: destination?.label || handler.label, icon: handler.icon, logoSrc: handler.logoSrc,
+                select: () => selectSaveDestination(panel, handler, destination)})));
         window.CList.ui.saving.mount(options, state.busy);
     } catch (error) { window.CList.ui.saving.error(error); }
 }
-async function selectSaveDestination(panel, handler) {
+async function selectSaveDestination(panel, handler, destination = null) {
     if (!ownsSavePanel(panel) || savePanelState().busy) return;
     if (window.CList.state.collectionPublishing?.busy) { showStatusMessage('Wait for collection publication to finish.'); return; }
     let operation;
     try {
         if (!window.CList.savers.includes(handler) || !window.CList.ui.isHandlerVisible(handler)) return;
         if (typeof handler.save !== 'function') throw new Error('This save destination is unavailable.');
-        operation = window.CList.state.saving = startSaveState(savePanelState(), handler.label);
+        operation = window.CList.state.saving = startSaveState(savePanelState(), destination?.label || handler.label);
         window.CList.ui.saving.busy(true);
         // Preserve the no-argument saver contract and its user gesture. The
         // guard covers dispatch/completion, not a legacy saver's internal writes.
-        const result = await handler.save();
+        const result = await (destination ? handler.save(destination) : handler.save());
         window.CList.state.saving = finishSaveState(savePanelState(), operation.operationId);
         if (_savePanel && ownsSavePanel(_savePanel)) window.CList.ui.saving.busy(false);
         const confirmed = ['saved','downloaded'].includes(result?.status) && !result.metadataError;

@@ -11678,6 +11678,233 @@ Run `node --test tests/p2p-session.test.cjs tests/p2p-control.test.cjs`. Open `t
 
 User reported PASS: 76 session browser checks and successful live accept/reject; the post-admission Share identity action appeared incorrectly on the joiner side. The action now appears only for an inbound, locally accepted channel, not for outgoing joins or aliases/role claims received from peers. 54 targeted Node tests passed (peer controls, peer sessions, chat demand/entry, feature groups and JS organization). Recheck `https://localhost:51888/tests/p2p-control.browser.html?v=2026-12-21.6` (34 assertions expected) and refresh both clients for a live UI retest. No agent browser execution.
 
+
+### C03.1 PWS sharing consent pilot (2026-12-22)
+
+Run `node --test tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/pws-identity.test.cjs tests/pws-setup.test.cjs tests/chat-demand.test.cjs tests/chat-entry.test.cjs tests/feature-groups.test.cjs tests/js-organization.test.cjs tests/p2p-messages.test.cjs tests/p2p-share.test.cjs tests/p2p-discussions.test.cjs tests/chat-passive-consumers.test.cjs`.
+Open `https://localhost:51888/tests/p2p-control.browser.html?v=2026-12-22.1` (50 assertions expected) and `https://localhost:51888/tests/p2p-session.browser.html?v=2026-12-22.1` (82 assertions expected).
+Refresh both live clients; connect and click Test private sharing next to the
+intended peer. Decline first, then send a fresh invitation and Accept on a
+client with an existing unlocked PWS identity. Verify that no DID is sent on
+decline, only the invitation-specific verified PWS DID is reported on acceptance,
+and no document, Space URL, capability, or credentials are exchanged. No remote
+PWS operation occurs. No automatic key creation; a missing identity requires
+explicit account preparation. Browser/live evidence is pending. The two
+upstream Survey script-inventory assertions were updated for the new
+survey-formats.js, without altering startup policy; no new runtime script added.
+
+### C03.2 private synthetic storage pilot (2026-12-22)
+
+User-confirmed C03.1: peer control 50 and session 82 browser checks PASS;
+live decline and accepted, verified PWS DID PASS. C03.2 automated:
+135 targeted Node tests passed: `node --test tests/pws-setup.test.cjs tests/pws-identity.test.cjs tests/js-organization.test.cjs tests/feature-groups.test.cjs tests/web-page-publishing.test.cjs tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/account-help.test.cjs tests/account-panel.test.cjs`.
+Refresh, open Manage Accounts and a connected PWS account, choose Test private
+storage, and confirm. Expected PASS status includes the exact test resource URL,
+owner read and anonymous denial. The synthetic HTML remains stored; no grant,
+publication, editor contents, or account modification. Cancel must do nothing.
+Mocked HTTP tests cover inherited/explicit policy, anonymous visibility,
+conditional create, owner bytes/media type, lost response, failed verification,
+scope change and action-only loading. A single new onDemand script, no change
+to guest/common scripts. No agent live service writes; live test pending.
+
+
+### C03.3 delegated synthetic access (2026-12-22)
+
+User-reported C03.2 live hosted test passed. C03.3 targeted Node: 81 pass,
+zero failures (cryptographic proof, tampering, invocation, negative access
+checks, scoped revocation, consent state and loader inventory).
+Command: `node --test tests/pws-identity.test.cjs tests/pws-setup.test.cjs tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/js-organization.test.cjs tests/feature-groups.test.cjs`.
+Manifest 408 total, foundation 8, common 165, all-account 256, 30 demand-only
+groups / 152 scripts. New pws-delegation group is action-only.
+User browser gate: `https://localhost:51888/tests/p2p-control.browser.html?v=2026-12-22.4`
+(62 checks expected); `https://localhost:51888/tests/p2p-session.browser.html?v=2026-12-22.4`
+(82 checks expected). Live gate: refresh both clients, use two different
+CList accounts with different existing PWS DIDs. Owner needs a connected
+hosted Space; recipient only needs an existing dedicated key. Connect, send
+Test private sharing, Accept, then explicitly Grant test read access. Recipient
+clicks Check delegated access and confirms; expect PASS with root, neighbor,
+collection and conditional PUT denied. Owner clicks Revoke test grant; recipient
+rechecks and expects HTTP 404. For expiry, reconnect for another grant and
+repeat before and after expiry plus the verifier's clock-skew grace (allow
+11 minutes from grant issue). Controls are held only for the live channel,
+for up to 20 minutes. No real documents, no automatic network activity on
+receipt, no automatic retries. Browser/live results pending.
+
+### Start shared document validation (2026-12-22)
+
+`node --test tests/p2p-collaboration.test.cjs`: 8 passed, including the
+initially hidden empty validation message and visible missing-title error.
+Manual check: refresh, open Start Document, and verify no red box appears
+until submitting a blank title. Cancel without creating a document.
+Browser verification pending.
+
+
+### PWS invitation feedback (2026-12-22)
+
+User reported clicking Test private sharing with no visible result.
+The invitation now reports preparation immediately, duplicate/expired or
+stale selection, readiness failure and send status; PWS status/action rows
+scroll into view. An occupied recipient modal is reported locally without
+automatically sending a reply or disclosing identity.
+71 targeted Node tests passed: `node --test tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/p2p-messages.test.cjs tests/p2p-share.test.cjs tests/chat-demand.test.cjs tests/js-organization.test.cjs tests/feature-groups.test.cjs`.
+Browser fixture: `https://localhost:51888/tests/p2p-control.browser.html?v=2026-12-22.5`
+(69 checks expected). Live retest: refresh both clients, reconnect and click
+Test private sharing; report sender status and whether recipient gets prompt.
+Exact live cause not established.
+
+
+C03.3 user-reported hosted live verification (2026-12-22): distinct downes
+and louielouie identities. Recipient read passed; root, neighbor, collection
+and write access denied. Owner explicitly revoked the grant (PASS), then
+recipient rechecked and received HTTP 404. Live revocation PASS. Expiration
+without revocation remains untested; browser fixtures not reported.
+
+C03.3 user-reported natural-expiration check (2026-12-22): fresh grant with
+expiry 15:38 UTC, no revocation; delegated read denied after waiting. PASS.
+Exact recheck time was not reported. All planned hosted C03.3 live checks
+now passed; this does not establish the exact server clock-skew boundary.
+
+
+### C03.4 explicit private document Open (2026-12-22)
+
+Test-only: exact synthetic bytes, bounded response, one delegated GET and
+offline grant proof; local expiry refusal, no HTML parsing or rendering,
+literal text in the CList reader, no automatic access on incoming grant,
+no diagnostic writes on Open, and stale reader/account/session rejection.
+104 targeted Node tests passed:
+`node --test tests/pws-identity.test.cjs tests/pws-setup.test.cjs tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/reader-controller.test.cjs tests/feature-groups.test.cjs tests/js-organization.test.cjs`.
+Browser gates (user-run): `https://localhost:51888/tests/p2p-control.browser.html?v=2026-12-22.6`
+(71 checks expected); `https://localhost:51888/tests/reader-boundary.browser.html?v=2026-12-22.6`
+(PASS including private-reader literal-text and stale-render checks).
+Live: refresh two distinct accounts, connect, invite/accept, issue a new
+synthetic grant. Recipient clicks Open test document and confirms. Reader
+must display the heading CList private storage test and paragraph Synthetic
+test content. No personal data. Revoke, then Open again: reader shows
+denial, no content. Browser/live results pending; actual document selection
+and encryption remain future work, not part of this pilot.
+
+C03.4 user-reported hosted live result (2026-12-22): Open displayed the
+exact synthetic heading and paragraph in the Read pane. After the requested
+revocation/reopen test, the Read pane displayed "Private document" and
+"Delegated read denied or grant expired." PASS for read and denial rendering;
+this message does not distinguish revocation from expiry. Browser fixture
+results not reported.
+
+
+### C03.5 persistent owner grant management (2026-12-22)
+
+168 targeted Node tests passed:
+`node --test tests/pws-identity.test.cjs tests/pws-setup.test.cjs tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/reader-controller.test.cjs tests/feature-groups.test.cjs tests/js-organization.test.cjs tests/account-transfer.test.cjs tests/account-panel.test.cjs tests/account-help.test.cjs tests/p2p-collaboration.test.cjs tests/chat-demand.test.cjs`.
+
+Coverage: actual proof signing and encrypted owner records with mocked KV/PWS;
+explicit lazy-loaded account controls; no PWS request when listing; selected
+grant revocation; concurrent attempt protection; lost write or revoke response
+fails closed; reserved keys cannot be edited/deleted as accounts. Prior chat
+and reader tests also run. This is not live server validation.
+
+One hosted end-to-end test (user-reported PASS, 2026-12-22): reload both clients with distinct
+accounts. Use Test private sharing, Accept, Grant test read access and Open
+test document. While the original chat remains open, in a separate tab signed
+in as the owner open Manage Accounts > connected PWS account > Manage sharing
+grants. Revoke the new grant there; recipient Open should show denial before
+its five-minute expiry. Refresh the owner tab and reopen the list; the grant
+should say Revocation confirmed. Browser fixtures for peer controls, sessions
+and reader are `/tests/p2p-control.browser.html`, `/tests/p2p-session.browser.html`
+and `/tests/reader-boundary.browser.html`; run when validating those boundaries.
+No browser execution by the coding agent.
+
+C03.5 live result: recipient denial persisted after owner refresh, and the
+reopened owner grant list still showed Revocation confirmed. The reported
+misencoded display separators were corrected using JavaScript Unicode escapes.
+
+
+### C03.6 encrypted one-to-one UTF-8 document pilot (2026-12-22)
+
+192 targeted Node tests passed:
+`node --test tests/pws-identity.test.cjs tests/pws-setup.test.cjs tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/reader-controller.test.cjs tests/feature-groups.test.cjs tests/js-organization.test.cjs tests/startup-foundation.test.cjs tests/account-panel.test.cjs tests/account-help.test.cjs tests/account-transfer.test.cjs tests/p2p-collaboration.test.cjs tests/chat-demand.test.cjs`.
+
+Real WebCrypto and mocked KV/PWS verify a fresh encrypted resource, no plaintext
+in the upload or receipt, encrypted owner key saved before PUT, wrong key and
+tampered signature/digest rejection, signed delegated GET and literal text,
+denial, durable revocation, and no PUT on uncertain key persistence. Peer
+controller tests require acceptance and separate local selection, bound
+exchange proof, no auto-open, closed-channel rejection, and explicit file
+confirmation before reading it. The manifest
+adds only an action-demand group. No actual browser or hosted-service check
+was run by the agent. Live gate: refresh both clients, connect distinct
+accounts, choose Share document, recipient Accept, sender choose hosted Space
+and a harmless UTF-8 .txt file, Share encrypted document, recipient Open
+document. Then revoke and re-open; expect denial, and confirm saved grant
+status in Manage Accounts. Browser regression fixture URLs:
+`/tests/p2p-control.browser.html`, `/tests/p2p-session.browser.html`,
+`/tests/reader-boundary.browser.html`. Do not use sensitive content for
+this initial live test.
+
+User-reported hosted live test PASS (2026-12-22): all five requested steps
+completed successfully, including encrypted text sharing, recipient Open,
+and denial after revocation. Separate browser-fixture results and owner
+grant-list verification were not reported for this stage.
+
+### C03.7 persistent shared document library (2026-12-22)
+
+204 targeted Node tests passed:
+`node --test tests/pws-identity.test.cjs tests/pws-setup.test.cjs tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/reader-controller.test.cjs tests/feature-groups.test.cjs tests/js-organization.test.cjs tests/startup-foundation.test.cjs tests/account-panel.test.cjs tests/account-help.test.cjs tests/account-transfer.test.cjs tests/p2p-collaboration.test.cjs tests/chat-demand.test.cjs tests/account-state.test.cjs`.
+
+Tests cover explicit recipient save with real WebCrypto, encrypted account
+persistence, independent random recipient record ID, repeated save, no PWS
+fetch on save/list, expired and wrong-key rejection, recipient reopening and
+forgetting, owner reopen and revocation, local consent and demand loading.
+Hosted live and separate browser fixture checks remain pending. Live gate:
+share harmless text between distinct accounts, recipient Open then Save access,
+refresh both clients, open Manage Accounts > Shared documents in both, open
+the saved recipient and owner copies, revoke the grant from the owner library,
+then confirm recipient denial (before the five-minute expiry if possible).
+Recipient Forget is optional. Fixture: /tests/p2p-control.browser.html.
+
+### C03.8 independent recipient grants for existing encrypted documents (2026-12-22)
+
+207 targeted Node tests passed:
+`node --test tests/pws-identity.test.cjs tests/pws-setup.test.cjs tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/reader-controller.test.cjs tests/feature-groups.test.cjs tests/js-organization.test.cjs tests/startup-foundation.test.cjs tests/account-panel.test.cjs tests/account-help.test.cjs tests/account-transfer.test.cjs tests/p2p-collaboration.test.cjs tests/chat-demand.test.cjs tests/account-state.test.cjs`.
+
+Real WebCrypto, mocked KV/PWS: one immutable ciphertext, separate grants
+and wrapped keys for distinct recipients, five-minute/one-hour/24-hour
+validation, local-only source list and deduplication, wrong recipient/key,
+wrong owner, invalid duration, digest/public-policy rejection, lost grant
+persistence, and independent durable revocation. Controller and view
+tests cover no automatic listing, explicit local source selection,
+confirmation binding, and no file reading for an existing resource.
+Live gate: refresh both clients, use Share document and recipient Accept,
+select the owned Space, Choose saved document, choose one-hour access,
+Share encrypted document and recipient Open/Save access. Confirm the
+owner library lists separate grants with identical resource URLs; revoke
+the old grant, confirm the new one still opens, then revoke the new grant
+and confirm denial. Prefer two distinct recipient identities when available;
+two successive grants for the same recipient also exercise individual
+grant IDs. A 24-hour grant is tested in Node, not yet on the hosted service.
+No agent browser test performed; fixture /tests/p2p-control.browser.html.
+
+### C03.9 private PWS Save destination (2026-12-22)
+
+280 targeted Node tests passed:
+`node --test tests/pws-identity.test.cjs tests/pws-setup.test.cjs tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/reader-controller.test.cjs tests/feature-groups.test.cjs tests/js-organization.test.cjs tests/startup-foundation.test.cjs tests/account-panel.test.cjs tests/account-help.test.cjs tests/account-transfer.test.cjs tests/p2p-collaboration.test.cjs tests/chat-demand.test.cjs tests/account-state.test.cjs tests/save-panel.test.cjs tests/save-menu-loading.test.cjs tests/file-save.test.cjs tests/page-store-save.test.cjs tests/dropbox-save.test.cjs`.
+
+Coverage: real WebCrypto and mocked PWS/KV for owner-only encrypted
+document with no grant, signed descriptor tampering, durable key before
+PUT, uncertain persistence/PUT and unconfirmed library state, owner open,
+later independent grant to same resource, revocation without owner loss,
+Save chooser confirmation/cancellation and stale modal/session, text-only
+visibility and demand loading, existing Save destination regressions.
+Manifest: 414 scripts, 165 common, 8 foundation, 257 all-account selected,
+32 demand-only groups / 157 demand scripts. No agent browser test or
+hosted-service check. Live gate: refresh, use Text editor > Save >
+Save to PWS (private), choose title/Space and confirm, then Manage
+Accounts > PWS documents (formerly Shared documents) > Open; verify no
+grant on the owner-only record. Connect a recipient, Share document >
+Accept > Choose saved document; select the private record and share,
+recipient Open, confirm owner grant URL matches the private record
+and revoke independently. Fixtures: /tests/p2p-control.browser.html,
+ /tests/reader-boundary.browser.html. Use harmless text.
+
 ### Source-launch LocalRSS dependency recovery (2026-12-28)
 
 Windows source launcher using C:\Python313\python.exe had missing aiohttp,
@@ -11692,3 +11919,299 @@ and `python -m unittest discover -s tests -p 'launcher_*test.py' -v` (27 passed)
 Live gate: run setup once using the shortcut's Python, restart the launcher,
 confirm successful LocalRSS startup or a pre-existing listener on port 8787.
 Actual user-profile installation and package downloads not performed by agent.
+
+### C03.10 standard PWS Save, Read and Chat (2026-12-28)
+
+Supersedes the C03.9 live workflow above. 344 targeted Node checks passed
+(PWS setup/identity, peer controls/sessions/Collab, Read controller,
+Save panel/loading, account/help/transfer/state, file/page/Dropbox Save,
+feature groups, JS inventory, startup, service catalog/preferences,
+management and publication regressions). Includes multiple named Save
+destinations, missing-title-only prompt, connected legacy account Read,
+deduplicated scoped document listing, literal expand, per-grant revoke,
+Shared with me demand loading, saved-source modal before invitation,
+consent/proof and captured-destination guards, no document upload/fetch
+on invitation, automatic verified saved access only after acceptance,
+decline/replay/stale checks and independent successive invitations.
+Manifest counts unchanged (414 scripts, 165 common, 8 foundation,
+257 selected with all accounts, 32 demand groups / 157 demand scripts).
+User browser/live gate (both clients refreshed): Text editor with
+title > Save > named PWS account; Read > that account > Expand;
+in a direct chat to a different PWS identity Share document > named
+account and saved document > Send invitation; recipient Accept > Open
+document, or Read > Shared with me > Expand after refresh. Owner Read >
+account > sharing permissions > Revoke, then recipient Expand (denial).
+Use harmless text. User browser fixtures /tests/p2p-control.browser.html
+and /tests/reader-boundary.browser.html. No agent browser or hosted test.
+2026-12-29 user report: all live workflow steps worked. Follow-up observations:
+use standard reader actions, support editor loading, preserve references, clarify
+copy versus delegated access, and verify through a named discussion. Individual
+fixture counts were not reported.
+
+### C03.11 storage-independent document copy (2026-12-29)
+
+Focused Node checks: `node --test tests/document-copy.test.cjs tests/pws-setup.test.cjs tests/p2p-control.test.cjs tests/p2p-session.test.cjs tests/reader-boundary.test.cjs tests/feature-groups.test.cjs tests/js-organization.test.cjs tests/dropbox-save.test.cjs tests/file-save.test.cjs tests/file-recognition.test.cjs`. 181 passed, zero failures/skips. Covers bounded detached copy and references, exact-channel consent, normal admitted peer Share document controller with no PWS identity path, decline/replay/stale/unsolicited packets, local source selection, mocked Dropbox provider, PWS owner/recipient encrypted reference round trip, standard reader expansion and editor handoff, existing PWS access grants, native recognition and loading policy. No real browser, Dropbox, PWS, named discussion or WebRTC request by agent. Manifest: 415 scripts, 165 common, 8 foundation, 257 all-account selected, 33 demand groups / 158 demand scripts.
+
+User browser: `/tests/document-copy.browser.html` (expected PASS), then `/tests/p2p-control.browser.html`. Live: use two clients in an ordinary named Create / Join discussion. Save harmless Text content with a reference in a local CList page or PWS. Share document > select source and item > Send a copy (default). Recipient Accept > Open (literal text/citation) > Save copy to CList. Refresh and load the independent saved page; no PWS identity or grant required for copy. Also try local UTF-8 file and Dropbox if configured, and verify PWS Read uses Expand/Collapse and Load into editor. Share access remains available for PWS; verify prior read grant and revoke workflow separately. Live evidence pending.
+
+### C03.11 chooser layout follow-up (2026-12-29)
+
+User reported PASS: 12 checks in the original copy browser fixture, followed by a live chooser layout failure: local file displayed inapplicable document, method, and expiry fields. The original fixture omitted production CSS. Revised fixture loads interface and reader CSS, checks actual visibility, 25-document scrolling and long-title wrapping, last-row selection, and method/expiry reset on location changes. Focused Node command above repeated: 181 passed, zero failures/skips. User-reported revised browser fixture: PASS: 24 checks (2026-12-29). Live transfer remains pending.
+
+### Named chat join recovery (2026-12-29)
+
+User live report: joining expired test returned unavailable; joining test2 afterward failed WebRTC negotiation. The session had no target cleanup for PeerJS's peer-unavailable event and list rows stayed locked after asynchronous failure. The matching unopened admission is now cancelled without cancelling unrelated connections; failed/closed/timed-out admission unlocks the owned list row. Named discussion activation occurs only on admission. No automatic retry or identity disclosure. The actual cause of the second live WebRTC negotiation failure is not established.
+
+Node: `node --test tests/p2p-*.test.cjs tests/document-copy.test.cjs tests/js-organization.test.cjs tests/feature-groups.test.cjs` — 163 passed, zero failures/skips. Shared session fixture 92 assertions; directory fixture 47 assertions. User browser checks: /tests/p2p-session.browser.html and /tests/p2p-discussions.browser.html (expected 92 and 47); live retest with expired then current named discussion pending.
+
+### Document chooser presentation (2026-12-29)
+
+User requested standard account-button document rows and concise Send copy action; Share access remains the alternate action. Removed sender explanatory paragraph, retained status/errors and recipient consent. Node: 46 focused tests passed (p2p-control, document-copy, feature-groups, js-organization). Revised document-copy browser fixture expects 27 checks: account styling, selection highlight and action labels added; User-reported revised browser fixture: PASS: 27 checks (2026-12-29); live confirmation pending.
+
+### PWS cold document listing and chat identity labels (2026-12-29)
+
+User live report: PWS chooser failed with pwsListOwnedShareSources is not defined; shared public identities still displayed Anonymous. Fixed evaluation order: explicitly await demand-group readiness before resolving the library function. New regression reproduces exact ReferenceError before fix and exercises real encrypted saved-document listing and reading after mocked asynchronous group loading, including references and expired selection. No eager loading or new writes. Display uses disclosed DID on exact admitted channel, explicitly unverified until successful local verification; chat messages indicate verified peer, not message signature. No account alias/DID automatically broadcast or installed as authorization. Node: 204 passed, zero failures/skips, using pws-setup, document-copy, p2p-*.test.cjs, feature-groups and js-organization. User-reported browser fixtures (2026-12-29): peer controls PASS: 77 checks; chat messages PASS: 15 checks. Live PWS listing and recipient labels pending.
+
+
+### 2026-12-29 — Streamlined chat sharing
+One Share document toolbar action per chat, available after admission; choose a recipient if multiple are connected. The chooser also offers New shared editor (invite discussion) with locally available supported formats. This is an explicit discussion-wide invitation, not an implicit copy or PWS grant. Keep private copy/access consent and verification unchanged. Transcript contains chat messages and concise events; identity and document controls are in Chat items outside history. Received copies and collaboration invitations use small action dialogs when no unrelated dialog is open. No automatic open/download/identity disclosure. Browser fixtures: document-copy.browser.html (41 checks expected) and chat-layout.browser.html (36 checks expected). Focused Node suite passed 166 tests; live two-account confirmation pending.
+
+
+### 2026-12-29 — Discussion directory presentation and heartbeat lifecycle
+The discussion name is the Join button; an unchecked 'share identity' checkbox sits alongside it. Before admission the transcript and composer are hidden and the scrollable directory uses the available pane. Creating or admitting a discussion shows chat; leaving restores the directory. Client filters expired records (the current service uses a 300-second TTL) and suppresses exact peer IDs confirmed unavailable for the captured directory/session. A guest leaves locally, stopping its own heartbeat without DELETEing the room. Remaining clients continue their existing heartbeats. The deployed server still keeps a single original joinInfo.peerId per name: a participant heartbeat can renew an unavailable host's target. True host-independent availability needs a separate server protocol change (per-admitted-participant leases, peer-bound registration and only eligible join targets); no automatic WebRTC connection probes or implicit identity disclosure. No server deployment was performed. Focused Node: 168 tests passed. Browser fixtures: p2p-discussions.browser.html (52 checks), chat-layout.browser.html (44 checks).
+
+### 2026-12-29 - Participant-leased Discussions server candidate
+Run: python -m unittest discover -s deploy/discussions -v
+Result: 10 SQLite tests passed, including creator departure, independent
+heartbeat expiry, last departure, unauthorized operations, one-use admission
+tickets, public projection and concurrent worker transactions.
+The server patch also passed git apply --check against the fetched upstream
+source. The candidate is not deployed; Flask HTTP integration, CList client
+integration and live multi-client verification are pending.
+
+### 2026-12-29 - Participant-leased directory client integration
+Focused Node: 234 passed (including 8 new participant lease tests).
+Command: node --test tests/p2p-*.test.cjs tests/discussions-*.test.cjs tests/document-copy.test.cjs tests/js-organization.test.cjs tests/feature-groups.test.cjs
+New coverage: versioned listing and TTL, captured directory transport, unique
+lease secret, authenticated heartbeat and leave, local admission before ticket
+issuance, wrong room/expired context rejection, guest redemption, stale join
+cleanup, and peer-supplied URL ignored. No browser or live service test was
+run. The 10 SQLite server tests passed in the previous stage. The client
+deployment switch defaults to false until the server update is deployed.
+
+### 2026-12-29 - Hosted Discussions lease protocol enabled for live test
+
+Stephen reports Claude deployed the new API at https://discussions.mooc.ca:
+19 container tests passed (10 original, 1 per-kvstore limit, 8 HTTP route
+tests). Live health, legacy public directory, versioned public discovery
+(30s/90s, no-store), unauthenticated 401, allowed-origin CORS and disallowed
+origin rejection all passed. SQLite created in persistent data; legacy files
+preserved. No live test rooms were created. Server-side evidence is reported
+by the user, not independently rerun here. External kvstore issuers now
+have a shared limit of 20 rooms per issuer. CList handles a 429 create rejection
+with the documented fixed limit message, without automatically retrying or
+activating the discussion. The local defaults flag is now true.
+Focused Node regression: 235 passed, including the new limit test, no failures.
+Command: node --test tests/p2p-*.test.cjs tests/discussions-*.test.cjs tests/document-copy.test.cjs tests/js-organization.test.cjs tests/feature-groups.test.cjs
+Live three-client test pending: A creates, B joins, A leaves, C joins B,
+B leaves, C leaves. Verify remaining target after each departure and removal
+after final departure on the refreshed directory. Repeat with abrupt final
+disconnect (90-second lease plus up to 15 seconds for listing refresh).
+
+### 2026-12-29 - Live three-client Discussions test (agent-run, user authorized)
+
+PASS: three independently signed-in CList clients (downes, louielouie,
+louielouie2) in the in-app browser, all using the deployed participant-leased
+directory. A created a private disposable room, B joined with A's explicit
+acceptance, A left, C joined the same room via B with B's explicit acceptance,
+B left, and C left. The surviving room remained listed after each intermediate
+departure; after the final departure all three directories showed no rooms.
+No public identity disclosure or document sharing was selected. No test room
+remains. Initial Create before PeerID assignment showed the expected validation
+message; after signaling was ready the same Create succeeded. Abrupt final
+disconnect/90-second lease expiry was not separately live-tested in this run
+(covered by the isolated server tests).
+
+### 2026-12-29 - Abrupt final disconnect (live, agent-run)
+
+PASS: a signed-in client created a private disposable discussion. A second
+client confirmed the listing, then the creator's only tab was closed without
+clicking Leave Discussion. The room remained listed at 0, 23, 42, 61 and 80
+seconds after close. At approximately 100 seconds the observing client's
+directory automatically showed no discussions (within the 90-second lease
+plus 15-second refresh window). A separate signed-in client's fresh directory
+also confirmed the room was absent. No identity or content shared; no test
+room remains. Both explicit final departure and abrupt final disconnect have
+now passed live verification.
+
+### 2026-12-29 - Live PWS document copy through named chat (agent-run, user authorized)
+
+PASS for hosted save/read and direct copy transfer: downes saved a synthetic
+Text document with one structured public-feed reference to My Web Space.
+Read > My Web Space listed it; standard Expand displayed the exact synthetic
+text and complete reference, and Load into editor was present. Two signed-in
+clients (downes and louielouie) joined a named private discussion through
+Create/Join and explicit admission, without sharing public identity. The
+single Share document chooser listed the PWS document, defaulted to Send a
+copy and did not show expiry. The recipient explicitly accepted, opened the
+copy and saw the same body and full reference. Chat items > Save copy to CList
+reported Copy saved. Both participants left the discussion. No PWS grant,
+recipient PWS identity exchange or publishing was selected. Synthetic source
+and saved copy remain.
+
+Incomplete: reopening the saved copy after leaving chat was blocked by
+"Encryption key not found. Please log in again" in the recipient's in-app
+browser session (two accounts in separate tabs of the same origin). Cause
+not established. The UI save acknowledgement was observed, but independent
+reopening after refresh and editor loading were not verified live. The sender
+also saw an off-screen Read navigation after using the editor at the narrow
+viewport; refresh restored Read. Other storage sources and independent
+browser profiles were not tested in this run.
+
+### 2026-12-29 - Tab-isolated authentication
+
+The live two-account copy test exposed a shared-auth/tab-key mismatch. The new
+Node regression uses the actual session-source, credential installation and
+logout/snapshot code with two simulated tabs sharing cookies/localStorage but
+separate sessionStorage. Before the fix all five initial cases failed: remote,
+Local and file same-server account switching, legacy shared session fallback,
+and same-host different-port collision. Now each tab owns its token, username,
+expiry and encryption key; refreshing keeps its selected server; shared login
+signals no longer restore another tab. Independent fresh tabs require Login,
+and existing sessions require a fresh login after upgrading. Legacy query
+redirects cannot establish the required complete session and are rejected without
+credential writes; ORCID redirect remains intact. This prevents accidental tab
+session replacement, not malicious same-origin script access or inherited
+sessionStorage in a duplicated/opener-created tab.
+
+Focused Node: 121 passed, zero failures/skips. Command:
+`node --test tests/session-tab-isolation.test.cjs tests/early-auth.test.cjs tests/auth-credentials.test.cjs tests/session-lifecycle.test.cjs tests/startup-foundation.test.cjs tests/feature-groups.test.cjs tests/js-organization.test.cjs tests/document-copy.test.cjs tests/pws-setup.test.cjs tests/orcid-redirect.test.cjs`.
+Full Node sweep: 2,704 passed, 38 failed (2,742 total tests). The identical 38
+failed in the pre-change source overlay on the existing working tree (manifest
+inventory/group expectations and one Chat demand fixture). No new failure names;
+not a full-suite pass. No live login or browser fixture run by agent this turn.
+
+Live gate: refresh both CList tabs, sign in as different users, refresh the first
+again and confirm it still has its own identity and account list, then log out of
+one tab and confirm the other remains signed in. Reopen the previously saved
+synthetic received copy and load it into an editor; verify its reference. Do not
+clear site data or delete any documents to perform the test.
+
+2026-12-29 user live follow-up: after fresh sign-ins, refreshing the downes tab
+retained its identity. Read > Shared with me showed an older expired access
+grant (not the saved copy). In louielouie, Load > CList (local) successfully
+loaded the previously saved independent copy into the editor. The user subsequently
+confirmed that the Creative Commons reference also appeared in the editor.
+Cross-tab logout behavior has not yet been reported live.
+
+2026-12-29 user live follow-up: louielouie sent a document from CList local storage
+to downes. The received document opened in Read with its references under a
+separate References heading. User confirmed that presentation was intentional;
+reference-aware reader interactions are deferred future work (reader-workflow.md).
+Independent recipient save/reload was not separately reported for this local-source
+transfer.
+
+2026-12-29 user live local-file test: the recipient chose Open and confirmed the
+received content was intact. Save copy was offered in the receipt dialog but no
+Save action was visible in Read after opening. User requested a future standard
+reader save-copy action (docs/reader-workflow.md). Recipient persistence was not
+tested in this transfer.
+
+2026-12-29 user-reported Dropbox document copy live test: worked perfectly.
+User requested that the future reader recognize and render HTML as HTML rather
+than display source text (docs/reader-workflow.md). No separate save/reload
+or specific file format detail was reported.
+
+2026-12-29 user-reported live unified Share document > New shared editor:
+Collab creation, recipient invitation acceptance and bidirectional editing
+worked perfectly. User subsequently confirmed live Slides and LaTeX checks
+also passed through the same unified Share document workflow.
+
+### 2026-12-29 - Regression fixture reconciliation after document sharing
+
+The 38 failures were reconciled without changing application code, lowering
+assertion coverage, removing profile combinations or changing loading policy.
+The independent historical inventory/order check in feature-groups.test.cjs
+confirms the extra script is js/files/document-copy.js. The demand group is
+explicitly checked to have one script, no dependencies, and no automatic
+foundation, guest or all-account selection. Current exact inventory: 415
+scripts, 8 foundation, 165 common, 257 all-account selected, 33 demand groups
+with 158 scripts. The shared Chat demand fixture now checks that the ready
+PeerID updates My PeerID in Advanced and is absent from the chat transcript;
+all previous cold loading, share, ownership and cleanup checks remain.
+
+Browser fixture URLs below use refreshed helper and manifest cache versions.
+These expected counts are from the matching shared Node fixtures, not a
+browser run. Browser verification is pending (the user performs it). Start
+with Chat demand, which has a behavior assertion beyond inventory counts.
+
+| Browser fixture | Expected result |
+| --- | --- |
+| [calendar-demand](https://localhost:51888/tests/calendar-demand.browser.html?v=2026-12-29.12) | PASS: 23 checks |
+| [chat-demand](https://localhost:51888/tests/chat-demand.browser.html?v=2026-12-29.12) | PASS: 30 checks |
+| [collab-core-demand](https://localhost:51888/tests/collab-core-demand.browser.html?v=2026-12-29.12) | PASS: 22 checks |
+| [collab-setup-boundary](https://localhost:51888/tests/collab-setup-boundary.browser.html?v=2026-12-29.12) | PASS: 21 checks |
+| [editor-sharing-demand](https://localhost:51888/tests/editor-sharing-demand.browser.html?v=2026-12-29.12) | PASS: 14 checks |
+| [management-demand](https://localhost:51888/tests/management-demand.browser.html?v=2026-12-29.12) | PASS: 45 checks |
+| [public-feed-boundary](https://localhost:51888/tests/public-feed-boundary.browser.html?v=2026-12-29.12) | PASS: 18 checks |
+| [public-feed-demand](https://localhost:51888/tests/public-feed-demand.browser.html?v=2026-12-29.12) | PASS: 15 checks |
+| [public-feed-reading-demand](https://localhost:51888/tests/public-feed-reading-demand.browser.html?v=2026-12-29.12) | PASS: 18 checks |
+| [summary-boundary](https://localhost:51888/tests/summary-boundary.browser.html?v=2026-12-29.12) | PASS: 12 checks |
+| [summary-demand](https://localhost:51888/tests/summary-demand.browser.html?v=2026-12-29.12) | PASS: 14 checks |
+| [translation-boundary](https://localhost:51888/tests/translation-boundary.browser.html?v=2026-12-29.12) | PASS: 14 checks |
+| [translation-demand](https://localhost:51888/tests/translation-demand.browser.html?v=2026-12-29.12) | PASS: 15 checks |
+
+Final full Node rerun: **2,742 passed, 0 failed, 0 cancelled, 0 skipped**
+(88.22 seconds; all 315 top-level tests/*.test.cjs files, including exhaustive
+1,048,576- and 524,288-profile matrices). The first rerun found one additional
+stale demand-group count in management-demand; the focused test passed after
+correction, then the entire suite was rerun successfully. Command in PowerShell:
+`$tests = @(Get-ChildItem tests -Filter '*.test.cjs' | ForEach-Object {$_.FullName}); node --test $tests`.
+No browser or live remote checks performed in this test-only reconciliation.
+No commit or push; obtain user approval before either operation.
+
+
+### HTTPS and external chat links (2026-12-29)
+
+PWS-A02 transport mitigation: Discussions account saves and request capture
+reject non-HTTPS URLs, userinfo, query and fragment; invalid explicit URLs
+are not silently upgraded or replaced. The service-specific dispatch helper
+revalidates all legacy and participant-lease GET/POST/DELETE requests and
+sets redirect:error, credentials:omit, referrerPolicy:no-referrer and
+cache:no-store. HTTPS base-path deployments remain supported. The default
+host is unchanged. Account Help warns that the directory operator receives
+the existing account token; audience-restricted credentials remain a separate
+server/client architecture task.
+
+PWS-A04: chat card openings in the main window request isolation through the
+existing browser helper (preserving reference capture); popup collection
+links open with noopener/noreferrer and validate web schemes independently.
+Safe chat text links also open in a separate isolated window. Ordinary Reader
+navigation is unchanged. The owned CList chat popup itself is not an external
+link and retains its existing communication mechanism.
+
+Focused Node verification: **286 passed, zero failures, skips or
+cancellations**. Selected all tests with prefixes p2p-, discussions-,
+chat-demand, chat-passive, js-organization, feature-groups,
+reader-row-context, account-state and account-panel. Synthetic invalid URLs
+produce no fetch; valid legacy and lease operations retain captured bearer
+and enforce the new options. Main and popup link tests exercise isolated
+navigation arguments and preserved reference capture. No live requests,
+actual external windows or browser tests by agent; full suite not rerun for
+this small change (previous full baseline 2,742 pass).
+
+User browser checks (mocked services; expect PASS):
+- https://localhost:51888/tests/discussions-account.browser.html?v=2026-12-29.13
+- https://localhost:51888/tests/p2p-cards.browser.html?v=2026-12-29.13
+- https://localhost:51888/tests/p2p-popup.browser.html?v=2026-12-29.13
+- https://localhost:51888/tests/p2p-messages.browser.html?v=2026-12-29.13
+
+### Upstream reconciliation (2026-12-30)
+
+Merged upstream CList `bb1c84e` with the pending PWS, chat and security work.
+Resolved 63 conflicted files, retained the configured service catalog and
+PWS provider pinning, and reconciled the OASIS transport and service fixtures.
+User-run Node tests: initial full run 2,747 passed / 11 failed; targeted
+corrections 64/64 passed; final `node --test tests/*.test.cjs` **2,758 passed,
+0 failed, 0 cancelled, 0 skipped** (84.9 seconds). No new browser or live-service
+verification was performed for this merge.

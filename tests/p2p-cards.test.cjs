@@ -15,3 +15,14 @@ test('actual invite bridge passes row ownership through the opening API',async()
   row.remove();if(guard())throw Error('Removed row still owns opening');f.dispose();
  })()`,ctx);
 });
+
+
+test('isolated browser helper retains CList reference capture without changing ordinary Reader navigation',()=>{
+    const calls=[],window={CList:{_openedWindowRefs:{}},open:(...args)=>calls.push(args)};
+    const c=vm.createContext({window,URL,Date,document:{getElementById:()=>null}});
+    const ui=fs.readFileSync('js/core/ui.js','utf8');
+    vm.runInContext(ui.slice(ui.indexOf('function _makeMinimalRef('),ui.indexOf('// Open a bare URL')),c);
+    const url='https://source.invalid/page';window.openInBrowser(url,undefined,{isolated:true});
+    assert.match(calls[0][2],/noopener,noreferrer/);assert.equal(window.CList._lastOpenedWindowRef.url,url);
+    window.openInBrowser('https://reader.invalid/');assert.doesNotMatch(calls[1][2],/noopener/);
+});

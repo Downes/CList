@@ -10,7 +10,7 @@ function cardsFixture(bridge = false) {
         myUsername = 'Me'; chatBc = { postMessage: packet => packets.push(structuredClone(packet)) };
         const handler = { loadContent(content) { calls.push({ kind: 'load', content, bound: this === handler }); return behavior.load?.(); } };
         Object.assign(globalThis, { captureP2pSessionGuard: () => () => current, currentEditor: 'fixture-editor', editorHandlers: { 'fixture-editor': handler }, escapeHtml: escape,
-            pushReference: reference => references.push(structuredClone(reference)), localPartOf: id => id, openInBrowser: url => calls.push({ kind: 'open', url }) });
+            pushReference: reference => references.push(structuredClone(reference)), localPartOf: id => id, openInBrowser: (url,itemId,options) => calls.push({ kind: 'open', url, options }) });
         window.CList.state.editorSwitching = { id: 1 };
         window.importCollectionFromChat = async (items, anchor) => { calls.push({ kind: 'import', items, anchor }); if (behavior.import) await behavior.import(); };
         window.openCollabInvite = async invite => { calls.push({ kind: 'invite', invite }); if (behavior.invite) await behavior.invite(); };
@@ -107,4 +107,16 @@ p2pCardsCases.push(['popup invitation IDs retain original private proof and expi
  check(f.calls[0].invite.link.endsWith(secret),'main opens original captured proof');
  row.remove();check(await _p2pCards.openInvitation(packet.cardId,()=>true)===false&&f.calls.length===1,'removed original card cannot be opened by popup');
  const next=f.invite({docId:'different'},'Peer');check(f.packets.at(-1).cardId!==packet.cardId,'new card never reuses expired action ID');f.dispose();
+}]);
+
+
+p2pCardsCases.push(['main chat card links request isolated browser navigation',async check=>{
+    const f=cardsFixture(true),url='https://source.invalid/?q=1';
+    const row=f.share({kind:'item',title:'Item',url});
+    await row.querySelector('a').onclick({preventDefault(){}});
+    check(f.calls[0].url===url&&f.calls[0].options?.isolated===true,'item link requests isolation');
+    const collection=f.share({kind:'collection',items:[{title:'Member',url}]});
+    await collection.querySelector('li').querySelector('button').onclick({stopPropagation(){}});
+    check(f.calls[1].url===url&&f.calls[1].options?.isolated===true,'collection member requests isolation');
+    f.dispose();
 }]);

@@ -71,6 +71,7 @@
     #sendButton:hover { background: rgb(60, 150, 65); }
     #startDocButton { padding: 6px 10px; background: #888; color: white; border: none; border-radius: 3px; cursor: pointer; font-family: Roboto, sans-serif; font-size: 13px; }
     #startDocButton:hover { background: #666; }
+    #chat-popup-items:not(:has(#chat-popup-item-actions > *)) { display:none; }
   </style>
 </head>
 <body>
@@ -78,13 +79,14 @@
   <div id="chat-messages">
     <div id="no-connection" class="chat-event">Connecting to CList…</div>
   </div>
+  <details id="chat-popup-items" style="max-height:25%;overflow:auto"><summary>Chat items</summary><div id="chat-popup-item-actions"></div></details>
   <div id="chat-input-row">
     <input type="text" id="messageInput" placeholder="Type a message…" autocomplete="off">
     <button id="sendButton">Send</button>
-    <button id="startDocButton" title="Start a shared document from this discussion">Start doc</button>
+    <button id="startDocButton" title="Choose a document or shared editor in CList">Share document</button>
   </div>
 
-  <script src="js/chat/dynamicp2p_popup_view.js?v=2026-12-11.7"></script>
+  <script src="js/chat/dynamicp2p_popup_view.js?v=2026-12-29.13"></script>
   <script src="js/chat/dynamicp2p_popup_client.js?v=2026-12-11.7"></script>
   <script>startP2pPopupClient();</script>
 </body>

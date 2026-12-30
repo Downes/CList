@@ -44,7 +44,9 @@ This is integration policy, not permission to reopen the closed startup project.
    callbacks, first render, pagination, translation controls, row actions and error
    paths. A loaded handler does not prove its dependency closure is sufficient.
    Distinguish registration dependencies from optional actions that should wait for
-   their own feature. Avoid dragging whole editors/publishers into reading merely
+   their own feature. Await readiness in a separate statement before referring to
+   a demand-loaded function; JavaScript resolves a call target before awaiting
+   its arguments. Avoid dragging whole editors/publishers into reading merely
    for one cross-call; reuse the existing guarded entry points instead.
 6. Order scripts within each group and shared groups before their dependants.
    Preserve dependency-closed foundation prefix, acyclic graph, unique URLs and

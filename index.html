@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <link rel="stylesheet" href="css/shell.css?v=2026-12-21.3">
-    <script id="app-feature-styles" type="application/json">["css/interface.css?v=2026-12-22.2","css/reader.css?v=2026-12-21.4","css/kvlist.css?v=2026-12-21.1","css/sidebar.css?v=2026-11-24.1","css/material-icons.css?v=2026-11-27.8"]</script>
+    <script id="app-feature-styles" type="application/json">["css/interface.css?v=2026-12-22.2","css/reader.css?v=2026-12-29.8","css/kvlist.css?v=2026-12-21.1","css/sidebar.css?v=2026-11-24.1","css/material-icons.css?v=2026-11-27.8"]</script>
     <script> <!-- Beacuse my stupid server defaults to http -->
     const _h = window.location.hostname;
     if (window.location.protocol === "http:" && _h !== "localhost" && _h !== "127.0.0.1") {
@@ -76,27 +76,21 @@
         // page reload -- including the one after an OAuth round trip.
         if (window._launcherConfig && window._launcherConfig.kvstoreUrl)
             window.CList.config.flaskSiteUrl = window._launcherConfig.kvstoreUrl;
-        const _savedKvUrl = localStorage.getItem(window.CList.keys.KVSTORE_URL);
+        const _savedKvUrl = sessionStorage.getItem(window.CList.keys.KVSTORE_URL) || localStorage.getItem(window.CList.keys.KVSTORE_URL);
         if (_savedKvUrl) window.CList.config.flaskSiteUrl = _savedKvUrl;
+        // Keep the chosen server stable when another tab selects a different one.
+        sessionStorage.setItem(window.CList.keys.KVSTORE_URL, window.CList.config.flaskSiteUrl);
     </script>
 
     <!-- Default base URLs for remote services, admin-configurable via the paired
          kvstore instance's App Settings panel; overridden per-account below. -->
-    <script src="defaults.js?v=2026-12-22.1"></script>
+    <script src="defaults.js?v=2026-12-29.10"></script>
 
     <script>
         (function () {
             try {
                 const siteUrl = window.CList.config.flaskSiteUrl;
-                const siteId = new URL(siteUrl).hostname.replace(/\./g, '_');
-                const useLocalStorage = window.location.protocol === 'file:';
-                let token = null;
-                if (useLocalStorage) {
-                    token = localStorage.getItem(`access_token_${siteId}`);
-                } else {
-                    const m = document.cookie.match(new RegExp(`(?:^|; )access_token_${siteId}=([^;]*)`));
-                    token = m ? m[1] : null;
-                }
+                const token = sessionStorage.getItem('clist:auth:' + JSON.stringify([siteUrl, window.CList.keys.ACCESS_TOKEN]));
                 const key = token ? window.CList.keys.PANE_STATE_LOGGED_IN : window.CList.keys.PANE_STATE_LOGGED_OUT;
 
                 let state = null;
@@ -127,11 +121,11 @@
     <script src="js/core/pane-state.js?v=2026-12-13.3" defer></script>
     <script src="js/core/pane-view.js?v=2026-12-13.3" defer></script>
     <script src="js/core/panes.js?v=2026-12-17.35" defer data-pane-shell></script>
-    <script src="js/core/session-source.js?v=2026-12-13.12" defer></script>
+    <script src="js/core/session-source.js?v=2026-12-29.1" defer></script>
     <script src="js/accounts/session-lifecycle-workflow.js?v=2026-11-27.11" defer></script>
     <script src="js/accounts/auth-panel-state.js?v=2026-12-13.12" defer></script>
     <script src="js/accounts/auth-panel-view.js?v=2026-12-22.1" defer></script>
-    <script src="js/accounts/auth-panel.js?v=2026-12-13.12" defer data-auth-shell></script>
+    <script src="js/accounts/auth-panel.js?v=2026-12-29.1" defer data-auth-shell></script>
 <script src="js/core/feature-plan.js?v=2026-12-13.7" defer></script>
 <script src="js/core/feature-loader.js?v=2026-12-14.31" defer></script>
 <script src="js/core/script-loading.js?v=2026-12-13.13" defer></script>
@@ -198,7 +192,7 @@
                                 <div id="chat-layout">
                                     <div id="chat-header" class="left-pane-overlay-header">
                                         <h2>Live chat</h2>
-                                        <button class="clist-action-btn" onclick="openChatPopup()" title="Pop out chat">
+                                        <button class="clist-action-btn chat-connected-only" onclick="openChatPopup()" title="Pop out chat">
                                             <span class="material-icons md-18 md-light">open_in_new</span>
                                         </button>
                                         <button class="clist-action-btn" onclick="document.getElementById('chat-section').style.display='none';" title="Close">
@@ -232,15 +226,20 @@
                                     </div>
                                     <div id="end-discussion-div" style="display: none;">
                                         <button id="endDiscussionButton" class="btn-small btn-interior" onClick="endDiscussion(this)">Leave Discussion</button>
-                                        <button id="startDocButton" class="btn-small btn-interior" onclick="startCollabFromChat()" title="Start a shared document from this discussion">Start document</button>
+                                        <button id="chat-active-advanced" class="btn-small btn-interior" type="button" onclick="document.getElementById('chat-advanced-button').click()">Advanced</button>
                                     </div>
+                                    <div id="chat-current-discussion" hidden></div>
+                                    <div id="chat-share-toolbar" hidden>
+                                        <button id="chat-share-document" class="btn-small btn-interior" type="button">Share document</button>
+                                    </div>
+                                    <details id="chat-items" class="chat-connected-only"><summary>Chat items</summary><div id="chat-item-actions"></div></details>
                                     <div id="chat-discussion-status" role="status"></div>
-                                    <div id="chat-messages"></div>
-                                    <div class="chat-input-row">
+                                    <div id="chat-messages" class="chat-connected-only"></div>
+                                    <div class="chat-input-row chat-connected-only">
                                         <input id="chat-alias" type="text" maxlength="80" placeholder="Anonymous" aria-label="Optional chat name, visible to accepted peers" title="Optional chat name, visible to accepted peers">
                                         <button class="btn-small btn-interior" onclick="setUsername(document.getElementById('chat-alias').value.trim() || 'Anonymous')">Set chat name</button>
                                     </div>
-                                    <div class="chat-input-row">
+                                    <div class="chat-input-row chat-connected-only">
                                         <textarea id="messageInput" rows="5" placeholder="Type your message" aria-label="Type your message"></textarea>
                                         <button id="sendButton" class="btn-small btn-interior" title="Send to directly connected, accepted peers">Send</button>
                                     </div>
@@ -367,10 +366,10 @@
   "js/core/app-startup.js?v=2026-12-15.4",
   "js/accounts/local-kvstore.js?v=2026-12-13.12",
   "js/core/utilities.js?v=2026-12-21.1",
-  "js/core/ui.js?v=2026-12-21.1",
+  "js/core/ui.js?v=2026-12-29.13",
   "js/accounts/kvstore.js?v=2026-12-29.1",
   "js/accounts/session-lifecycle-view.js?v=2026-12-19.2",
-  "js/accounts/session-lifecycle.js?v=2026-12-14.34",
+  "js/accounts/session-lifecycle.js?v=2026-12-29.1",
   "js/core/interface.js?v=2026-12-17.37"
 ]
 </script>
@@ -380,7 +379,7 @@
     "id": "catalog",
     "requires": [],
     "scripts": [
-      "js/core/service-catalog.js?v=2026-12-29.1"
+      "js/core/service-catalog.js?v=2026-12-30.1"
     ],
     "foundation": true
   },
@@ -396,7 +395,7 @@
       "js/accounts/kvstore-local.js",
       "js/accounts/service-preferences-state.js?v=2026-12-21.1",
       "js/accounts/service-preferences-workflow.js?v=2026-12-07.23",
-      "js/accounts/account-state.js?v=2026-12-21.1"
+      "js/accounts/account-state.js?v=2026-12-22.2"
     ],
     "foundation": true
   },
@@ -567,19 +566,43 @@
     "id": "pws-account",
     "accountType": "PWS",
     "requires": ["storage-account-data"],
-    "scripts": ["js/services/pws/pws_account_view.js?v=2026-12-29.1", "js/services/pws/pws_account.js?v=2026-12-29.1"]
+    "scripts": ["js/services/pws/pws_account_view.js?v=2026-12-30.1", "js/services/pws/pws_account.js?v=2026-12-30.1", "js/services/pws/pws_save.js?v=2026-12-30.1"]
   },
   {
     "id": "pws-setup",
     "onDemand": true,
     "requires": ["pws-account"],
-    "scripts": ["js/services/pws/pws_identity.js?v=2026-12-21.1", "js/services/pws/pws_transport.js?v=2026-12-29.1", "js/services/pws/pws_setup.js?v=2026-12-21.1"]
+    "scripts": ["js/services/pws/pws_identity.js?v=2026-12-22.4", "js/services/pws/pws_transport.js?v=2026-12-30.1", "js/services/pws/pws_setup.js?v=2026-12-21.1"]
   },
   {
     "id": "pws-publication",
     "onDemand": true,
     "requires": ["pws-setup"],
     "scripts": ["js/services/pws/pws_publication.js?v=2026-12-21.2"]
+  },
+  {
+    "id": "pws-private-storage",
+    "onDemand": true,
+    "requires": ["pws-setup"],
+    "scripts": ["js/services/pws/pws_private_storage.js?v=2026-12-22.2"]
+  },
+  {
+    "id": "pws-delegation",
+    "onDemand": true,
+    "requires": ["pws-private-storage"],
+    "scripts": ["js/services/pws/pws_delegation.js?v=2026-12-30.1", "js/services/pws/pws_grants.js?v=2026-12-22.4"]
+  },
+  {
+    "id": "document-copy",
+    "onDemand": true,
+    "requires": [],
+    "scripts": ["js/files/document-copy.js?v=2026-12-29.1"]
+  },
+  {
+    "id": "pws-encrypted-document",
+    "onDemand": true,
+    "requires": ["pws-delegation", "document-copy"],
+    "scripts": ["js/services/pws/pws_encrypted_document.js?v=2026-12-29.1", "js/services/pws/pws_owned_document.js?v=2026-12-22.1"]
   },
   {
     "id": "orcid",
@@ -652,9 +675,15 @@
       "js/reader/action-menu.js?v=2026-11-20.23",
       "js/reader/menu-shell-view.js?v=2026-12-17.22",
       "js/reader/menu-shell.js?v=2026-11-21.1",
-      "js/reader/reader-view.js?v=2026-12-21.1",
-      "js/reader/reader.js?v=2026-12-21.1"
+      "js/reader/reader-view.js?v=2026-12-29.1",
+      "js/reader/reader.js?v=2026-12-28.1"
     ]
+  },
+  {
+    "id": "pws-document-library",
+    "onDemand": true,
+    "requires": ["pws-encrypted-document", "reader-menus"],
+    "scripts": ["js/services/pws/pws_document_library.js?v=2026-12-28.1", "js/services/pws/pws_document_library_view.js?v=2026-12-29.1"]
   },
   {
     "id": "find-framework",
@@ -945,7 +974,7 @@
       "search-providers"
     ],
     "scripts": [
-      "js/search/providers/oasis/oasis.js?v=2026-12-29.1"
+      "js/search/providers/oasis/oasis.js?v=2026-12-30.2"
     ]
   },
   {
@@ -1365,13 +1394,13 @@
       "local-pages-files"
     ],
     "scripts": [
-      "js/services/dropbox/dropbox.js?v=2026-12-17.45",
+      "js/services/dropbox/dropbox.js?v=2026-12-29.1",
       "js/services/dropbox/dropbox_session.js?v=2026-12-07.7",
       "js/services/dropbox/dropbox_save_workflow.js?v=2026-11-20.1",
       "js/services/dropbox/dropbox_save_view.js?v=2026-11-20.1",
       "js/services/dropbox/dropbox_save.js?v=2026-11-20.1",
       "js/services/dropbox/dropbox_picker_view.js?v=2026-11-24.1",
-      "js/services/dropbox/dropbox_picker.js?v=2026-11-20.1",
+      "js/services/dropbox/dropbox_picker.js?v=2026-12-29.1",
       "js/services/dropbox/dropbox_setup.js?v=2026-12-07.7",
       "js/services/dropbox/dropbox_setup_view.js?v=2026-12-17.45",
       "js/services/dropbox/dropbox_account.js?v=2026-11-23.16"
@@ -1460,7 +1489,7 @@
       "storage-account-data"
     ],
     "scripts": [
-      "js/services/discussions/discussions-account.js?v=2026-12-29.1"
+      "js/services/discussions/discussions-account.js?v=2026-12-30.1"
     ]
   },
   {
@@ -1480,40 +1509,41 @@
       "chat-entry",
       "discussions-account",
       "storage-account-data",
-      "reader-menus"
+      "reader-menus",
+      "document-copy"
     ],
     "scripts": [
       "js/chat/dynamicp2p_session_view.js?v=2026-12-21.5",
-      "js/chat/dynamicp2p_session.js?v=2026-12-21.5",
-      "js/chat/dynamicp2p_session_bridge.js?v=2026-12-21.5",
-      "js/chat/dynamicp2p_discussions_requests.js?v=2026-12-08.2",
-      "js/chat/dynamicp2p_discussions_view.js?v=2026-12-21.4",
-      "js/chat/dynamicp2p_discussions.js?v=2026-12-21.4",
-      "js/chat/dynamicp2p_discussion_workflow.js?v=2026-12-08.2",
-      "js/chat/dynamicp2p_discussion_view.js?v=2026-12-21.1",
+      "js/chat/dynamicp2p_session.js?v=2026-12-29.9",
+      "js/chat/dynamicp2p_session_bridge.js?v=2026-12-29.9",
+      "js/chat/dynamicp2p_discussions_requests.js?v=2026-12-29.13",
+      "js/chat/dynamicp2p_discussions_view.js?v=2026-12-29.9",
+      "js/chat/dynamicp2p_discussions.js?v=2026-12-29.9",
+      "js/chat/dynamicp2p_discussion_workflow.js?v=2026-12-29.13",
+      "js/chat/dynamicp2p_discussion_view.js?v=2026-12-29.8",
       "js/chat/dynamicp2p_discussion_actions.js?v=2026-12-10.15",
-      "js/chat/dynamicp2p_discussion_bridge.js?v=2026-12-10.15",
-      "js/chat/dynamicp2p_popup.js?v=2026-12-11.8",
-      "js/chat/dynamicp2p_cards_view.js?v=2026-12-21.1",
-      "js/chat/dynamicp2p_cards.js?v=2026-12-11.7",
+      "js/chat/dynamicp2p_discussion_bridge.js?v=2026-12-29.9",
+      "js/chat/dynamicp2p_popup.js?v=2026-12-29.7",
+      "js/chat/dynamicp2p_cards_view.js?v=2026-12-29.7",
+      "js/chat/dynamicp2p_cards.js?v=2026-12-29.13",
       "js/chat/dynamicp2p_share_workflow.js?v=2026-11-21.8",
       "js/chat/dynamicp2p_share.js?v=2026-12-12.13",
       "js/chat/dynamicp2p_message_workflow.js?v=2026-11-21.14",
-      "js/chat/dynamicp2p_message_view.js?v=2026-11-21.14",
-      "js/chat/dynamicp2p_messages.js?v=2026-11-21.9",
-      "js/chat/dynamicp2p_control_workflow.js?v=2026-12-21.5",
-      "js/chat/dynamicp2p_control_view.js?v=2026-12-21.4",
-      "js/chat/dynamicp2p_control.js?v=2026-12-21.6",
+      "js/chat/dynamicp2p_message_view.js?v=2026-12-29.13",
+      "js/chat/dynamicp2p_messages.js?v=2026-12-29.5",
+      "js/chat/dynamicp2p_control_workflow.js?v=2026-12-29.1",
+      "js/chat/dynamicp2p_control_view.js?v=2026-12-30.1",
+      "js/chat/dynamicp2p_control.js?v=2026-12-30.1",
       "js/chat/dynamicp2p_identity_workflow.js?v=2026-11-21.11",
       "js/chat/dynamicp2p_identity_view.js?v=2026-11-21.11",
       "js/chat/dynamicp2p_identity.js?v=2026-12-21.4",
-      "js/chat/dynamicp2p_heartbeat_workflow.js?v=2026-12-08.2",
-      "js/chat/dynamicp2p_heartbeat_view.js?v=2026-11-21.12",
-      "js/chat/dynamicp2p_heartbeat.js?v=2026-12-10.16",
+      "js/chat/dynamicp2p_heartbeat_workflow.js?v=2026-12-29.13",
+      "js/chat/dynamicp2p_heartbeat_view.js?v=2026-12-29.9",
+      "js/chat/dynamicp2p_heartbeat.js?v=2026-12-29.9",
       "js/chat/dynamicp2p_collaboration_workflow.js?v=2026-11-21.13",
-      "js/chat/dynamicp2p_collaboration_view.js?v=2026-12-11.8",
-      "js/chat/dynamicp2p_collaboration.js?v=2026-12-11.8",
-      "js/chat/dynamicp2p.js?v=2026-12-21.4"
+      "js/chat/dynamicp2p_collaboration_view.js?v=2026-12-22.1",
+      "js/chat/dynamicp2p_collaboration.js?v=2026-12-29.7",
+      "js/chat/dynamicp2p.js?v=2026-12-29.7"
     ]
   },
   {
@@ -1535,7 +1565,7 @@
       "js/publishing/web-page-publishing.js?v=2026-12-21.2",
       "js/publishing/save-state.js?v=2026-11-20.1",
       "js/publishing/save-view.js?v=2026-12-07.7",
-      "js/publishing/save-panel.js?v=2026-12-10.29",
+      "js/publishing/save-panel.js?v=2026-12-28.1",
       "js/publishing/publish.js?v=2026-12-21.2"
     ]
   },

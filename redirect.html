@@ -4,13 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Redirect Page</title>
-    <script src="js/core/session-source.js?v=2026-12-13.12"></script>
+    <script src="js/core/session-source.js?v=2026-12-29.1"></script>
 <script src="js/core/utilities.js"></script>
     <script>
-        const urlParams = new URLSearchParams(window.location.search);
-        const state = urlParams.get('state');
-
-        // Keep the existing kvstore query callback; ORCID uses a signed fragment.
+        // ORCID uses a signed fragment. Legacy query login cannot install a tab key.
         window.onload = async () => {
             const fragment = new URLSearchParams(window.location.hash.slice(1));
             if (fragment.has('id_token') || (fragment.has('state') && fragment.has('error'))) {
@@ -23,35 +20,12 @@
                 }
                 return;
             }
-            setLoginCookiesAndUpdateLocalStorage();
+            // A token in a URL has neither the verified expiry nor the derived
+            // encryption key needed to establish a complete CList session.
+            // Never broadcast it to other tabs or install a partial login.
+            history.replaceState({}, document.title, window.location.pathname);
+            document.getElementById('msg').textContent = 'Return to CList and sign in using Login.';
         };
-
-        function getFlaskSiteUrl() {
-            const currentUrl = new URL(window.location.href);
-            const nextParam = currentUrl.searchParams.get('next');
-            if (nextParam) return new URL(nextParam).origin;
-            if (document.referrer) return new URL(document.referrer).origin;
-            return window.location.origin;
-        }
-
-        function setLoginCookiesAndUpdateLocalStorage() {
-            const flaskSiteUrl = getFlaskSiteUrl();
-            const username  = urlParams.get('username');
-            const token     = urlParams.get('token');
-            const passphrase = urlParams.get('passphrase');
-
-            if (username && token) {
-                setSiteSpecificCookie(flaskSiteUrl, 'passphrase',    passphrase, 1);
-                setSiteSpecificCookie(flaskSiteUrl, 'access_token',  token,      1);
-                setSiteSpecificCookie(flaskSiteUrl, 'username',      username,   1);
-                localStorage.setItem('username', username);
-                history.replaceState({}, document.title, window.location.pathname);
-                localStorage.setItem('kvstore', Date.now().toString());
-                window.close();
-            } else {
-                console.error('Missing login data in query parameters.');
-            }
-        }
     </script>
 </head>
 <body>

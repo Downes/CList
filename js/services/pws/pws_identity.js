@@ -80,6 +80,15 @@ async function unlockPwsIdentity(row, key, storage) {
             const signature = await signWithIdentityKey(privateKey, message);
             storage.assertCurrent();
             return signature;
+        },
+        async signProofBytes(bytes) {
+            storage.assertCurrent();
+            if (!(bytes instanceof Uint8Array) || bytes.length !== 64) throw Error('Invalid PWS proof hash input.');
+            const current = await readPwsIdentityRecord(storage);
+            if (current?.value !== row.value) throw Error('The stored PWS identity changed.');
+            const signature = await crypto.subtle.sign('Ed25519', privateKey, bytes);
+            storage.assertCurrent();
+            return btoa(String.fromCharCode(...new Uint8Array(signature)));
         }});
 }
 
@@ -115,4 +124,24 @@ async function ensurePwsIdentity(storage) {
     const saved = await readPwsIdentityRecord(storage);
     if (saved?.value !== value) throw new Error('PWS key storage could not be verified. No Space was provisioned.');
     return unlockPwsIdentity(saved, key, storage);
+}
+
+// Verify a dedicated Ed25519 did:key directly, without DID resolution or HTTP.
+async function verifyPwsIdentityProof(did, message, signature) {
+    if (typeof did !== 'string' || !/^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]{44}$/.test(did) ||
+        typeof signature !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(signature)) return false;
+    try {
+        const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+        let n = 0n;
+        for (const ch of did.slice(9)) n = n * 58n + BigInt(alphabet.indexOf(ch));
+        const bytes = [];
+        while (n) { bytes.unshift(Number(n & 255n)); n >>= 8n; }
+        if (bytes.length !== 34 || bytes[0] !== 0xed || bytes[1] !== 1) return false;
+        const x = btoa(String.fromCharCode(...bytes.slice(2))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+        if (_didKeyFromJwkX(x) !== did) return false;
+        if (typeof message === 'string') return await verifyIdentitySignature({kty:'OKP',crv:'Ed25519',x},message,signature);
+        if (!(message instanceof Uint8Array) || message.length !== 64) return false;
+        const key = await crypto.subtle.importKey('jwk',{kty:'OKP',crv:'Ed25519',x},'Ed25519',false,['verify']);
+        return await crypto.subtle.verify('Ed25519',key,Uint8Array.from(atob(signature),c=>c.charCodeAt(0)),message);
+    } catch { return false; }
 }

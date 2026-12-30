@@ -12,8 +12,8 @@ test('registered redirect.html routes ORCID fragments without touching kvstore c
  const f=fixture(hash,'?username=fixture&token=fixture');await f.ctx.window.onload();assert.equal(f.imports.length,1);assert.equal(f.cookies.length,0);assert.equal(f.writes.length,0);
  }
 });
-test('existing redirect.html kvstore query login remains unchanged',async()=>{
- const f=fixture('','?username=fixture&token=fixture&passphrase=fixture&next=https%3A%2F%2Fstore.invalid%2F');await f.ctx.window.onload();assert.equal(f.imports.length,0);assert.equal(f.cookies.length,3);assert.equal(f.cookies[0][0],'https://store.invalid');assert.equal(f.writes.length,2);assert.equal(f.closed(),1);
+test('legacy query login is rejected without installing or broadcasting a partial session',async()=>{
+ const f=fixture('','?username=fixture&token=fixture&passphrase=fixture&next=https%3A%2F%2Fstore.invalid%2F');await f.ctx.window.onload();assert.equal(f.imports.length,0);assert.equal(f.cookies.length,0);assert.equal(f.writes.length,0);assert.equal(f.closed(),0);assert.equal(f.history[0][2],'/redirect.html');assert.match(f.message.textContent,/sign in using Login/);
 });
 test('ORCID redirect import failure clears fragment and shows feedback without login writes',async()=>{
  const f=fixture('#id_token=fixture&state=fixture','',true);await f.ctx.window.onload();assert.equal(f.history[0][2],'/redirect.html');assert.match(f.message.textContent,/Could not complete ORCID/);assert.equal(f.cookies.length,0);assert.equal(f.writes.length,0);

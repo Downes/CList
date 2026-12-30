@@ -25,12 +25,12 @@ order do not change. External/generated bundles remain in `js/vendor/`.
 | `js/editors/` | Shared editor framework; HTML, annotation, LaTeX, Slides and Survey implementations have subdirectories |
 | `js/references/` | References/citations and tags |
 | `js/collections/` | Collection data, browsing, imports, opening and editor |
-| `js/files/` | Local pages, file loading/saving and My Pages |
+| `js/files/` | Local pages, file loading/saving, My Pages and storage-independent document copy contracts |
 | `js/publishing/` | Shared publication/Save; collection publication has a subdirectory |
 | `js/annotations/` | Shared annotation context, quotations and publishing support |
 | `js/calendar/` | Local calendar, Event editor, ICS and subscription integration |
 | `js/ai/` | Assistant, summary and translation features |
-| `js/chat/` | Chat entry, session, directory interaction, messages, identity, heartbeat and popup |
+| `js/chat/` | Chat entry, session, directory interaction, messages, identity, heartbeat, document-copy consent and popup |
 | `js/services/<service>/` | Mastodon, Bluesky, Discord, WordPress, Blogger, LocalRSS, Collab, Etherpad, Dropbox and other integrations |
 | `js/vendor/` | Third-party/generated bundles; not moved or edited |
 

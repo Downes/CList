@@ -348,7 +348,7 @@
  * Trusted recognition metadata, independent of runtime schemas/permissions.
  * Contains no credentials, service URLs or executable handlers.
  * defaultsKey names the window.CList.defaults address a type needs; blank there means not offered.
- * @typedef {{type:string,label:string,icon:string,readerGroup?:string,defaultsKey?:string}} CListAccountTypeDescriptor
+ * @typedef {{type:string,label:string,icon:string,readerGroup?:string,defaultsKey?:string,readable?:(account:CListAccountData)=>boolean}} CListAccountTypeDescriptor
  */
 
 /** Trusted local editor discovery; contains no executable handler, account or content.
@@ -853,7 +853,15 @@
 /** @typedef {{panelId:number,phase:('preparing'|'generating'|'storing'|'stored'|'uncertain'|'failed'),error:(string|null)}} CListDidGenerationState Safe first-time generation summary. */
 /** @typedef {{didKey:string,existing:boolean}} CListDidKeyReceipt Accepted or reconciled stored identity; no key material. */
 /** @typedef {{assertCurrent:()=>void,getKey:()=>Promise<CryptoKey|null>,get:()=>Promise<{key:string,value:string}|null>,add:(value:string)=>Promise<void>}} CListPwsIdentityStorage Private captured account context; value is ciphertext only. */
-/** @typedef {{did:string,keyId:string,sign:(message:string)=>Promise<string>}} CListPwsSigner Private, session-bound PWS signing capability; signature is standard base64. Not serializable account data or public state. */
+/** @typedef {{did:string,keyId:string,sign:(message:string)=>Promise<string>,signProofBytes:(bytes:Uint8Array)=>Promise<string>}} CListPwsSigner Private, session-bound PWS signing capability; signature is standard base64. Not serializable account data or public state. */
+/** @typedef {{label:string,current:()=>boolean,file?:boolean,account?:CListAccountData,list?:(current:()=>boolean)=>Promise<Object[]>,read:(selected:Object,current:()=>boolean)=>Promise<CListDocumentCopy>}} CListDocumentCopySource Local-only source adapter; selection records and credentials must never enter the peer protocol. Optional account denotes a supported hosted access-grant source. */
+/** @typedef {{version:1,title:string,content:string,contentType:string,references:CListReference[]}} CListDocumentCopy Portable detached text-encoded document, no storage credentials, local identity or executable reply actions. */
+/** @typedef {{title:string,text:string,references?:CListReference[]}} CListPwsDocumentContent Plain UTF-8 document, kept transiently in the selected local operation or owned reader. */
+/** @typedef {{key:CryptoKey,publicKey:string}} CListPwsDocumentExchange Non-extractable ephemeral private key and base64 P-256 public point; never serialize the private key. */
+/** @typedef {{id:string,url:string,keyId:string,digest:string,signature:string}} CListPwsOwnedDocumentDescriptor Signed owner-only document descriptor, no capability. */
+/** @typedef {{encrypted:true,capability:Object,recipientKey:string,senderKey:string,salt:string,wrapIv:string,wrappedKey:string,digest:string,signature:string}} CListPwsDocumentReceipt Signed, recipient-bound encrypted content-key receipt. */
+/** @typedef {{id:string,role:('owner'|'recipient'),title:string,owner:string,recipient:(string|null),url:string,expires:(string|null),state:('saved'|'expired'|'revoked'|'uncertain'|'private'|'storage-unconfirmed'),canOpen:boolean,canRevoke:boolean}} CListPwsDocumentSummary Owner/recipient library projection, no raw key or capability. */
+/** @typedef {{id:string,recipient:string,url:string,expires:string,state:('issued'|'expired'|'uncertain'|'revoked'),canRevoke:boolean}} CListPwsGrantSummary Local owner-only summary; no capability or key material. */
 /** @typedef {{origin:string,id:string,url:string}} CListPwsSpaceLocator Canonical HTTPS Space address, without credentials, query or fragment. */
 
 /** @typedef {{panelId:number,phase:('idle'|'preparing'|'confirming'|'generating'|'storing'|'publishing'|'stored'|'uncertain-storage'|'complete'|'failed'),error:(string|null)}} CListDidRotationState Safe UI summary; no keys/plans. */
@@ -956,7 +964,7 @@
 
 /** @typedef {{phase:('connecting'|'ready'|'closed'),connectionCount:number}} CListChatSessionState Safe lifecycle summary; no peer IDs, messages, account tokens or identity keys. */
 
-/** @typedef {{name:string,peerId:string}} CListDiscussionEntry Detached directory entry; labels and IDs are literal strings. */
+/** @typedef {{name:string,peerId:string,roomId?:string,public?:boolean,participants?:Array<{peerId:string,expiresAt:number}>}} CListDiscussionEntry Detached directory entry; labels and IDs are literal strings. */
 /** @typedef {{phase:('loading'|'ready'|'empty'|'login'|'error'),count:number,joiningCount:number}} CListDiscussionListState Safe counts/phase only; no directory rows, credentials or peer IDs. */
 
 /** @typedef {{phase:string,kind:('create'|'leave'|null),receipt:('accepted'|'rejected'|'uncertain'|null)}} CListDiscussionActionState Safe lifecycle/receipt only; captured discussion, session, channels and credentials remain private. */

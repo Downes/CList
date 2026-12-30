@@ -90,8 +90,12 @@ satisfy a general error-feedback rule.
 
 Dated AI handoffs, implementation requests, reports and similar chronological
 documents use `YYYY-MM-DD-HHMM-description.md`, with date/time in America/Toronto.
-Put the timestamp first so filenames sort chronologically. Keep stable essential
-context and ongoing plan filenames unchanged unless explicitly requested.
+Put the timestamp first so filenames sort chronologically. For server patch
+requests, include the specific target server hostname immediately after the
+timestamp (e.g. YYYY-MM-DD-HHMM-discussions.mooc.ca-description-request.md).
+Use the same date and target hostname in accompanying patch filenames.
+Place the request and accompanying patches together in docs/ai/ for handoff.
+Keep stable essential context and ongoing plan filenames unchanged unless explicitly requested.
 
 ## Line endings
 
@@ -368,12 +372,12 @@ See `docs/adding-a-service.md` for the complete pattern.
 
 | Constant | String value | Used for |
 |---|---|---|
-| `window.CList.keys.ACCESS_TOKEN` | `'access_token'` | kvstore auth token (site-specific cookie) |
-| `window.CList.keys.USERNAME` | `'username'` | logged-in username (site-specific cookie) |
-| `window.CList.keys.TOKEN_EXPIRES` | `'token_expires'` | token expiry timestamp (site-specific cookie) |
+| `window.CList.keys.ACCESS_TOKEN` | `'access_token'` | kvstore auth token (tab- and server-specific sessionStorage) |
+| `window.CList.keys.USERNAME` | `'username'` | logged-in username (tab- and server-specific sessionStorage) |
+| `window.CList.keys.TOKEN_EXPIRES` | `'token_expires'` | token expiry timestamp (tab- and server-specific sessionStorage) |
 | `window.CList.keys.OAUTH_CALLBACK_RESULT` | `'oauth_callback_result'` | OAuth popup result (localStorage) |
 | `window.CList.keys.OAUTH_STATE_PREFIX` | `'oauth_state_'` | Per-flow OAuth state prefix (sessionStorage; shared with callback page) |
-| `window.CList.keys.KVSTORE_URL` | `'clist_kvstore_url'` | selected kvstore server URL (localStorage) |
+| `window.CList.keys.KVSTORE_URL` | `'clist_kvstore_url'` | selected server in sessionStorage; localStorage default for new tabs |
 | `window.CList.keys.SERVICE_TYPE_PREFERENCES` | `'clist:service-type-preferences'` | encrypted user/store preference record (Options Services controls and shared service guards including Dropbox; Dropbox S09d user confirmed; LocalRSS S09e user confirmed; Etherpad S09f1 user confirmed; gRSShopper S09f2 user confirmed; Hypothesis S09f3 user confirmed; AI S09f4 user confirmed; JSONBin S09f5a user confirmed; Gist S09f5b user confirmed; 0x0 S09f5c user confirmed; CListBin S09f5d user confirmed on local version) |
 | `window.CList.keys.TRANSLATION_ENABLED` | `'translationEnabled'` | translation preference (localStorage) |
 | `window.CList.keys.EDITOR_DRAFT_PREFIX` | `'clist_draft_'` | per-editor draft body and `_refs` sessionStorage keys |
@@ -705,14 +709,14 @@ account writes, registration-only public subscriptions and Local exclusions.
 Keep registration/account-save receipts separate; Refresh accounts and Check
 setup never seed. Unknown service registration needs its explicit retry. Await
 setup before one account refresh, expire old modal/session actions and retain
-newer reader navigation. Logout/startup/storage-event restoration use
+newer reader navigation. Logout/startup restoration use
 `session-lifecycle-workflow.js`, `session-lifecycle.js` and
 `session-lifecycle-view.js`. Keep captured server/mode/cookie/key versions and
 auth epochs private, reject malformed/expired sessions, and never seed accounts
 during restoration. Logout invalidates pending authentication/restoration first,
 removes the token before keys/drafts, verifies removal and reloads once. Retain
 other servers' keys and unrelated storage; report partial cleanup separately.
-Use `CList.keys.LOGOUT_MESSAGE` and `CList.keys.SESSION_SIGNAL` for existing names.
+Use `CList.keys.LOGOUT_MESSAGE` for the tab notice. Do not restore auth from shared storage events or legacy cookies.
 
 Administrative settings use `admin-settings-apps.js` (captured app metadata),
 `admin-settings-workflow.js` (explicit GET/PUT/normalization), `admin-settings.js`
@@ -778,7 +782,7 @@ compatibility bridge) and `dynamicp2p_discussions_view.js` (literal rows/feedbac
 Keep directory rows/tokens out of `CList.state.chatDiscussions`; it holds phase/
 counts only. Supersede old reads, expire replaced/source/service/list controls,
 and reuse captured Peer-session dispatch. A requested/existing connection locks
-duplicate rows until refresh; never describe dispatch as confirmed connectivity.
+duplicate rows until refresh or an owned admission failure; never describe dispatch as confirmed connectivity. Clear only the failed pending target, and set the active discussion name only after admission.
 Remaining message and collaboration-editor internals migrate separately.
 
 Create/Leave use `dynamicp2p_discussion_workflow.js` (explicit write receipts),

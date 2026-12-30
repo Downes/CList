@@ -42,17 +42,17 @@ async function handleP2pData(conn, data, isCurrent) {
   if (JSON.stringify(data).length > 262144) throw Error('Chat packet too large.');
   if (data.type === 'message') {
     return getP2pMessages().receive(conn, data, isCurrent);
-  } else if (['peer-list', 'username-update', 'request-username', 'service-announce', ...P2P_PUBLIC_IDENTITY_TYPES].includes(data.type)) {
+  } else if (['peer-list', 'username-update', 'request-username', 'service-announce', ...P2P_PUBLIC_IDENTITY_TYPES, ...P2P_PWS_CONSENT_TYPES, ...P2P_DOCUMENT_COPY_TYPES].includes(data.type)) {
     return getP2pControl().receive(conn, data);
   } else if (data.type === 'collab-invite') {
-      const sender = usernames[conn.peer] || conn.peer;
+      const sender = (typeof _p2pControl!=='undefined'&&_p2pControl?.peerLabel?.(conn)) || usernames[conn.peer] || conn.peer;
       appendCollabInviteCard(data, sender);
   } else if (data.type === 'share') {
       if (!data.msgId) data = { ...data, msgId: `${conn.peer}-${Date.now()}-${Math.random()}` };
       if (!processedMsgIds.has(data.msgId)) {
         if (processedMsgIds.size >= 2048) processedMsgIds.delete(processedMsgIds.values().next().value);
         processedMsgIds.add(data.msgId);
-        const sender = usernames[conn.peer] || conn.peer;
+        const sender = (typeof _p2pControl!=='undefined'&&_p2pControl?.peerLabel?.(conn)) || usernames[conn.peer] || conn.peer;
         appendShareCard(data, sender);
         // Incoming shares are never relayed automatically.
       }

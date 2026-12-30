@@ -25,7 +25,9 @@ function createP2pMessageView(doc = document, deps = {}) {
         current: row => !!row?.isConnected && row.parentNode === root,
         show(model) {
             const row = doc.createElement('div'); row.style.textAlign = model.isOwn ? 'right' : 'left';
-            const label = model.isOwn ? 'You (' + model.sender + '): ' : 'Unverified — ' + model.sender + (model.verification === true ? ' ✓' : model.verification === false ? ' ⚠' : '') + ': ';
+            let sender=model.sender;
+            if(doc.getElementById('chat-item-actions')){try{sender=decodeURIComponent(new URL(p2pPublicProfileUrl(sender)).pathname.split('/')[2]);}catch{}}
+            const label = model.isOwn ? 'You (' + model.sender + '): ' : (model.peerVerified?(doc.getElementById('chat-item-actions')?'':'Verified peer \u2014 '):'Unverified \u2014 ') + sender + (model.verification === true ? ' ✓' : model.verification === false ? ' ⚠' : '') + ': ';
             const prefix = doc.createElement('span'); prefix.textContent = label;
             const html = sanitize(decorate(sanitize(model.text), model.sender));
             const body = doc.createElement('span'); body.innerHTML = html;
@@ -68,9 +70,8 @@ function sanitizeHTML(input) {
       const href = el.getAttribute('href') || '';
       if (href.startsWith('http://') || href.startsWith('https://')) {
         attrsToKeep.href = href;
+        attrsToKeep.target = '_blank'; // Keep external chat links out of the CList window.
       }
-      const target = el.getAttribute('target');
-      if (target) attrsToKeep.target = '_blank'; // normalise to _blank
       attrsToKeep.rel = 'noopener noreferrer';
     }
     // Remove every attribute on the element.

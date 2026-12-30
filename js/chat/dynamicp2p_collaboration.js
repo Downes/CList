@@ -7,20 +7,21 @@ function createP2pCollaborationController(deps, view) {
     };
     return {
         owned,
-        start() {
-            if (!owned()) return Promise.resolve(false);
+        start(requested=null,callerCurrent=()=>true) {
+            if (!owned()||!callerCurrent()) return Promise.resolve(false);
             if (pending) return pending;
             const shared = deps.shared?.();
             if (typeof shared === 'function') {
                 state(true);
                 const job = Promise.resolve().then(async () => {
-                    if (!owned()) return false;
+                    if (!owned()||!callerCurrent()) return false;
                     if (!sharedOperation) {
-                        const selection = await view.choose(deps.discussion(),owned);
-                        if (!selection || !owned()) return false;
+                        const selection = requested || await view.choose(deps.discussion(),owned);
+                        if (!selection || !owned()||!callerCurrent()) return false;
                         sharedOperation = {selection};
                     }
-                    const result = await shared(sharedOperation,owned);
+                    if(requested&&(sharedOperation.selection.format!==requested.format||sharedOperation.selection.title!==requested.title))throw Error("Complete the previous shared editor request first.");
+                    const result = await shared(sharedOperation,()=>owned()&&callerCurrent());
                     if (result === true || (result === false && !sharedOperation.documentReceipt)) sharedOperation = null;
                     return result === true;
                 }).catch(error => {if(sharedOperation && (!sharedOperation.documentReceipt || sharedOperation.documentReceipt.receipt==='rejected'))sharedOperation=null;if(owned())view.error(error);return false;})
@@ -48,7 +49,7 @@ function createP2pCollaborationController(deps, view) {
     };
 }
 let _p2pCollaboration = null;
-function startP2pCollaboration() {
+function startP2pCollaboration(selection=null,current=()=>true) {
     if (!_p2pCollaboration?.owned()) {
         _p2pCollaboration?.dispose();
         const guard = captureP2pSessionGuard(), discussion = activeDiscussionName;
@@ -60,5 +61,5 @@ function startP2pCollaboration() {
         }, createP2pCollaborationView());
         _p2pCollaboration = controller;
     }
-    return _p2pCollaboration.start();
+    return _p2pCollaboration.start(selection,current);
 }

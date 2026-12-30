@@ -22,7 +22,7 @@ function messageFixture(bridge = false) {
         Object.assign(globalThis, { captureP2pSessionGuard: () => () => current, sanitizeHTML: browserMessageSanitizer,
             chatOptions: html => '<b>' + html + '</b>', escapeHtml: escape, signMessage: sign, verifySignature: verify });
     } else {
-        controller = createP2pMessagesController({ current: () => current, resources: () => resources, sender: () => ({ ...sender }), id: () => 'message-' + ++sequence, sign, verify,
+        controller = createP2pMessagesController({ current: () => current, resources: () => resources, peerDisplay: channel=>behavior.peerDisplay?.(channel), sender: () => ({ ...sender }), id: () => 'message-' + ++sequence, sign, verify,
             state: state => states.push(structuredClone(state)), broadcast: (packet, recipients, valid) => broadcastP2pPacket(packet, recipients, { current: valid,
                 channelCurrent: value => resources.connections[value.peer] === value, send: (value, data) => value.send(data) })
         }, createP2pMessageView(document, { sanitize: browserMessageSanitizer, decorate: html => '<b>' + html + '</b>', escape, relay }));
@@ -37,6 +37,16 @@ function messageFixture(bridge = false) {
     previousMessageFixture = f; return f;
 }
 const p2pMessageCases = [
+ ['message displays the channel identity but does not claim a message signature',async check=>{
+    const f=messageFixture(),did='did:web:peer.invalid:users:alice';
+    f.behavior.peerDisplay=channel=>channel===f.remote?{name:did,verified:false}:null;
+    await f.receive({type:'message',message:'claim',msgId:'claim',username:'Impersonator'});
+    check(f.root.textContent.includes('Unverified \u2014 '+did+': claim')&&!f.root.textContent.includes('Impersonator'),'unverified disclosed DID uses channel not payload');
+    f.behavior.peerDisplay=()=>({name:did,verified:true});
+    await f.receive({type:'message',message:'hello',msgId:'verified'});
+    check(f.root.textContent.includes('Verified peer \u2014 '+did+': hello')&&!f.sent.length,'verified peer identity displayed, no extra network or signature');
+ }],
+
  ['remote name, credentials, signature and extensions cannot impersonate or relay',async check=>{
   const f=messageFixture();let verifies=0;f.behavior.verify=()=>{verifies++;return true;};
   const packet={type:'message',msgId:'once',username:'Impersonator',message:'Original body',signature:'sig',secret:'synthetic'};
@@ -64,6 +74,7 @@ const p2pMessageCases = [
   const f=messageFixture();await f.receive({type:'message',msgId:'html',username:'<img src=x>',message:'<a href="javascript:bad()" onclick="bad()">link</a><img src=x onerror="bad()"><b>bold</b>'});
   check(!f.root.textContent.includes('<img src=x>')&&!f.sent.length,'packet sender ignored and no relay');
   if(typeof DOMParser==='function')check(!f.root.querySelector('img')&&!f.root.querySelector('[onclick]')&&!f.root.querySelector('a[href]')&&!!f.root.querySelector('b'),'inert template allows safe formatting only');
+  if(typeof DOMParser==='function'){const template=document.createElement('template');template.innerHTML=sanitizeHTML('<a href="https://example.invalid">Safe</a>');const link=template.content.querySelector('a');check(link.target==='_blank'&&link.rel==='noopener noreferrer','plain chat link opens an isolated window');}
  }],
  ['real dispatcher keeps direct-only chat and invalidates expired source',async check=>{
   const f=messageFixture(true);await f.receive({type:'message',msgId:'bridge',message:'bridged body'});

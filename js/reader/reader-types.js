@@ -4,13 +4,14 @@
  * Safe UI/controller state. Keep accounts, tokens and service sessions outside it.
  * @typedef {Object} CListReaderState
  * @property {number} requestId Monotonic request/invalidation generation.
- * @property {'idle'|'account'|'public'|'annotations'|'collections'|'external'|'find'} mode
+ * @property {'idle'|'account'|'public'|'annotations'|'collections'|'external'|'find'|'private-pws'|'pws-received'|'document-copy'} mode
  * @property {string|null} accountKey
  * @property {string|null} accountType
  * @property {string|null} feedName Refresh retains the logical selected feed.
  * @property {'idle'|'loading'|'ready'|'failed'} status
  * @property {string|null} error
  */
+/** @typedef {{title:string,text:string,references?:CListReference[]}} CListPrivateReaderDocument Plain-text private document; never remote HTML or service credentials. */
 /**
  * Transient reader operation context, optional second initialize argument.
  * Context-aware feed functions receive it when supportsRequestContext is true.

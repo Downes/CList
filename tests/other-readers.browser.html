@@ -6,7 +6,7 @@
 <pre id="result">Checking readers…</pre>
 <div id="feed"></div><div id="picker"></div>
 <script>
-window.CList={state:{username:'fixture'},config:{flaskSiteUrl:'https://storage.invalid'},defaults:{LOCALRSS:'https://rss.invalid'},schemas:{},readers:{},publishers:{},ui:{view:{feedContainer:document.getElementById('feed')}}};
+window.CList={state:{username:'fixture'},config:{flaskSiteUrl:'https://storage.invalid'},defaults:{LOCALRSS:'https://rss.invalid',DISCORD_BRIDGE:'https://bridge.fixture.invalid'},schemas:{},readers:{},publishers:{},ui:{view:{feedContainer:document.getElementById('feed')}}};
 const requests=[],errors=[],opened=[],expanded=[],rendered=[];
 let token='fixture-token',generation=0,handler;
 const feed=document.getElementById('feed'),picker=document.getElementById('picker');

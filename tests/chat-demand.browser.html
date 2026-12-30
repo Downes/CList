@@ -2,20 +2,20 @@
 <meta charset="utf-8"><title>Chat demand loading</title>
 <pre id="result">Running…</pre>
 <script>window.CList={};</script>
-<script src="../js/core/session-source.js?v=2026-12-13.12"></script>
+<script src="../js/core/session-source.js?v=2026-12-29.1"></script>
 <script src="../js/core/utilities.js?v=2026-12-13.12"></script>
 <script src="../js/annotations/annotation-context.js?v=2026-12-11.2"></script>
-<script src="../js/core/service-catalog.js?v=2026-12-29.1"></script>
-<script src="../js/services/discussions/discussions-account.js?v=2026-12-29.1"></script>
+<script src="../js/core/service-catalog.js?v=2026-12-30.1"></script>
+<script src="../js/services/discussions/discussions-account.js?v=2026-12-30.1"></script>
 <script src="../js/core/feature-plan.js?v=2026-12-11.2"></script>
 <script src="../js/core/feature-loader.js?v=2026-12-11.2"></script>
 <script src="../js/chat/dynamicp2p_share_view.js?v=2026-12-11.2"></script>
 <script src="../js/chat/chat-entry.js?v=2026-12-11.2"></script>
-<script src="helpers/chat-demand-fixture.js?v=2026-12-11.2"></script>
+<script src="helpers/chat-demand-fixture.js?v=2026-12-29.12"></script>
 <script>
 function deliverChatDemandScript(url){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='../'+url;script.onload=resolve;script.onerror=()=>reject(Error('Could not deliver '+url));document.head.appendChild(script);});}
 (async()=>{let count=0;const result=document.getElementById('result');try{
-const response=await fetch('../index.html?v=2026-12-10.22');if(!response.ok)throw Error('Could not read local manifest');
+const response=await fetch('../index.html?v=2026-12-29.12');if(!response.ok)throw Error('Could not read local manifest');
 const source=new DOMParser().parseFromString(await response.text(),'text/html');window.chatDemandGroups=JSON.parse(source.getElementById('app-feature-scripts').textContent);
 for(const [name,run] of chatDemandCases)await run((condition,message)=>{if(!condition)throw Error(name+': '+message);count++;});
 result.textContent='PASS: '+count+' checks';}catch(error){console.error(error);result.textContent='FAIL: '+error.message;}})();

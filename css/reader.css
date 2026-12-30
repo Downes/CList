@@ -593,3 +593,60 @@ html.dark-mode .annotation-feed-author-banner {
     margin: 4px 0 8px;
 }
 .chat-identity-choice input[type="checkbox"] { flex-shrink: 0; margin: 3px 0 0; }
+
+/* The sharing chooser must hide inapplicable fields despite global label rules. */
+#modal-content:has(> #chat-document-copy) {
+    box-sizing: border-box;
+    width: min(550px, 92vw);
+    max-height: 92dvh;
+    padding: clamp(12px, 4vw, 24px);
+}
+#chat-document-copy [hidden] { display: none !important; }
+#chat-document-copy h3 { margin: 0 0 8px; overflow-wrap: anywhere; }
+#chat-document-copy :is(select, input[type="file"]) {
+    display: block; width: 100%; min-width: 0; box-sizing: border-box;
+}
+#chat-document-copy fieldset {
+    min-width: 0; margin: .75rem 0; padding: 0; border: 0;
+}
+#chat-document-copy legend {
+    padding: 0; margin-bottom: .3rem; font-size: .75rem;
+    font-weight: 600; color: var(--text-muted); text-transform: uppercase;
+    letter-spacing: .03em;
+}
+#chat-document-copy .chat-copy-document-list {
+    box-sizing: border-box; max-height: min(15rem, 32dvh);
+    overflow-y: auto;
+}
+#chat-document-copy .chat-copy-document-row {
+    display: flex;
+    margin: 0; padding: 6px 8px;
+}
+#chat-document-copy .chat-copy-document-row input {
+    flex: 0 0 auto; width: auto; margin: 0;
+}
+#chat-document-copy .chat-copy-document-row span {
+    min-width: 0; overflow-wrap: anywhere;
+}
+#chat-document-copy p { margin: 8px 0; overflow-wrap: anywhere; }
+
+/* Transcript is for messages, not controls. Keep optional actions compact. */
+#chat-layout [hidden], #chat-items:not(:has(#chat-item-actions > *)) { display: none !important; }
+#chat-current-discussion { font-weight: 600; overflow-wrap: anywhere; }
+#chat-items { max-height: 20%; overflow: auto; }
+#chat-item-actions { overflow-wrap: anywhere; }
+#chat-item-actions .chat-event { text-align: left; }
+#chat-item-actions button { margin: 2px !important; }
+.chat-share-request { overflow-wrap: anywhere; }
+#modal-content:has(> .chat-share-request) { width: min(400px, 92vw); max-height: 92dvh; padding: clamp(12px, 4vw, 24px); }
+
+/* The directory is the primary chat surface before a discussion is active. */
+#chat-section:not(.chat-in-discussion) .chat-connected-only { display: none !important; }
+#chat-layout #discussionListDiv { flex: 1 1 0; max-height: none; min-height: 0; }
+#chat-layout #discussion-list { padding: 0; }
+#discussion-list .chat-discussion-row { display: grid; grid-template-columns: minmax(0, auto) auto; justify-content: start; align-items: center; gap: 4px 8px; margin: 4px 0; }
+#discussion-list .chat-discussion-row > button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat-layout #discussion-list .chat-identity-choice { display: inline-flex; align-items: center; white-space: nowrap; margin: 0; }
+#discussion-list .chat-identity-choice input { margin: 0; }
+#discussion-list .chat-discussion-row > [role="status"] { grid-column: 1 / -1; }
+#discussion-list .chat-discussion-row > [role="status"]:empty { display: none; }

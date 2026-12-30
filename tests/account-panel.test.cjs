@@ -374,3 +374,11 @@ test('ORCID sign-in dialogue retains its requested instructions without duplicat
  assert.ok(form.textContent.includes('https://localhost:51888/redirect.html'));
  assert.ok(form.querySelectorAll('a').some(link=>link.href==='https://orcid.org/developer-tools'));
 });
+
+test('Manage Accounts no longer exposes a separate PWS document library',async()=>{
+    const f=fixture({panel:true});const calls=[];
+    f.cList.startup={ensureGroups:async(ids)=>{calls.push(Array.from(ids));return true;}};
+    const root=f.ctx.kvstoreAccountsPanel();await f.flush();
+    assert.equal(root.querySelectorAll('button').some(b=>b.textContent==='PWS documents'),false);
+    assert.equal(calls.some(ids=>ids.includes('pws-document-library')),false);
+});

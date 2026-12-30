@@ -11,7 +11,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const response=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
 function fixture(){
  const requests=[],renders=[],errors=[],opened=[],notices=[];const feed=new Node(),picker=new Node();let token='alice',serial=0,responder=async()=>response([]);
- const cList={state:{username:'alice'},config:{flaskSiteUrl:'https://store.invalid'},defaults:{LOCALRSS:'https://rss.invalid'},schemas:{},readers:{},publishers:{},ui:{view:{feedContainer:feed}}};
+ const cList={state:{username:'alice'},config:{flaskSiteUrl:'https://store.invalid'},defaults:{LOCALRSS:'https://rss.invalid',DISCORD_BRIDGE:'https://bridge.fixture.invalid'},schemas:{},readers:{},publishers:{},ui:{view:{feedContainer:feed}}};
  const sandbox={window:{CList:cList},document:{createElement:tag=>new Node(tag)},structuredClone,URLSearchParams,console:{error(){}},
   kvstoreAuthHeader:()=>({Authorization:'Bearer '+token}),_localrssAuthHeaders:()=>({Authorization:'Bearer '+token,'X-Kvstore-Url':cList.config.flaskSiteUrl}),
   base64UrlEncode:value=>'encoded-'+encodeURIComponent(value),escapeHtml:value=>String(value).replace(/</g,'&lt;').replace(/>/g,'&gt;'),
@@ -27,7 +27,7 @@ function fixture(){
 test('Discord initial selection fetches its captured channel and normalizes it explicitly',async()=>{
  const f=fixture();f.response(async()=>response([{id:'one',content:'Message',author:'Author'}]));const context=f.context({channel:'original channel'});
  const pending=f.cList.readers.Discord.initialize(context.account,context);context.account.channel='changed';f.token('bob');await pending;
- assert.equal(f.requests[0].url,'https://discord.mooc.ca/messages?channel=original%20channel');assert.equal(f.requests[0].options.headers.Authorization,'Bearer alice');assert.equal(f.renders.length,0);
+ assert.equal(f.requests[0].url,'https://bridge.fixture.invalid/messages?channel=original%20channel');assert.equal(f.requests[0].options.headers.Authorization,'Bearer alice');assert.equal(f.renders.length,0);
  f.token('alice');const next=f.context({channel:'actual'});await f.cList.readers.Discord.initialize(next.account,next);assert.equal(f.renders[0].normalized[0].feed,'actual');assert.equal(f.renders[0].options.typevalue,'actual');
 });
 test('Discord stale A response cannot replace B and empty channel has visible feedback',async()=>{

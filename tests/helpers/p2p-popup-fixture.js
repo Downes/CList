@@ -135,3 +135,17 @@ p2pPopupCases.push(['shared document popup cards retain literal titles and ackno
  const before=f.channels[1].packets.length;f.client().dispose();await f.click(button);
  check(button.disabled&&f.channels[1].packets.length===before,'closed popup expires invitation controls');f.dispose();
 }]);
+
+
+p2pPopupCases.push(['popup collection links isolate the opener and reject non-web schemes',async check=>{
+    const f=popupFixture(),opened=[],original=window.open;
+    window.open=(...args)=>opened.push(args);
+    try {
+        const view=createP2pPopupView();
+        view.card({kind:'collection',sender:'Peer',items:[{title:'OK',url:'https://source.invalid/'},{title:'Unsafe',url:'javascript:alert(1)'}]});
+        const buttons=[];const visit=node=>{for(const child of Array.from(node.children||[])){if(child.tagName?.toLowerCase()==='button')buttons.push(child);if(child.tagName)visit(child);}};visit(f.messages);check(buttons.length===1,'only valid web URL gets a button');
+        // Browser/MiniDOM event fixture; supply stopPropagation to the handler.
+        if(buttons[0].dispatchEvent)buttons[0].dispatchEvent(new MouseEvent('click'));else buttons[0].listeners.click?.({stopPropagation(){}});
+        check(opened.length===1&&opened[0][0]==='https://source.invalid/'&&opened[0][2].includes('noopener')&&opened[0][2].includes('noreferrer'),'popup navigation isolated');
+    } finally {window.open=original;f.dispose();}
+}]);

@@ -94,7 +94,7 @@ function openOwnedP2pPopup() {
             state: state => { if (_p2pPopup === controller) window.CList.state.chatPopup = state; },
             send: (text, current) => { if (!session.resources.peer?.id) throw Error('Wait for the chat connection to open before sending.'); return sendMessage(text, current); },
             openInvitation: (cardId,current) => _p2pCards?.openInvitation(cardId,current) ?? false,
-            collaborate: current => { if (current()) return startCollabFromChat(); },
+            collaborate: current => { if (current()) {window.focus();return getP2pControl().shareDocument(current); } },
             error: error => showStatusMessage(error.message || String(error)),
             closed: () => { if (_p2pPopup === controller) chatBc = null; }
         });

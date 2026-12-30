@@ -7,6 +7,11 @@ let count=0;for(const [name,run] of vm.runInContext('demandLoadingCases',context
 test.after(()=>console.log('Demand loading shared assertions:',count));
 test('production manifest marks selected independent implementations demand-only',()=>{
  const groups=JSON.parse(fs.readFileSync('index.html','utf8').match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
- assert.deepEqual(groups.filter(group=>group.onDemand).map(group=>group.id),['auth-credentials','auth-post-login','auth-onboarding','admin-settings','identity','orcid-openid','pws-setup','pws-publication','orcid','migration','public-feeds','public-feed-membership','search-google','search-duckduckgo','search-commons','search-oasis','search-openalex','html-editor','collab-core','latex','slides','survey','annotation-editor','calendar-tools','summarization','translation','chat','editor-sharing']);const plan=context.createFeaturePlan(groups);
- assert.equal(plan.scripts.length,406);assert.equal(plan.foundation.scripts.length,8);assert.equal(plan.forAccountTypes([]).scripts.length,165);
+ assert.deepEqual(groups.filter(group=>group.onDemand).map(group=>group.id),['auth-credentials','auth-post-login','auth-onboarding','admin-settings','identity','orcid-openid','pws-setup','pws-publication','pws-private-storage','pws-delegation','document-copy','pws-encrypted-document','orcid','migration','pws-document-library','public-feeds','public-feed-membership','search-google','search-duckduckgo','search-commons','search-oasis','search-openalex','html-editor','collab-core','latex','slides','survey','annotation-editor','calendar-tools','summarization','translation','chat','editor-sharing']);const plan=context.createFeaturePlan(groups);
+ assert.equal(plan.scripts.length,415);assert.equal(plan.foundation.scripts.length,8);assert.equal(plan.forAccountTypes([]).scripts.length,165);
+ const copy=groups.find(group=>group.id==='document-copy');
+ assert.equal(copy.onDemand,true);assert.deepEqual(copy.requires,[]);assert.equal(copy.scripts.length,1);
+ assert.equal(copy.scripts[0].split('?')[0],'js/files/document-copy.js');
+ for(const selection of [plan.foundation,plan.forAccountTypes([]),plan.forAccountTypes(null)])assert.ok(!selection.scripts.includes(copy.scripts[0]));
+ assert.deepEqual(Array.from(plan.resolve(['document-copy']).scripts),copy.scripts);
 });

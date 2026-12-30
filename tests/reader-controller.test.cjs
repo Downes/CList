@@ -180,3 +180,59 @@ test('account data cannot supply an unaudited partial reader group',async()=>{
  f.CList.startup={ensureGroups:async()=>{throw Error('Partial must not be selected');},ensureAccountTypes:async()=>{calls.push('full');return true;}};
  await f.ctx.switchReaderAccount('a');assert.deepEqual(calls,['full']);assert.equal(f.contexts.length,1);
 });
+
+
+test('private reader renders text only and invalidation removes just its own content',()=>{
+    const container=new Element('div'),CList={ui:{view:{feedContainer:container}}};
+    const ctx=vm.createContext({window:{CList},document:{createElement:tag=>new Element(tag)}});
+    vm.runInContext(source('reader-view'),ctx);
+    const abort=new AbortController(),context={isCurrent:()=>!abort.signal.aborted,signal:abort.signal};
+    const hostile='<img src="https://evil.invalid/" onerror="alert(1)">';
+    CList.ui.reader.privateDocument({title:'<script>bad()</script>',text:hostile},context);
+    assert.equal(container.children[0].tagName,'article');
+    assert.deepEqual(container.children[0].children.map(c=>c.tagName),['h2','p']);
+    assert.equal(container.children[0].children[1].textContent,hostile);
+    assert.equal(container.querySelector('img'),null);assert.equal(container.querySelector('script'),null);
+    abort.abort();assert.equal(container.children.length,0);
+    container.appendChild(new Element('new-feed'));
+    CList.ui.reader.privateDocument({title:'late',text:'late'},context);
+    assert.equal(container.children[0].tagName,'new-feed');
+});
+
+test('explicit PWS Open captures reader before loading, suppresses stale grant and presents denial locally',async()=>{
+    const f=fixture(),shown=[],loads=[];let valid=true,release,opens=0;f.CList.ui.view={feedContainer:new Element('div')};
+    f.CList.ui.reader.privateDocument=(model,context)=>{assert.ok(context.isCurrent());shown.push(model.text);};
+    f.CList.startup={ensureGroups:async(groups,current,options)=>{loads.push({groups,options});return current();}};
+    f.ctx.pwsCaptureSetup=current=>({assert(){if(!current())throw Error('stale reader');},fetch(){}});
+    f.ctx.pwsOpenTestGrant=async()=>{opens++;return new Promise(resolve=>release=resolve);};
+    vm.runInContext(source('dynamicp2p_control'),f.ctx);
+    await f.ctx.openPwsTestGrantInReader({},'did',()=>false);assert.equal(loads.length,0);
+    const pending=f.ctx.openPwsTestGrantInReader({},'did',()=>valid);
+    await new Promise(setImmediate);assert.equal(opens,1);assert.equal(f.CList.state.reader.mode,'private-pws');
+    f.ctx.invalidateReader('public');release({allowed:true,document:{title:'late',text:'late secret'}});await pending;
+    assert.deepEqual(shown,['Loading test document...']);
+    const denied=f.ctx.openPwsTestGrantInReader({},'did',()=>valid);await new Promise(setImmediate);
+    release({allowed:false,status:404});await denied;assert.equal(shown.at(-1),'Delegated read denied or grant expired.');
+    assert.equal(loads.every(x=>x.options.partial&&x.groups.join()==='pws-delegation'),true);
+});
+
+test('legacy connected PWS account is readable by name and unconnected accounts are rejected',async()=>{
+    const f=fixture();f.CList.defaults={PWS:'https://spaces.example.test'};f.ctx.URL=URL;vm.runInContext(source('service-catalog'),f.ctx);
+    const uri='https://spaces.example.test/space/test/',account={type:'PWS',title:'My Space',instance:uri,pwsOwnerDid:'did:key:owner',pwsStage:'connected',permissions:''};
+    f.CList.accounts.push({key:uri,value:JSON.stringify(account)});
+    f.CList.readers.PWS={initialize:async(a,context)=>f.contexts.push({account:a,context})};
+    await f.ctx.switchReaderAccount(uri);assert.equal(f.contexts.at(-1).account.title,'My Space');
+    f.CList.accounts.at(-1).value=JSON.stringify({...account,pwsStage:'prepared'});await f.ctx.switchReaderAccount(uri);
+    assert.equal(f.errors.at(-1),'invalid');
+});
+
+test('Shared with me is a local Read action with no configured PWS account and demand-loads only on selection',async()=>{
+    const f=fixture(),calls=[],rendered=[];let menu,enabled=true;
+    f.CList.ui.view={feedContainer:new Element()};f.CList.ui.reader.accounts=(_accounts,options)=>{menu=options;};
+    f.CList.serviceAccess={capture:()=>({current:()=>enabled,assert(){}})};
+    f.CList.startup={ensureGroups:async(ids,current,options)=>{calls.push(Array.from(ids));assert.equal(options.partial,true);return current();}};
+    f.ctx.pwsReadDocumentList=async(account,context)=>rendered.push({account,context});
+    f.ctx.populateReadAccountList(f.CList.accounts);assert.equal(menu.sharedWithMe,true);assert.equal(calls.length,0);
+    await menu.onSharedWithMe();assert.deepEqual(calls,[['pws-document-library']]);assert.equal(rendered[0].account,null);
+    f.ctx.invalidateReader();assert.equal(rendered[0].context.isCurrent(),false);
+});

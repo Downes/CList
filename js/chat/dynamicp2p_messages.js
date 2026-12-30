@@ -21,13 +21,13 @@ function createP2pMessagesController(deps, view) {
             if (!valid()) return;
             busy++; state();
             try {
-                const resources = deps.resources(), prepared = prepareP2pIncomingMessage(data, resources.usernames[connection.peer] || connection.peer, connection.peer + '-' + deps.id());
+                const resources = deps.resources(), identity = deps.peerDisplay?.(connection), prepared = prepareP2pIncomingMessage(data, identity?.name || resources.usernames[connection.peer] || connection.peer, connection.peer + '-' + deps.id());
                 if (resources.processedMsgIds.has(prepared.packet.msgId)) return;
                 if (resources.processedMsgIds.size >= 2048) resources.processedMsgIds.delete(resources.processedMsgIds.values().next().value);
                 resources.processedMsgIds.add(prepared.packet.msgId);
                 const verification = null;
                 if (!valid()) return;
-                view.show({ text: prepared.packet.message, sender: prepared.sender, verification, isOwn: false });
+                view.show({ text: prepared.packet.message, sender: prepared.sender, verification, peerVerified:identity?.verified===true, isOwn: false });
                 // Never forward another peer's payload automatically.
             } catch (error) { if (valid()) report(error); }
             finally { busy--; state(); }
@@ -60,7 +60,7 @@ function getP2pMessages() {
     if (!_p2pMessages?.alive()) {
         _p2pMessages?.dispose(); const session = _p2pSession, guard = captureP2pSessionGuard();
         const controller = createP2pMessagesController({ current: () => guard() && _p2pSession === session,
-            resources: () => session.resources, sender: () => ({ id: peer.id, username: myUsername, did: myDidKey }),
+            resources: () => session.resources, peerDisplay: channel => typeof _p2pControl!=='undefined' ? _p2pControl?.peerDisplay(channel) : null, sender: () => ({ id: peer.id, username: myUsername, did: myDidKey }),
             id: () => crypto.randomUUID(), sign: text => signMessage(text), verify: (text, signature, id) => verifySignature(text, signature, id),
             broadcast: (packet, recipients, valid) => broadcastP2pPacket(packet, recipients, { current: valid,
                 channelCurrent: channel => session.resources.connections[channel.peer] === channel, send: (channel, data) => channel.send(data) }),

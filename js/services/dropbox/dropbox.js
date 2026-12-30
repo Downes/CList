@@ -248,7 +248,7 @@ async function _dropboxContinueFolder(token, cursor) {
     return response.json();
 }
 
-async function _dropboxDownloadFile(token, path) {
+async function _dropboxDownloadFile(token, path, maxUtf8Bytes = null) {
     window.CList.serviceAccess?.capture('Dropbox').assert();
     const resp = await fetch('https://content.dropboxapi.com/2/files/download', {
         method:  'POST',
@@ -259,6 +259,15 @@ async function _dropboxDownloadFile(token, path) {
     });
     if (!resp.ok) {
         throw await _dropboxResponseError(resp, 'download');
+    }
+    if(maxUtf8Bytes!==null){
+        // Strict bounded byte read for portable copies; never silently decode binary.
+        const reader=resp.body.getReader(),chunks=[];let size=0;
+        try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;
+            if(size>maxUtf8Bytes){await reader.cancel();throw Error('Document exceeds the transfer limit.');}chunks.push(value);}}
+        finally{reader.releaseLock();}
+        const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+        return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
     }
     return await resp.text();
 }

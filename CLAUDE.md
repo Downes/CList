@@ -274,11 +274,11 @@ See `docs/adding-a-service.md` for the complete pattern.
 
 | Constant | String value | Used for |
 |---|---|---|
-| `window.CList.keys.ACCESS_TOKEN` | `'access_token'` | kvstore auth token (site-specific cookie) |
-| `window.CList.keys.USERNAME` | `'username'` | logged-in username (site-specific cookie) |
-| `window.CList.keys.TOKEN_EXPIRES` | `'token_expires'` | token expiry timestamp (site-specific cookie) |
+| `window.CList.keys.ACCESS_TOKEN` | `'access_token'` | kvstore auth token (tab- and server-specific sessionStorage) |
+| `window.CList.keys.USERNAME` | `'username'` | logged-in username (tab- and server-specific sessionStorage) |
+| `window.CList.keys.TOKEN_EXPIRES` | `'token_expires'` | token expiry timestamp (tab- and server-specific sessionStorage) |
 | `window.CList.keys.OAUTH_CALLBACK_RESULT` | `'oauth_callback_result'` | OAuth popup result (localStorage) |
-| `window.CList.keys.KVSTORE_URL` | `'clist_kvstore_url'` | selected kvstore server URL (localStorage) |
+| `window.CList.keys.KVSTORE_URL` | `'clist_kvstore_url'` | selected server in sessionStorage; localStorage default for new tabs |
 | `window.CList.keys.SERVICE_TYPE_PREFERENCES` | `'clist:service-type-preferences'` | encrypted user/store preference record (Options Services controls and shared service guards including Dropbox; Dropbox S09d user confirmed; LocalRSS S09e user confirmed; Etherpad S09f1 user confirmed; gRSShopper S09f2 user confirmed; Hypothesis S09f3 user confirmed; AI S09f4 user confirmed; JSONBin S09f5a user confirmed; Gist S09f5b user confirmed; 0x0 S09f5c user confirmed; CListBin S09f5d user confirmed on local version) |
 
 These constants are declared in the inline `<script>` block in `index.html` and are available before any deferred script loads. Using them ensures a rename is a one-line change and prevents typo-silent bugs.

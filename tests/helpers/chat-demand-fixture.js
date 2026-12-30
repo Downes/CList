@@ -55,7 +55,8 @@ const chatDemandCases=[
             check(typeof C.chatEntryHandlers.share==='function'&&typeof window.sendCollabInvite==='function','real share/invite implementations register');
             check(window.sendCollabInvite({docId:'doc'})===false,'no peers still gives synchronous false');
             peers[0].id='local-peer';await peers[0].emit('open','local-peer');
-            check(document.getElementById('chat-messages').textContent.includes('Your Peer ID: local-peer'),'actual ready callback renders: '+errors.join(' / '));
+            check(document.getElementById('my-peer-id').textContent==='local-peer','actual ready callback renders the advanced PeerID: '+errors.join(' / '));
+            check(!document.getElementById('chat-messages').textContent.includes('local-peer'),'local PeerID is not printed in chat history');
             check(myUsername==='Anonymous','account username not disclosed after demand loading');
             const packets=[];session.resources.connections.remote={peer:'remote',open:true,send:packet=>packets.push(packet),close(){}};
             activeDiscussionName='Existing room';

@@ -15,7 +15,7 @@ async function productionMenuFixture(){
  doc.createDocumentFragment=()=>doc.createElement('fragment');doc.createTextNode=text=>{const node=doc.createElement('text');node.textContent=text;return node;};
  const html=fs.readFileSync('index.html','utf8'),groups=JSON.parse(html.match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
  for(const [,id]of html.matchAll(/id="([^"]+)"/g)){if(!id.startsWith('app-')&&!doc.getElementById(id)){const node=doc.createElement('div');node.id=id;doc.body.appendChild(node);}}
- const C={ui:{},state:{publishing:{selectedAccountKeys:[]}},config:{flaskSiteUrl:'https://store.invalid'},keys:{},defaults:{LOCALRSS:'https://feeds.invalid'},accounts:[],schemas:{},readers:{},savers:[],loaders:[],publishers:{}};
+ const C={ui:{},state:{publishing:{selectedAccountKeys:[]}},config:{flaskSiteUrl:'https://store.invalid'},keys:{},defaults:{LOCALRSS:'https://feeds.invalid',PROXYP:'https://proxy.fixture.invalid'},accounts:[],schemas:{},readers:{},savers:[],loaders:[],publishers:{}};
  const loaded=[],requests=[],errors=[],behavior={};const context=vm.createContext({Node:{TEXT_NODE:3,ELEMENT_NODE:1},CList:C,document:doc,URL,URLSearchParams,structuredClone,AbortController,setTimeout,clearTimeout,btoa,atob,
   DOMParser:class{parseFromString(html){return{body:{childNodes:[],innerHTML:html,textContent:html.replace(/<[^>]*>/g,'')}};}},
   location:{protocol:'https:',href:'https://app.invalid/'},console:{log(){},error:(...args)=>errors.push(args),warn(){}},addEventListener(){},
@@ -178,7 +178,7 @@ test('actual DuckDuckGo and OASIS search/render stay scoped with existing transp
   else {
    const parser=context.DOMParser;
    context.DOMParser=class{parseFromString(html,type){if(html==='OASIS fixture')return{querySelectorAll:()=>[{innerHTML:'<b>Author</b>: Tester<br><b>Type</b>: Book<br>',querySelector:()=>({textContent:'Learning',getAttribute:()=> 'https://source.invalid/book'})}]};return new parser().parseFromString(html,type);}};
-   behavior.fetch=async(url,init)=>{assert.equal(url,'https://proxyp.mooc.ca');assert.equal(init.method,'POST');return{ok:true,text:async()=> 'OASIS fixture'};};
+   behavior.fetch=async(url,init)=>{assert.equal(url,'https://proxy.fixture.invalid');assert.equal(init.method,'POST');return{ok:true,text:async()=> 'OASIS fixture'};};
   }
   await startup.runAction(()=>context.playFind(),()=>true,{groups:['find-framework']});
   const input=doc.getElementById('find-input');input.value='learning';input.listeners.input();

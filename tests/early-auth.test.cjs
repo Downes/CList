@@ -23,18 +23,22 @@ test('main entry runs form and shared session reads before storage, utilities an
  const groups=JSON.parse(html.match(/id="app-feature-scripts"[^>]*>([\s\S]*?)<\/script>/)[1]);
  assert.equal(groups.find(group=>group.id==='auth-form').scripts.length,0);
 });
-test('shared auth storage keeps Local, remote and file modes distinct',()=>{
- const local=new Map(),doc={cookie:'access_token_store_invalid=remote'};
+test('auth storage uses the tab rather than shared cookies or localStorage in every mode',()=>{
+ const local=new Map(),tab=new Map(),doc={cookie:'access_token_store_invalid=remote'};
  const C={config:{flaskSiteUrl:'https://store.invalid'}},window={CList:C,location:{protocol:'https:'}};
- const context=vm.createContext({window,document:doc,URL,Date,console,localStorage:{getItem:key=>local.get(key)||null,setItem:(key,value)=>local.set(key,value),removeItem:key=>local.delete(key)}});
+ const storage=map=>({getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value),removeItem:key=>map.delete(key)});
+ const context=vm.createContext({window,document:doc,URL,Date,console,localStorage:storage(local),sessionStorage:storage(tab)});
  vm.runInContext(fs.readFileSync('js/core/session-source.js','utf8'),context);
- assert.equal(context.getSiteSpecificCookie(C.config.flaskSiteUrl,'access_token'),'remote');
+ assert.equal(context.getSiteSpecificCookie(C.config.flaskSiteUrl,'access_token'),null);
+ context.setSiteSpecificCookie(C.config.flaskSiteUrl,'access_token','remote-tab');
  C.config.flaskSiteUrl=C.LOCAL_KVSTORE_URL;
  context.setSiteSpecificCookie(C.config.flaskSiteUrl,'access_token','local');
- assert.equal(context.getSiteSpecificCookie(C.config.flaskSiteUrl,'access_token'),'local');assert.equal(doc.cookie,'access_token_store_invalid=remote');
+ assert.equal(context.getSiteSpecificCookie(C.config.flaskSiteUrl,'access_token'),'local');
  C.config.flaskSiteUrl='https://store.invalid';window.location.protocol='file:';
- context.setSiteSpecificCookie(C.config.flaskSiteUrl,'access_token','file');assert.equal(context.getSiteSpecificCookie(C.config.flaskSiteUrl,'access_token'),'file');
- context.deleteSiteSpecificCookie(C.config.flaskSiteUrl,'access_token');assert.equal(context.getSiteSpecificCookie(C.config.flaskSiteUrl,'access_token'),null);
+ assert.equal(context.getSiteSpecificCookie(C.config.flaskSiteUrl,'access_token'),'remote-tab');
+ context.deleteSiteSpecificCookie(C.config.flaskSiteUrl,'access_token');
+ assert.equal(context.getSiteSpecificCookie(C.config.flaskSiteUrl,'access_token'),null);
+ assert.equal(local.size,0);assert.equal(doc.cookie,'access_token_store_invalid=remote');
 });
 test('a valid local session hint keeps Login/Register hidden until real restoration',()=>{
  const f=ctx.earlyAuthFixture();try{

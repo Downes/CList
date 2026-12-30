@@ -1,0 +1,69 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Document copy controls</title>
+<link rel="stylesheet" href="../css/interface.css?v=2026-12-22.2"><link rel="stylesheet" href="../css/reader.css?v=2026-12-29.8">
+<style>#result{white-space:pre-wrap}</style>
+<h1>Document copy controls</h1><p>Real chooser and recipient controls with mocked storage and modal host. No remote requests or writes.</p><p id="result">Checking...</p><div id="chat-messages"></div>
+<script>window.CList={};function showModal(box){const modal=document.createElement('div');modal.id='generic-modal';const surface=document.createElement('div');surface.id='modal-content';surface.appendChild(box);modal.appendChild(surface);document.body.appendChild(modal);}</script>
+<script src="../js/files/document-copy.js?v=2026-12-29.1"></script><script src="../js/chat/dynamicp2p_control_workflow.js?v=2026-12-29.1"></script><script src="../js/chat/dynamicp2p_control_view.js?v=2026-12-30.1"></script>
+<script src="../js/chat/dynamicp2p_cards_view.js?v=2026-12-29.7"></script>
+<script>(async()=>{let checks=0;const check=(v,m)=>{if(!v)throw Error(m);checks++;};const view=createP2pControlView(),tick=()=>new Promise(r=>setTimeout(r,0));let listed=0,read=0,saved=0,opened=0,readId=null;
+const copy={version:1,title:'Example',content:'Literal <'+'script> text',contentType:'text/plain',references:[{title:'Reference'}]};
+const local={label:'CList (local)',current:()=>true,list:async()=>{listed++;return Array.from({length:25},(_,i)=>({id:'doc'+i,title:i===24?'Long title '+('unbroken'.repeat(80)):'Example '+i}));},read:async(row)=>{read++;readId=row.id;return copy;}};
+const pws={...local,label:'Named PWS',account:{instance:'https://pws.invalid/space/1/'}};
+const find=label=>document.querySelector('[aria-label="'+label+'"]'),button=label=>[...document.querySelectorAll('button')].find(b=>b.textContent===label);
+const visible=el=>!!el&&el.getClientRects().length>0&&getComputedStyle(el).display!=='none';
+const expiry=()=>find('Read access expires after'),method=()=>find('Sharing method'),documents=()=>find('Documents'),location=()=>find('Document locations');
+const file={label:'Local file',file:true,current:()=>true,read:async()=>copy};
+let pending=view.documentCopyChoose([local,pws,file],()=>true,'Peer');await tick();
+check(location().options.length===3,'all document locations');
+check(method().value==='copy','copy default');check(!visible(method()),'local single sharing method hidden');check(!visible(expiry()),'local copy expiry hidden');check(!visible(find('Choose local file')),'file input hidden for saved documents');
+check(listed===1&&read===0,'only selected listing read');
+const radios=documents().querySelectorAll('input[type=radio]'),list=documents().querySelector('.chat-copy-document-list');
+check(radios.length===25,'all documents listed');check([...radios].every(r=>r.parentNode.classList.contains('account-button'))&&radios[0].parentNode.classList.contains('selected'),'standard account rows and initial selection');check(!document.getElementById('chat-document-copy').textContent.includes('recipient receives an independent copy'),'no redundant helper text');check(list.scrollHeight>list.clientHeight,'long list scrolls');check(list.scrollWidth<=list.clientWidth+1,'long document titles wrap');
+radios[24].click();check(radios[24].parentNode.classList.contains('selected')&&!radios[0].parentNode.classList.contains('selected'),'selection styling follows radio');await button('Send copy').onclick();let selected=await pending;check(selected.mode==='copy'&&selected.copy.content===copy.content&&read===1&&readId==='doc24','selected last copy');
+pending=view.documentCopyChoose([pws,local,file],()=>true,'Peer');await tick();
+check(visible(method())&&method().options.length===2,'optional hosted access');check(!visible(expiry()),'PWS copy expiry hidden');
+method().value='access';method().onchange();check(visible(expiry())&&!!button('Share access'),'access expiry and action visible');
+method().value='copy';method().onchange();check(!visible(expiry())&&!!button('Send copy'),'return to copy hides expiry and restores action');
+method().value='access';method().onchange();location().value='2';await location().onchange();
+check(!visible(documents())&&!visible(method())&&!visible(expiry())&&visible(find('Choose local file')),'local file shows only applicable fields');
+check(button('Send copy').disabled,'no file chosen');
+location().value='0';await location().onchange();check(visible(documents())&&method().value==='copy'&&!visible(expiry()),'changing location resets method and listing');
+method().value='access';method().onchange();await button('Share access').onclick();selected=await pending;check(selected.mode==='access'&&selected.sourceId==='doc0'&&read===1,'access does not fetch copy');
+let decision=null;let close=view.documentCopyPrompt('peer',yes=>{decision=yes;close();},()=>true);check(decision===null,'no automatic acceptance');button('Decline').click();check(decision===false,'decline');
+close=view.documentCopyPrompt('peer',yes=>{decision=yes;close();},()=>true);button('Accept').click();check(decision===true,'accept');
+view.documentCopyReceived(copy,async()=>{saved++;},()=>true,()=>{opened++;});check(saved===0&&opened===0,'receipt no automatic open/save');button('Open').click();check(opened===1&&saved===0,'explicit open');await button('Save copy to CList').onclick();check(saved===1&&button('Copy saved').disabled,'explicit save once');
+// Production layout: transcript-only rows, a single share action, and a shared editor option.
+document.getElementById('chat-messages').replaceChildren();
+const tray=document.createElement('div'),toolbar=document.createElement('div'),share=document.createElement('button');
+tray.id='chat-item-actions';share.id='chat-share-document';share.textContent='Share document';toolbar.appendChild(share);document.body.append(tray,toolbar);
+const clean=createP2pControlView();let count=0;clean.bindShare(()=>count++,true);share.click();
+check(count===1&&!toolbar.hidden,'single toolbar share action');
+const joined=clean.join({username:'Anonymous',canShare:true,canEncryptedPws:true},()=>{},()=>{},()=>{},()=>{});
+clean.updateJoin(joined,{name:'did:web:peer.invalid:users:louielouie',verified:true});
+check(joined.row.textContent==='louielouie has joined the chat','verified peer uses concise name');
+check(!document.getElementById('chat-messages').querySelector('button'),'no buttons in transcript');
+pending=clean.documentCopyChoose([local,pws],()=>true,'louielouie',[{value:'richtext',label:'HTML'},{value:'slides',label:'Slides'},{value:'latex',label:'LaTeX'}]);await tick();
+location().value='editor';await location().onchange();
+check(!visible(documents())&&!visible(method())&&!visible(expiry()),'shared editor hides document/access fields');
+check(find('Editor').options.length===3&&visible(find('Editor')),'available editor formats');
+find('Editor').value='latex';await button('Open shared editor').onclick();selected=await pending;
+check(selected.mode==='editor'&&selected.format==='latex'&&selected.title==='Shared document','shared editor selection from same dialog');
+clean.documentCopyReceived(copy,async()=>{saved++;},()=>true,()=>{opened++;});await tick();
+const receipt=document.getElementById('generic-modal');
+check(!!receipt&&receipt.textContent.includes('Document received'),'received copy opens small action modal');
+check(!document.getElementById('chat-messages').querySelector('button'),'receipt controls outside transcript');
+receipt.querySelector('button').click();check(!document.getElementById('generic-modal')&&opened===2,'open closes receipt modal before action');
+clean.bindShare(null,false);check(toolbar.hidden,'toolbar hidden when no admitted peer');
+const cards=createP2pCardsView();let editOpen=0;
+const invite={sender:'louielouie',title:'Shared HTML',mode:'edit',format:'richtext'};
+const declined=cards.invite(invite,{open:()=>editOpen++});await tick();
+let request=document.getElementById('generic-modal');
+check(!!request&&editOpen===0,'collaboration request opens modal without editor connection');
+[...request.querySelectorAll('button')].find(b=>b.textContent==='Decline').click();
+check(!request.isConnected&&!declined.isConnected&&editOpen===0,'decline closes modal and removes invitation');
+cards.invite(invite,{open:()=>editOpen++});await tick();request=document.getElementById('generic-modal');
+[...request.querySelectorAll('button')].find(b=>b.textContent==='Accept').click();
+check(!request.isConnected&&editOpen===1,'accept closes modal and opens editor once');
+check(!document.getElementById('chat-messages').querySelector('button'),'collaboration controls outside transcript');
+document.getElementById('result').textContent='PASS: '+checks+' checks.';
+})().catch(e=>document.getElementById('result').textContent='FAIL: '+e.stack);</script>

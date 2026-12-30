@@ -162,3 +162,11 @@ test('failed caller validation settles the continuation without resuming',async(
  const waiting=f.ctx.playSaveAndWait(()=>{if(++checks>2)throw Error('expired source');return true;});
  await Promise.resolve();await f.button('File').onclick();assert.equal(await waiting,null);
 });
+
+test('account-backed saver presents each captured destination by name',async()=>{
+ const f=fixture(),calls=[];
+ const a={label:'Space A',account:{instance:'a'}},b={label:'Space B',account:{instance:'b'}};
+ f.ctx.window.CList.savers.push({label:'Storage',destinations:()=>[a,b],save:async destination=>{calls.push(destination);return {status:'saved'};}});
+ f.ctx.populateSaveOptions();assert.equal(f.root.querySelectorAll('button').length,2);
+ await f.button('Space B').onclick();assert.deepEqual(calls,[b]);assert.equal(f.closed(),1);
+});

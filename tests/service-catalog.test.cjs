@@ -22,3 +22,15 @@ test('catalogue covers actual schema producers, not reader-only registry entries
     assert.deepEqual(registered,[...types].sort());
     assert.ok(!registered.includes('LOCALRSS_FEED'));
 });
+
+// The merged catalog supports both configured offering and connected read eligibility.
+test('PWS hosted eligibility honors configured HTTPS provider without a fixed fallback',()=>{
+    const CList={defaults:{PWS:'https://spaces.example.test'}};
+    const ctx=vm.createContext({window:{CList},URL});
+    vm.runInContext(fs.readFileSync('js/core/service-catalog.js','utf8'),ctx);
+    const account={type:'PWS',pwsStage:'connected',pwsOwnerDid:'did:key:owner',instance:'https://spaces.example.test/space/test/'};
+    const catalog=CList.serviceCatalog,readable=catalog.getAccountType('PWS').readable;
+    assert.equal(catalog.offered('PWS'),true);assert.equal(readable(account),true);
+    for(const instance of ['https://pws.mooc.ca/space/test/','https://spaces.example.test/space/test/?x=1','https://spaces.example.test.evil.test/space/test/','http://spaces.example.test/space/test/'])assert.equal(readable({...account,instance}),false);
+    CList.defaults.PWS='';assert.equal(catalog.offered('PWS'),false);assert.equal(readable(account),false);
+});

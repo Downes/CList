@@ -43,14 +43,15 @@ window.CList.ui.reader = {
         openLeftInterface(document.createElement('div'));
         if (typeof renderPublicFeedsList === 'function') renderPublicFeedsList(document.getElementById('left-content'));
     },
-    accounts(accounts, { annotations, collections, calendar, surveyLink, onAccount, onAnnotations, onCollections, onCalendar, onSurveyLink }) {
+    accounts(accounts, { annotations, collections, calendar, surveyLink, sharedWithMe, onSharedWithMe, onAccount, onAnnotations, onCollections, onCalendar, onSurveyLink }) {
         const container = document.getElementById('read-account-list'); if (!container) return;
         container.innerHTML = '';
         const list = makeAccountList('Select an account to read', accounts,
-            account => (account.permissions || '').includes('r') && !['Annotate', 'Hypothesis', 'Calendar'].includes(account.type), onAccount);
+            account => (typeof readerAccountReadable==='function'?readerAccountReadable(account):(account.permissions||'').includes('r')) && !['Annotate', 'Hypothesis', 'Calendar'].includes(account.type), onAccount);
         for (const [visible, label, icon, action] of [[annotations, 'Annotations', 'rate_review', onAnnotations],
             [collections, 'Collections', 'collections_bookmark', onCollections],
             [calendar, 'Calendar', 'calendar_month', onCalendar],
+            [sharedWithMe, 'Shared with me', 'folder_shared', onSharedWithMe],
             [surveyLink, 'Open a survey', 'ballot', onSurveyLink]]) {
             if (!visible) continue;
             const button = document.createElement('button'); button.className = 'btn-small account-button'; button.onclick = action;
@@ -103,6 +104,25 @@ window.CList.ui.reader = {
         if (menu) _readerFeedMenus.get(menu)?.dispose();
         if (menu) menu.innerHTML = '';
         this.clearStatus();
+    },
+    // Private document content must never enter the ordinary feed renderer:
+    // no feed metadata, remote URLs, action menus, HTML, or automatic fetches.
+    privateDocument(model, context) {
+        if(!context.isCurrent())return;
+        const container=window.CList.ui.view.feedContainer;
+        if(!container)return;
+        const article=document.createElement('article');article.className='feed-status-message';
+        const heading=document.createElement('h2');heading.textContent=model.title;
+        const body=document.createElement('p');body.textContent=model.text;body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';
+        article.append(heading,body);
+        if(model.references?.length){
+            const label=document.createElement('strong');label.textContent='References';article.appendChild(label);
+            const refs=document.createElement('ol');
+            for(const ref of model.references){const li=document.createElement('li');li.textContent=[ref.author_name,ref.title,ref.feed,ref.url].filter(Boolean).join(' | ');refs.appendChild(li);}
+            article.appendChild(refs);
+        }
+        container.textContent='';container.appendChild(article);
+        context.signal.addEventListener('abort',()=>article.remove(),{once:true});
     },
     render(items, options) { return window.CList.ui.renderFeed(items, window.CList.ui.view.feedContainer, options); },
     failed(error) { console.error('Error loading feed:', error); showServiceError('feed-container', 'Could not load feed', error.message); },

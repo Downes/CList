@@ -128,6 +128,8 @@ function assertAccountSession(session) {
     }
 }
 
+function isReservedPwsRecord(key) { return key===window.CList.keys.PWS_IDENTITY_KEY || (typeof key==='string'&&key.startsWith('_pws_grant:')); }
+
 /**
  * Catalogue-based account allowlist and normalization, also used by getAccounts().
  * Unreadable records retain their keys so users can identify/remove them.
@@ -154,7 +156,7 @@ async function loadAccountRecords(session) {
         const snapshot = await readServiceTypePreferences({ recordKey: preferenceKey, encKey: session.encKey,
             assert() { assertAccountSession(session); if (!current()) throw new Error('The preference session expired.'); },
             get: async () => preferenceRows[0] ? structuredClone(preferenceRows[0]) : null, decrypt: decryptWithKey });
-        const accounts = await Promise.all(records.filter(record => record.key !== preferenceKey && record.key !== window.CList.keys.PWS_IDENTITY_KEY).map(async record => {
+        const accounts = await Promise.all(records.filter(record => record.key !== preferenceKey && !isReservedPwsRecord(record.key)).map(async record => {
             try {
                 const data = JSON.parse(await decryptWithKey(session.encKey, record.value));
                 if (!catalogue.getAccountType(data.type)) return null;
@@ -205,7 +207,7 @@ async function saveAccount(request, session) {
     assertAccountSession(session);
     const snapshot = structuredClone(request);
     if (!snapshot.key) throw new Error('Please enter an account key.');
-    if (snapshot.key === window.CList.keys.PWS_IDENTITY_KEY) throw new Error('This is a reserved identity record, not an editable service account.');
+    if (isReservedPwsRecord(snapshot.key)) throw new Error('This is a reserved PWS record, not an editable service account.');
     if (!snapshot.data.type || !snapshot.data.title) throw new Error('Please enter an account type and Title.');
     if (window.CList.startup?.ensureGroups) {
         const current = () => { try { assertAccountSession(session); return true; } catch { return false; } };
@@ -233,6 +235,6 @@ async function saveAccount(request, session) {
 async function deleteAccount(key, session) {
     assertAccountSession(session);
     if (!key) throw new Error('No key specified for deletion.');
-    if (key === window.CList.keys.PWS_IDENTITY_KEY) throw new Error('This is a reserved identity record, not a removable service account.');
+    if (isReservedPwsRecord(key)) throw new Error('This is a reserved PWS record, not a removable service account.');
     await window.CList.storage.kv.remove(key);
 }

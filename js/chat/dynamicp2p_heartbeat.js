@@ -19,7 +19,7 @@ function createP2pHeartbeatController(deps, view) {
             const result = await deps.send(op.target);
             if (run !== op) return;
             if (!owned(op)) { stop(); return; }
-            if (result === 'expired') { stop(); publish('expired'); view.expired(); }
+            if (result === 'expired' || result === 'lease-expired') { if(op.target.member)op.target.member.expired=true;stop(); publish('expired'); view.expired(result); }
         } catch (error) {
             if (run !== op) return;
             if (!owned(op)) { stop(); return; }
@@ -33,7 +33,7 @@ function createP2pHeartbeatController(deps, view) {
         start(target) {
             if (!deps.current(target)) return; stop();
             const op = { target: { ...target }, timer: null, busy: false }; run = op;
-            try { op.timer = deps.every(() => tick(op), 60000); deps.timer(op.timer); publish('waiting'); }
+            try { op.timer = deps.every(() => tick(op), target.member ? 30000 : 60000); deps.timer(op.timer); publish('waiting'); }
             catch (error) { stop(); view.error(error); }
         },
         stop
@@ -44,8 +44,8 @@ let _p2pHeartbeatSetup = 0;
 function stopP2pHeartbeat(){++_p2pHeartbeatSetup;getP2pHeartbeat().stop();}
 function getP2pHeartbeat() {
     if (!_p2pHeartbeat) _p2pHeartbeat = createP2pHeartbeatController({
-        current: target => target.current() && peer === target.owner && peer?.id === target.peerId &&
-            activeDiscussionName === target.name && window.CList.defaults.DISCUSSIONS === target.service,
+        current: target => target.current() && peer === target.owner && peer?.id === target.peerId && !peer?.disconnected &&
+            (!target.member||(!target.member.leaving&&!target.member.expired&&target.member.current())) && activeDiscussionName === target.name && window.CList.defaults.DISCUSSIONS === target.service,
         send: target => sendP2pHeartbeat(target, { fetch: (...args) => fetch(...args) }),
         every: (callback, delay) => setInterval(callback, delay), clear: timer => clearInterval(timer),
         timer: value => { heartbeatInterval = value; },
@@ -64,7 +64,7 @@ async function startP2pHeartbeat(target = {}) {
         const token=target.token??getSiteSpecificCookie(window.CList.config.flaskSiteUrl,window.CList.keys.ACCESS_TOKEN);
         const request=target.url?{url:target.url,token,current:owned}:await captureDiscussionsRequest(owned);
         if(id!==_p2pHeartbeatSetup||!request||!owned()||!request.current())return;
-        getP2pHeartbeat().start({current:()=>owned()&&request.current(),owner,peerId,name,service,url:request.url,token:request.token});
+        getP2pHeartbeat().start({current:()=>owned()&&request.current(),owner,peerId,name,service,url:request.url,token:request.token,member:target.member});
     }catch(error){if(id===_p2pHeartbeatSetup&&owned()){
         console.error('Could not start discussion heartbeat:',error);createP2pHeartbeatView().error(error);
     }}

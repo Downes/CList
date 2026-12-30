@@ -136,3 +136,25 @@ window.CList.loaders.push({ label: 'Load from Dropbox', logoSrc: 'assets/icons/d
     requiresLogin: true, requiresAccount: true,
     visible: () => typeof isRegistered === 'function' && isRegistered() && !!findAccountByType('Dropbox'),
     load: loadDropboxFiles });
+
+// Same saved-account session and guarded Dropbox operations as Load. Only the
+// user-selected file becomes portable content; account/path stay local.
+window.CList.documentCopyProviders ||= [];
+window.CList.documentCopyProviders.push(current=>{
+    const clist=window.CList,use=clist.serviceAccess?.capture('Dropbox');if(!use?.current())return [];
+    return (clist.accounts||[]).map(account=>({account,parsedValue:parseAccountValue(account)}))
+        .filter(found=>found.parsedValue?.type==='Dropbox'&&found.parsedValue.id).map(found=>{
+            let capture=null;
+            const active=()=>{if(!current()||!use.current())return false;try{if(capture)return assertDropboxSession(capture);return (clist.accounts||[]).includes(found.account);}catch{return false;}};
+            const check=valid=>{if(!active()||!valid())throw Error('Dropbox document selection changed.');};
+            const prepare=valid=>{check(valid);if(!capture)capture=captureDropboxSession(found);const client=createDropboxRequestClient(capture,()=>check(valid));return op=>{check(valid);return client.call(token=>{check(valid);return op(token);});};};
+            return {label:found.parsedValue.title||'Dropbox',current:active,
+                async list(valid){const call=prepare(valid);const files=await listDropboxPickerFiles({assertCurrent:()=>check(valid),list:()=>call(token=>_dropboxListFolder(token,capture.data.folder)),next:cursor=>call(token=>_dropboxContinueFolder(token,cursor))});check(valid);
+                    return files.filter(file=>{try{documentCopyFileType(file.name);return typeof file.size==='number'&&file.size<=CLIST_DOCUMENT_COPY_LIMIT;}catch{return false;}}).map(file=>({title:file.name,file}));},
+                async read(row,valid){const call=prepare(valid),file=row.file,type=documentCopyFileType(file.name),path=file.path_display||file.path_lower;
+                    if(typeof path!=='string'||!path.startsWith('/'))throw Error('Invalid saved Dropbox path.');
+                    const content=await call(token=>_dropboxDownloadFile(token,path,CLIST_DOCUMENT_COPY_LIMIT));check(valid);
+                    return normalizeDocumentCopy({title:file.name,content,contentType:type});}
+            };
+        });
+});

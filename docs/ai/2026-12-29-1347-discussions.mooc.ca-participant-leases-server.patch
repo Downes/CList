@@ -1,0 +1,549 @@
+diff --git a/app.py b/app.py
+--- a/app.py
++++ b/app.py
+@@ -22,6 +22,7 @@
+ 
+ from clist_server_admin.sqlite import SettingField, init_settings_table, get_setting, register_admin_settings_routes
+ from clist_kvstore_auth.sync import verify_token as _kv_verify_token, owns as _kv_owns
++from p2p_rooms import register_p2p_room_routes
+ 
+ app = Flask(__name__)
+ 
+@@ -254,6 +255,7 @@
+     return jsonify({'status': 'ok'}), 200
+ 
+ 
++register_p2p_room_routes(app, token_required, DATA_DIR)
+ register_admin_settings_routes(app, SETTINGS_SCHEMA, get_settings_db, verify_token_for_admin, SETTINGS_DEFAULTS)
+ 
+ 
+diff --git a/Dockerfile b/Dockerfile
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -4,7 +4,7 @@
+ COPY requirements.txt .
+ RUN pip install --no-cache-dir -r requirements.txt
+ 
+-COPY app.py .
++COPY app.py p2p_rooms.py .
+ 
+ EXPOSE 8082
+ CMD ["gunicorn", "--bind", "0.0.0.0:8082", "--workers", "2", "app:app"]
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -103,3 +103,10 @@
+ 
+ - [CList](https://github.com/Downes/CList) — the client-side app that uses this server (`js/dynamicp2p.js`)
+ - [kvstore](https://github.com/Downes/kvstore) — credential store that handles authentication
++
++
++## Participant-leased P2P directory
++
++The versioned /api/discussions/p2p API is independent of the legacy generic
++directory. See P2P-ROOMS.md for the protocol, limits and tests. The new SQLite
++database uses DATA_DIR; the existing admin enable gate and authentication apply.
+diff --git a/CLAUDE.md b/CLAUDE.md
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -129,3 +129,10 @@
+ `dynamicp2p.js` points to `https://discussions.mooc.ca/api/discussions` — already wired up.
+ Client-side, only `p2p-chat` is registered; see CList's own CLAUDE.md/docs
+ for where that serialization lives.
++
++
++## Participant-leased P2P directory
++
++The versioned /api/discussions/p2p API is independent of the legacy generic
++directory. See P2P-ROOMS.md for the protocol, limits and tests. The new SQLite
++database uses DATA_DIR; the existing admin enable gate and authentication apply.
+diff --git a/p2p_rooms.py b/p2p_rooms.py
+new file mode 100644
+--- /dev/null
++++ b/p2p_rooms.py
+@@ -0,0 +1,284 @@
++"""Participant-leased P2P discussion directory.
++
++This module is deliberately separate from the generic legacy room directory.
++It stores no chat messages and never exposes account IDs or lease credentials.
++"""
++from contextlib import contextmanager
++import hashlib
++import hmac
++import json
++import os
++import re
++import secrets
++import sqlite3
++import time
++
++PROTOCOL = "clist-p2p-leases-v1"
++HEARTBEAT_SECONDS = 30
++LEASE_SECONDS = 90
++TICKET_SECONDS = 120
++MAX_ROOMS = 100
++MAX_OWNED_ROOMS = 5
++MAX_MEMBERS = 32
++MAX_TICKETS = 8
++MAX_ACCOUNT_MEMBERSHIPS = 32
++
++
++class DirectoryError(Exception):
++    def __init__(self, status, message):
++        super().__init__(message)
++        self.status = status
++
++
++def _field(data, key, pattern):
++    value = data.get(key)
++    if not isinstance(value, str) or not re.fullmatch(pattern, value):
++        raise DirectoryError(400, f"Invalid {key}")
++    return value
++
++
++def _room(data):
++    return _field(data, "roomId", r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
++
++
++def _peer(data, key="peerId"):
++    return _field(data, key, r"[A-Za-z0-9_-]{1,256}")
++
++
++def _secret(data, key):
++    return _field(data, key, r"[0-9a-f]{64}")
++
++
++def _digest(value):
++    return hashlib.sha256(value.encode("ascii")).hexdigest()
++
++
++class P2pDirectory:
++    def __init__(self, path, now=time.time):
++        self.path = path
++        self.now = now
++        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
++        with self._transaction() as db:
++            db.execute("""CREATE TABLE IF NOT EXISTS p2p_rooms (
++                id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE,
++                public INTEGER NOT NULL, creator TEXT NOT NULL
++            )""")
++            db.execute("""CREATE TABLE IF NOT EXISTS p2p_members (
++                room_id TEXT NOT NULL REFERENCES p2p_rooms(id) ON DELETE CASCADE,
++                peer_id TEXT NOT NULL UNIQUE, account TEXT NOT NULL,
++                lease_hash TEXT NOT NULL, expires_at INTEGER NOT NULL,
++                PRIMARY KEY(room_id, peer_id)
++            )""")
++            db.execute("""CREATE TABLE IF NOT EXISTS p2p_tickets (
++                ticket_hash TEXT PRIMARY KEY, room_id TEXT NOT NULL,
++                issuer_peer TEXT NOT NULL, target_peer TEXT NOT NULL,
++                expires_at INTEGER NOT NULL,
++                FOREIGN KEY(room_id, issuer_peer)
++                    REFERENCES p2p_members(room_id, peer_id) ON DELETE CASCADE,
++                UNIQUE(room_id, target_peer)
++            )""")
++            db.execute("CREATE INDEX IF NOT EXISTS p2p_member_expiry ON p2p_members(expires_at)")
++            db.execute("CREATE INDEX IF NOT EXISTS p2p_ticket_expiry ON p2p_tickets(expires_at)")
++
++    @contextmanager
++    def _transaction(self):
++        # Gunicorn runs separate processes. SQLite serializes pruning and writes;
++        # a per-process Python lock would not protect the on-disk directory.
++        db = sqlite3.connect(self.path, timeout=5, isolation_level=None)
++        db.row_factory = sqlite3.Row
++        try:
++            db.execute("PRAGMA foreign_keys=ON")
++            db.execute("BEGIN IMMEDIATE")
++            yield db
++            db.commit()
++        except BaseException:
++            db.rollback()
++            raise
++        finally:
++            db.close()
++
++    @staticmethod
++    def _prune(db, now):
++        db.execute("DELETE FROM p2p_tickets WHERE expires_at <= ?", (now,))
++        db.execute("DELETE FROM p2p_members WHERE expires_at <= ?", (now,))
++        db.execute("""DELETE FROM p2p_rooms WHERE NOT EXISTS
++            (SELECT 1 FROM p2p_members WHERE room_id=p2p_rooms.id)""")
++
++    @staticmethod
++    def _member(db, room, peer):
++        return db.execute(
++            "SELECT * FROM p2p_members WHERE room_id=? AND peer_id=?", (room, peer)
++        ).fetchone()
++
++    @staticmethod
++    def _authorized(member, account, token):
++        return (member is not None and member["account"] == account
++                and hmac.compare_digest(member["lease_hash"], _digest(token)))
++
++    def _require_member(self, db, room, peer, account, token):
++        member = self._member(db, room, peer)
++        if member is None:
++            raise DirectoryError(404, "Participant lease expired or absent")
++        if not self._authorized(member, account, token):
++            raise DirectoryError(403, "Invalid participant authorization")
++        return member
++
++    @staticmethod
++    def _count(db, sql, args=()):
++        return db.execute(sql, args).fetchone()[0]
++
++    def _add_member(self, db, room, peer, account, secret, now):
++        if db.execute("SELECT 1 FROM p2p_members WHERE peer_id=?", (peer,)).fetchone():
++            raise DirectoryError(409, "Peer already holds a participant lease")
++        if self._count(db, "SELECT COUNT(*) FROM p2p_members WHERE room_id=?", (room,)) >= MAX_MEMBERS:
++            raise DirectoryError(429, "Discussion participant limit reached")
++        if self._count(db, "SELECT COUNT(*) FROM p2p_members WHERE account=?", (account,)) >= MAX_ACCOUNT_MEMBERSHIPS:
++            raise DirectoryError(429, "Account participant limit reached")
++        db.execute("INSERT INTO p2p_members VALUES (?,?,?,?,?)",
++                   (room, peer, account, _digest(secret), now + LEASE_SECONDS))
++
++    def list_rooms(self, public_only=False):
++        with self._transaction() as db:
++            now = int(self.now())
++            self._prune(db, now)
++            rows = db.execute("""SELECT r.id,r.name,r.public,m.peer_id,m.expires_at
++                FROM p2p_rooms r JOIN p2p_members m ON r.id=m.room_id
++                WHERE (?=0 OR r.public=1)
++                ORDER BY r.name,m.expires_at DESC,m.peer_id""", (int(public_only),))
++            rooms = {}
++            for row in rows:
++                # Multiple fresh join targets permit an explicit retry of a room
++                # if the most recent participant vanishes between listing and Join.
++                room = rooms.setdefault(row["id"], {
++                    "roomId": row["id"], "name": row["name"], "application": "p2p-chat",
++                    "public": bool(row["public"]), "joinInfo": {"peerId": row["peer_id"]},
++                    "timestamp": row["expires_at"] - LEASE_SECONDS,
++                    "expiresAt": row["expires_at"], "participants": [],
++                })
++                room["participants"].append({"peerId": row["peer_id"], "expiresAt": row["expires_at"]})
++            return list(rooms.values())
++
++    def apply(self, account, data):
++        if not isinstance(account, str) or not account:
++            raise DirectoryError(401, "Account required")
++        if not isinstance(data, dict):
++            raise DirectoryError(400, "Expected a JSON object")
++        action = data.get("action")
++        if action not in ("create", "heartbeat", "admit", "join", "leave"):
++            raise DirectoryError(400, "Invalid participant action")
++        room, peer, token = _room(data), _peer(data), _secret(data, "lease")
++        with self._transaction() as db:
++            now = int(self.now())
++            self._prune(db, now)
++            member = self._member(db, room, peer)
++
++            if action == "create":
++                name = data.get("name")
++                public = data.get("public")
++                if (not isinstance(name, str) or name != name.strip() or not 1 <= len(name) <= 120
++                        or any(ord(c) < 32 or ord(c) == 127 for c in name)
++                        or not isinstance(public, bool)):
++                    raise DirectoryError(400, "Invalid discussion name or visibility")
++                existing = db.execute("SELECT * FROM p2p_rooms WHERE id=? OR name=?", (room, name)).fetchall()
++                if existing:
++                    row = existing[0]
++                    if (len(existing) == 1 and row["id"] == room and row["name"] == name
++                            and bool(row["public"]) == public and row["creator"] == account
++                            and self._authorized(member, account, token)):
++                        # Idempotent explicit retry of an accepted Create.
++                        return {"roomId": room}, 201
++                    raise DirectoryError(409, "Discussion name or ID already in use")
++                if self._count(db, "SELECT COUNT(*) FROM p2p_rooms") >= MAX_ROOMS:
++                    raise DirectoryError(503, "Discussion limit reached")
++                if self._count(db, "SELECT COUNT(*) FROM p2p_rooms WHERE creator=?", (account,)) >= MAX_OWNED_ROOMS:
++                    raise DirectoryError(429, "Account discussion limit reached")
++                db.execute("INSERT INTO p2p_rooms VALUES (?,?,?,?)", (room, name, int(public), account))
++                self._add_member(db, room, peer, account, token, now)
++                return {"roomId": room}, 201
++
++            if action == "join":
++                ticket = _secret(data, "ticket")
++                # A successful join can be explicitly retried with the same
++                # private lease after a lost response, without creating a member.
++                if self._authorized(member, account, token):
++                    return {"roomId": room}, 201
++                row = db.execute("SELECT * FROM p2p_tickets WHERE ticket_hash=?", (_digest(ticket),)).fetchone()
++                if row is None or row["room_id"] != room or row["target_peer"] != peer:
++                    raise DirectoryError(403, "Invalid or expired admission ticket")
++                self._add_member(db, room, peer, account, token, now)
++                db.execute("DELETE FROM p2p_tickets WHERE ticket_hash=?", (_digest(ticket),))
++                return {"roomId": room}, 201
++
++            if action == "leave":
++                # Absence is idempotent; no unrelated member or room is deleted.
++                if member is not None:
++                    self._require_member(db, room, peer, account, token)
++                    db.execute("DELETE FROM p2p_members WHERE room_id=? AND peer_id=?", (room, peer))
++                self._prune(db, now)
++                return {"roomId": room}, 200
++
++            self._require_member(db, room, peer, account, token)
++            if action == "heartbeat":
++                db.execute("UPDATE p2p_members SET expires_at=? WHERE room_id=? AND peer_id=?",
++                           (now + LEASE_SECONDS, room, peer))
++                return {"roomId": room}, 200
++
++            target = _peer(data, "targetPeerId")
++            if target == peer or db.execute("SELECT 1 FROM p2p_members WHERE peer_id=?", (target,)).fetchone():
++                raise DirectoryError(409, "Peer already holds a participant lease")
++            # An existing ticket can be superseded only by its original issuer.
++            previous = db.execute("SELECT issuer_peer FROM p2p_tickets WHERE room_id=? AND target_peer=?",
++                                  (room, target)).fetchone()
++            if previous and previous["issuer_peer"] != peer:
++                raise DirectoryError(409, "An admission is already pending")
++            if not previous and self._count(db, "SELECT COUNT(*) FROM p2p_tickets WHERE room_id=? AND issuer_peer=?",
++                                             (room, peer)) >= MAX_TICKETS:
++                raise DirectoryError(429, "Pending admission limit reached")
++            ticket = secrets.token_hex(32)
++            db.execute("DELETE FROM p2p_tickets WHERE room_id=? AND target_peer=?", (room, target))
++            db.execute("INSERT INTO p2p_tickets VALUES (?,?,?,?,?)",
++                       (_digest(ticket), room, peer, target, now + TICKET_SECONDS))
++            return {"roomId": room, "ticket": ticket}, 201
++
++
++def register_p2p_room_routes(app, token_required, data_dir):
++    """Attach the versioned directory to the existing service auth/admin gate."""
++    from flask import jsonify, request
++    directory = P2pDirectory(os.path.join(data_dir, "p2p_rooms.sqlite3"))
++
++    def listing(public_only=False):
++        response = jsonify({
++            "protocol": PROTOCOL,
++            "heartbeatSeconds": HEARTBEAT_SECONDS,
++            "leaseSeconds": LEASE_SECONDS,
++            "rooms": directory.list_rooms(public_only=public_only),
++        })
++        response.headers["Cache-Control"] = "no-store"
++        return response, 200
++
++    @app.route("/api/discussions/p2p", methods=["GET", "POST"])
++    @token_required
++    def p2p_discussions(identity):
++        if request.method == "GET":
++            return listing()
++        if not request.is_json:
++            return jsonify({"error": "Expected JSON"}), 415
++        if request.content_length is not None and request.content_length > 8192:
++            return jsonify({"error": "Request too large"}), 413
++        try:
++            raw = request.stream.read(8193)
++            if len(raw) > 8192:
++                return jsonify({"error": "Request too large"}), 413
++            data = json.loads(raw)
++            body, status = directory.apply(identity.qualified_id, data)
++            return jsonify(body), status
++        except (ValueError, UnicodeError, RecursionError):
++            return jsonify({"error": "Invalid JSON"}), 400
++        except DirectoryError as error:
++            return jsonify({"error": str(error)}), error.status
++
++    @app.route("/api/discussions/p2p/public", methods=["GET"])
++    def p2p_public_discussions():
++        return listing(public_only=True)
++
++    return directory
+diff --git a/test_p2p_rooms.py b/test_p2p_rooms.py
+new file mode 100644
+--- /dev/null
++++ b/test_p2p_rooms.py
+@@ -0,0 +1,147 @@
++"""Pure SQLite protocol checks; no network, Flask or production DB."""
++import concurrent.futures
++import json
++import os
++import secrets
++import tempfile
++import unittest
++import uuid
++
++from p2p_rooms import DirectoryError, LEASE_SECONDS, P2pDirectory
++
++
++class LeasedRooms(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.now = 1000000
++        self.path = os.path.join(self.tmp.name, "rooms.sqlite3")
++        self.directory = P2pDirectory(self.path, lambda: self.now)
++        self.room = str(uuid.uuid4())
++        self.alice = secrets.token_hex(32)
++        self.bob = secrets.token_hex(32)
++        self.create()
++
++    def apply(self, action, account="alice", peer="peer-alice", lease=None, **extra):
++        return self.directory.apply(account, {
++            "action": action, "roomId": self.room, "peerId": peer,
++            "lease": self.alice if lease is None else lease, **extra,
++        })
++
++    def create(self, **extra):
++        return self.apply("create", name="Test6", public=False, **extra)
++
++    def invite_bob(self):
++        ticket, status = self.apply("admit", targetPeerId="peer-bob")
++        self.assertEqual(status, 201)
++        return ticket["ticket"]
++
++    def join_bob(self, ticket=None):
++        return self.apply("join", "bob", "peer-bob", self.bob,
++                          ticket=ticket or self.invite_bob())
++
++    def denied(self, status, fn):
++        with self.assertRaises(DirectoryError) as caught:
++            fn()
++        self.assertEqual(caught.exception.status, status)
++
++    def peers(self):
++        rooms = self.directory.list_rooms()
++        return [p["peerId"] for r in rooms for p in r["participants"]]
++
++    def test_creator_alone_is_joinable_and_explicit_retry_is_idempotent(self):
++        self.assertEqual(self.create()[1], 201)
++        self.assertEqual(self.peers(), ["peer-alice"])
++        self.assertEqual(self.directory.list_rooms()[0]["expiresAt"], self.now + LEASE_SECONDS)
++        self.assertEqual(self.directory.list_rooms(public_only=True), [])
++
++    def test_last_participant_leave_removes_room_immediately(self):
++        self.join_bob()
++        self.apply("leave")
++        self.assertEqual(self.peers(), ["peer-bob"])
++        self.assertEqual(self.directory.list_rooms()[0]["joinInfo"]["peerId"], "peer-bob")
++        self.apply("leave", "bob", "peer-bob", self.bob)
++        self.assertEqual(self.directory.list_rooms(), [])
++        self.assertEqual(self.apply("leave")[1], 200)  # lost response retry
++
++    def test_heartbeat_renews_only_own_lease_and_creator_can_expire(self):
++        self.join_bob()
++        self.now += LEASE_SECONDS - 10
++        self.apply("heartbeat", "bob", "peer-bob", self.bob)
++        self.now += 10
++        self.assertEqual(self.peers(), ["peer-bob"])
++        self.denied(404, lambda: self.apply("heartbeat"))
++        self.now += LEASE_SECONDS - 10
++        self.assertEqual(self.directory.list_rooms(), [])
++
++    def test_surviving_guest_can_admit_new_participant(self):
++        self.join_bob()
++        self.apply("leave")
++        ticket = self.apply("admit", "bob", "peer-bob", self.bob, targetPeerId="peer-cara")[0]["ticket"]
++        cara = secrets.token_hex(32)
++        self.apply("join", "cara", "peer-cara", cara, ticket=ticket)
++        self.apply("leave", "bob", "peer-bob", self.bob)
++        self.assertEqual(self.peers(), ["peer-cara"])
++
++    def test_no_name_only_heartbeat_or_unadmitted_registration(self):
++        self.denied(403, lambda: self.apply("join", "bob", "peer-bob", self.bob, ticket=self.bob))
++        self.denied(404, lambda: self.apply("heartbeat", "bob", "peer-bob", self.bob))
++        self.denied(403, lambda: self.apply("heartbeat", "bob"))
++        self.denied(403, lambda: self.apply("heartbeat", lease=self.bob))
++        self.denied(403, lambda: self.apply("leave", "bob"))
++        self.denied(403, lambda: self.apply("admit", "bob", targetPeerId="peer-bob"))
++        self.assertEqual(self.peers(), ["peer-alice"])
++
++    def test_ticket_bound_to_peer_room_and_single_use(self):
++        ticket = self.invite_bob()
++        self.denied(403, lambda: self.apply("join", "cara", "peer-cara", self.bob, ticket=ticket))
++        self.denied(403, lambda: self.directory.apply("bob", {
++            "action": "join", "roomId": str(uuid.uuid4()), "peerId": "peer-bob",
++            "lease": self.bob, "ticket": ticket,
++        }))
++        self.assertEqual(self.join_bob(ticket)[1], 201)
++        self.assertEqual(self.join_bob(ticket)[1], 201)  # exact idempotent receipt
++        self.denied(403, lambda: self.apply("join", "other", "peer-bob", secrets.token_hex(32), ticket=ticket))
++
++    def test_ticket_invalid_after_issuer_departure(self):
++        self.join_bob()
++        ticket = self.apply("admit", targetPeerId="peer-cara")[0]["ticket"]
++        self.apply("leave")
++        self.denied(403, lambda: self.apply("join", "cara", "peer-cara", self.bob, ticket=ticket))
++        self.assertEqual(self.peers(), ["peer-bob"])
++
++    def test_directory_rejects_room_hijack_or_visibility_change(self):
++        self.denied(409, lambda: self.directory.apply("bob", {
++            "action": "create", "roomId": str(uuid.uuid4()), "name": "Test6",
++            "public": True, "peerId": "peer-bob", "lease": self.bob,
++        }))
++        self.denied(409, lambda: self.apply("create", name="Test6", public=True))
++        self.assertFalse(self.directory.list_rooms()[0]["public"])
++
++    def test_public_projection_contains_no_account_or_secrets(self):
++        self.join_bob()
++        serialized = json.dumps(self.directory.list_rooms())
++        for value in (self.alice, self.bob, '"account"', '"creator"', '"lease_hash"', '"ticket"'):
++            self.assertNotIn(value, serialized)
++        # Explicitly public discussion exposes only declared room/peer metadata.
++        other = str(uuid.uuid4())
++        self.directory.apply("cara", {"action": "create", "name": "Public",
++            "public": True, "roomId": other, "peerId": "peer-cara", "lease": secrets.token_hex(32)})
++        self.assertEqual([r["name"] for r in self.directory.list_rooms(True)], ["Public"])
++
++    def test_independent_worker_instances_and_concurrent_heartbeat_leave(self):
++        self.join_bob()
++        second = P2pDirectory(self.path, lambda: self.now)
++        self.now += 40
++        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as workers:
++            renew = workers.submit(second.apply, "bob", {
++                "action": "heartbeat", "roomId": self.room, "peerId": "peer-bob", "lease": self.bob})
++            leave = workers.submit(self.apply, "leave")
++            self.assertEqual(renew.result()[1], 200)
++            self.assertEqual(leave.result()[1], 200)
++        self.assertEqual(self.peers(), ["peer-bob"])
++        self.assertEqual(second.list_rooms()[0]["expiresAt"], self.now + LEASE_SECONDS)
++
++
++if __name__ == "__main__":
++    unittest.main(verbosity=2)
+diff --git a/P2P-ROOMS.md b/P2P-ROOMS.md
+new file mode 100644
+--- /dev/null
++++ b/P2P-ROOMS.md
+@@ -0,0 +1,44 @@
++# Participant-leased Discussions directory
++
++The existing generic /api/discussions endpoints are unchanged.
++No new dependencies or credentials.
++The SQLite database lives in the existing DATA_DIR volume.
++
++## Protocol
++
++GET /api/discussions/p2p requires the existing kvstore authentication.
++GET /api/discussions/p2p/public returns only public rooms. Both return
++protocol (clist-p2p-leases-v1), heartbeatSeconds (30), leaseSeconds (90), and
++rooms. Each room contains roomId, name, application, public, joinInfo.peerId,
++timestamp, expiresAt and participants (peerId and expiresAt). Times are Unix
++seconds. Responses are not cacheable.
++
++POST /api/discussions/p2p uses the existing Bearer token and a JSON object with
++action, roomId (UUID v4), peerId (local transport identifier) and lease
++(client-generated 32 random bytes encoded as 64 lowercase hex characters).
++Additional fields:
++
++- create: name, public (boolean).
++- admit: targetPeerId; returns a one-use ticket (120 seconds), issued only by
++  a current participant. The client calls this only after local admission.
++- join: ticket; redeem on the admitted direct channel against the captured
++  room and directory, using a new locally generated secret for the lease.
++- heartbeat: renew the caller's own lease every 30 seconds while participating.
++- leave: release the caller's lease; no whole-room deletion by name.
++
++Each participant has an independent lease, and a room is listed only while at
++least one lease exists. Explicit final departure removes it immediately.
++A crashed client expires within 90 seconds of its last heartbeat. The directory
++cannot guarantee a live network connection or prove PeerJS endpoint ownership:
++clients must suppress a failed target and allow an explicit retry against another
++current target, not automatically probe strangers. Directory admission does not
++authorize content, PWS identity disclosure, or public CList identity disclosure.
++Only transport identifiers are listed; account identifiers and lease/ticket
++secrets are never exposed by listings. Public rooms advertise those transport
++identifiers publicly. Client integration must communicate this before joining.
++
++## Verification
++
++From this directory, run python -m unittest discover -v. Tests use temporary
++SQLite storage and an injectable clock. HTTP integration and live multi-client
++testing remain necessary before enabling this protocol in CList.

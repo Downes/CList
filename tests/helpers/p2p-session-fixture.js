@@ -190,6 +190,24 @@ const p2pSessionCases = [
         await Array.from(prompt.querySelectorAll('button')).find(b=>b.textContent==='Accept').onclick();await accepted.emit('open');
         check(accepted.sent.some(p=>p.type==='admission-accept'&&p.proof?.signature),'incoming consent captured only for accepted channel');
     }],
+    ['PWS invitation modal is explicit, scoped and cannot survive replacement',async check=>{
+        const f=p2pFixture(),session=f.start(),view=createP2pControlView();
+        const decisions=[];
+        let cleanup=view.pwsPrompt('<remote>',(accepted,current)=>decisions.push([accepted,current]),()=>session.isCurrent());
+        let prompt=document.getElementById('chat-pws-invitation');
+        check(!!prompt&&prompt.textContent.includes('<remote>')&&!decisions.length,'peer rendered literally and no implicit consent');
+        let buttons=[...prompt.querySelectorAll('button')];
+        check(buttons.every(b=>b.classList.contains('btn-interior'))&&document.activeElement.textContent==='Decline','visible modal with safe default focus');
+        await buttons.find(b=>b.textContent==='Accept').onclick();
+        check(decisions.length===1&&decisions[0][0]===true&&decisions[0][1](),'explicit accept is owned');
+        showModal(document.createElement('p'));check(!decisions[0][1](),'replaced modal invalidates in-flight signing consent');
+        const replacement=document.getElementById('generic-modal');cleanup();
+        check(document.getElementById('generic-modal')===replacement,'cleanup preserves unrelated modal');replacement.remove();
+        cleanup=view.pwsPrompt('remote',(accepted,current)=>decisions.push([accepted,current]),()=>true);
+        prompt=document.getElementById('chat-pws-invitation');
+        await [...prompt.querySelectorAll('button')].find(b=>b.textContent==='Decline').onclick();cleanup();
+        check(decisions.length===2&&decisions[1][0]===false&&!document.getElementById('generic-modal'),'explicit decline and owned cleanup');
+    }],
     ['signed-only host requires local verification and rejects unsigned without lookup',async check=>{
         const f=p2pFixture(),session=f.start();
         f.requireSigned.checked=true;
@@ -253,6 +271,35 @@ const p2pSessionCases = [
         const staleOpen = f.peers[0].first('open'); f.source(); await staleOpen('old-id'); gate.resolve(); await pending;
         check(!session.isCurrent() && f.peers[0].destroyed === 1 && !f.events.some(event => event[0] === 'data'), 'expired callbacks reject and dispose');
         const g = p2pFixture(), current = g.start(); g.input.remove(); check(!current.isCurrent(), 'replaced controls expire view ownership');
+    }],
+    ['unavailable old discussion releases only its connection and permits explicit retry', async check => {
+        const f=p2pFixture(),session=f.start(),peer=f.peers[0],failures=[];
+        const old=session.connect('expired','test',false,error=>failures.push(error.message));
+        const lateOpen=old.first('open');
+        const next=session.connect('available','test2',false,error=>failures.push(error.message));
+        await peer.emit('error',{type:'peer-unavailable',message:'Could not connect to peer expired'});
+        check(old.closed===1&&next.closed===0&&failures.length===1,'only unavailable connection cancelled');
+        check(failures[0].includes('no longer available'),'failure reaches selected join');
+        await lateOpen();
+        check(old.sent.length===0&&!session.resources.connections.expired,'old channel cannot negotiate or admit');
+        await next.emit('open');
+        check(session.resources.connections.available===next,'different discussion still admits');
+        const retry=session.connect('expired','test',false,error=>failures.push(error.message));
+        check(!!retry&&retry!==old,'explicit retry creates fresh connection');
+        await retry.emit('error',Error('Negotiation failed'));
+        check(retry.closed===1&&failures.at(-1)==='Negotiation failed'&&!session.resources.connections.expired,'negotiation failure releases target and reports exact failure');
+        check(!!session.connect('expired'),'can retry negotiation failure without reload');
+    }],
+    ['failed named join does not change active discussion', async check => {
+        const f=p2pFixture(true),session=f.start(),peer=f.peers[0];
+        activeDiscussionName=null;
+        const expired=session.connect('expired','test');
+        check(activeDiscussionName===null,'request is not active discussion');
+        await peer.emit('error',{type:'peer-unavailable',message:'Could not connect to peer expired'});
+        check(expired.closed===1&&activeDiscussionName===null,'failed request leaves active discussion unchanged');
+        const next=session.connect('available','test2');
+        await next.emit('open');
+        check(activeDiscussionName==='test2','active discussion changes only after admission');
     }],
     ['reconnect events are coalesced and transport failures are visible', async check => {
         const f = p2pFixture(); f.start(); await f.peers[0].emit('disconnected'); await f.peers[0].emit('error', { type: 'disconnected' });

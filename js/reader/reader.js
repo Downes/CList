@@ -115,15 +115,34 @@ async function runReaderMenuTool(action, mode = null) {
     }catch(error){if(current())window.CList.ui.reader.failed(error);return false;}
 }
 
+// Trusted catalog eligibility can recognize legacy accounts without rewriting them.
+function readerAccountReadable(account){
+    if(!account)return false;
+    const eligible=window.CList.serviceCatalog?.getAccountType(account.type)?.readable;
+    return eligible ? eligible(account) : (account.permissions||'').includes('r');
+}
 // Compatibility entry point for account refreshes and existing callers.
 function populateReadAccountList(accounts) {
     const state = window.CList.state?.reader;
     if (state?.accountKey && !accounts.some(record => record.key === state.accountKey
-        && (parseAccountValue(record)?.permissions || '').includes('r'))) invalidateReader();
+        && readerAccountReadable(parseAccountValue(record)))) invalidateReader();
     else if (state?.accountKey && _readerSelection && !readerSelectionCurrent(_readerSelection)) invalidateReader();
     window.CList.ui.reader.accounts(typeof availableServiceAccounts === 'function' ? availableServiceAccounts(accounts) : accounts, {
         annotations: !(window.CList.isLocalMode && window.CList.isLocalMode()), collections: isRegistered(),
         calendar: isRegistered(), surveyLink: true,
+        sharedWithMe: isRegistered()&&!!window.CList.serviceAccess?.capture('PWS').current(),
+        onSharedWithMe: async()=>{
+            const context=captureReaderSurface('pws-received');
+            const use=window.CList.serviceAccess.capture('PWS'),current=()=>context.isCurrent()&&use.current();
+            const view=window.CList.ui.reader;
+            try{
+                const ready=await window.CList.startup.ensureGroups(['pws-document-library'],current,{partial:true});
+                if(!current())return;
+                if(!ready)throw Error('Shared document reader unavailable. Select Shared with me to retry.');
+                view.selected?.({type:'PWS',title:'Shared with me'});
+                await pwsReadDocumentList(null,context);
+            }catch(error){if(current())view.failed(error);}
+        },
         onAccount: switchReaderAccount,
         onAnnotations: () => runReaderMenuTool(()=>window.showAnnotations('all'),'annotations'),
         onCollections: () => runReaderMenuTool(()=>window.showSavedCollections(),'collections'),
@@ -143,7 +162,7 @@ async function switchReaderAccount(key) {
     const view = window.CList.ui.reader;
     const record = window.CList.accounts.find(account => account.key === key);
     const account = record && parseAccountValue(record);
-    if (!account || !(account.permissions || '').includes('r')) { view.invalidAccount(); return; }
+    if (!account || !readerAccountReadable(account)) { view.invalidAccount(); return; }
     const serviceUse = window.CList.serviceAccess?.capture(account.type);
     try { serviceUse?.assert(); }
     catch (error) { console.error(error); view.failed(error); return; }

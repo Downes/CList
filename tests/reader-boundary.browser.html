@@ -25,8 +25,8 @@ window.fetch = () => { throw Error('Unexpected network request'); };
 <script src="../js/reader/action-menu.js?v=2026-12-11.2"></script>
 <script src="../js/reader/menu-shell-view.js?v=2026-12-11.2"></script>
 <script src="../js/reader/menu-shell.js?v=2026-12-11.2"></script>
-<script src="../js/reader/reader-view.js?v=2026-12-11.2"></script>
-<script src="../js/reader/reader.js?v=2026-12-11.2"></script>
+<script src="../js/reader/reader-view.js?v=2026-12-28.1"></script>
+<script src="../js/reader/reader.js?v=2026-12-28.1"></script>
 <script>
 (async () => {
  const check = (value, text) => { if (!value) throw Error(text); };
@@ -69,8 +69,16 @@ window.fetch = () => { throw Error('Unexpected network request'); };
   check(!JSON.stringify(CList.state.reader).includes('fixture-secret'), 'Reader state excludes credentials');
   CList.accounts = []; populateReadAccountList([]);
   check(CList.state.reader.mode === 'idle', 'Removed account invalidates selection');
+  const privateSurface=captureReaderSurface('private-pws');
+  const hostile='<img src="https://evil.invalid/" onerror="alert(1)">';
+  CList.ui.reader.privateDocument({title:'Private',text:hostile},privateSurface);
+  check(document.getElementById('feed-container').textContent.includes(hostile)&&!document.querySelector('#feed-container img'),'private reader renders literal text, no active element');
+  invalidateReader('public');
+  check(!document.getElementById('feed-container').textContent.includes(hostile),'reader invalidation removes private content');
+  CList.ui.reader.privateDocument({title:'Stale',text:'Stale'},privateSurface);
+  check(!document.getElementById('feed-container').textContent.includes('Stale'),'stale private reader cannot render');
   document.body.dataset.result = 'PASS';
-  document.getElementById('result').textContent = 'PASS: real Read/menu rendering, account switching, stale completion/errors, guarded feed results, Refresh, removed accounts and safe state. Service requests are mocked.';
+  document.getElementById('result').textContent = 'PASS: private-reader text-only and stale-render checks; real Read/menu rendering, account switching, stale completion/errors, guarded feed results, Refresh, removed accounts and safe state. Service requests are mocked.';
  } catch (error) {
   console.error(error); document.body.dataset.result = 'FAIL'; document.getElementById('result').textContent = 'FAIL: ' + error.message;
  }

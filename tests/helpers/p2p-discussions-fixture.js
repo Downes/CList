@@ -24,7 +24,7 @@ function discussionsFixture(bridge = false) {
             source: () => source,
             capture: () => ({ url: 'https://directory.invalid/api/discussions', token: source }),
             read: (request, signal) => fetchP2pDiscussions(request, { fetch: fetchMock, signal }),
-            async join(item, current, shareIdentity) { shareChoices.push(shareIdentity); joins.push(item); if (behavior.join) return behavior.join(item, current); return { existing: false }; },
+            async join(item, current, shareIdentity, onFailure) { shareChoices.push(shareIdentity); joins.push(item); if (behavior.join) return behavior.join(item, current, onFailure); return { existing: false }; },
             state: state => states.push(structuredClone(state))
         }, createP2pDiscussionsView());
     }
@@ -38,6 +38,19 @@ function discussionsFixture(bridge = false) {
     previousDiscussionsFixture = f; return f;
 }
 const p2pDiscussionsCases = [
+ ['expired listings hidden; unavailable peer removed without hiding the next discussion',async check=>{
+    const f=discussionsFixture(),now=Math.floor(Date.now()/1000);
+    f.items[0].timestamp=now;f.items.push({name:'Expired',application:'p2p-chat',joinInfo:{peerId:'expired'},timestamp:now-301},
+        {name:'Current',application:'p2p-chat',joinInfo:{peerId:'current'},timestamp:now-60});
+    await f.refresh();
+    check(f.buttons().length===2&&!f.root.textContent.includes('Expired'),'expired entry does not display');
+    check(f.buttons()[0].textContent==='<b>Literal discussion</b>'&&f.root.querySelector('label').textContent.trim()==='share identity','compact name and disclosure label');
+    let failure;f.behavior.join=(_item,_current,onFailure)=>{failure=onFailure;return {existing:false};};
+    await f.click(0);failure(Object.assign(Error('Peer unavailable'),{code:'peer-unavailable'}));
+    check(f.buttons().length===1&&f.buttons()[0].textContent==='Current'&&f.state().count===1,'confirmed unavailable target removed');
+    await f.refresh();check(f.buttons().length===1&&f.buttons()[0].textContent==='Current','stale peer remains hidden on refresh');
+    f.items[0].joinInfo.peerId='replacement';await f.refresh();check(f.buttons().length===2,'replacement peer is eligible');
+ }],
  ['directory join disclosure is a separate unchecked local choice',async check=>{
   const f=discussionsFixture(true);await f.refresh();
   const checkbox=f.root.querySelector('input');check(checkbox.checked===false,'default anonymous join');
@@ -71,7 +84,7 @@ const p2pDiscussionsCases = [
     ['captured GET and literal detached rows dispatch exact Join targets', async check => {
         const f = discussionsFixture(); await f.refresh();
         check(f.requests[0].url === 'https://directory.invalid/api/discussions' && f.requests[0].options.headers.Authorization === 'Bearer synthetic-token', 'captured endpoint/header');
-        check(f.buttons()[0].textContent === 'Join <b>Literal discussion</b>' && !f.buttons()[0].children.length, 'literal label, no HTML');
+        check(f.buttons()[0].textContent === '<b>Literal discussion</b>' && !f.buttons()[0].children.length, 'literal label, no HTML');
         f.items[0].peerId = 'changed'; f.items[0].name = 'changed'; await f.click(0);
         check(f.joins[0].peerId === 'captured-peer' && f.joins[0].name === '<b>Literal discussion</b>', 'Join uses detached original row');
         check(!JSON.stringify(f.state()).includes('captured-peer') && !JSON.stringify(f.state()).includes('synthetic-token'), 'summary is credential/row-free');
@@ -82,7 +95,7 @@ const p2pDiscussionsCases = [
         const old = f.refresh(); await Promise.resolve(); const next = f.refresh(); await Promise.resolve(); check(f.requests[0].options.signal.aborted, 'superseded GET is aborted');
         second.resolve(discussionsResponse([{ name: 'New', application: 'p2p-chat', joinInfo: { peerId: 'new' } }])); await next;
         first.resolve(discussionsResponse([{ name: 'Old', application: 'p2p-chat', joinInfo: { peerId: 'old' } }])); await old;
-        check(f.buttons()[0].textContent === 'Join New', 'late old result ignored');
+        check(f.buttons()[0].textContent === 'New', 'late old result ignored');
         const pending = discussionsGate(); f.behavior.read = () => pending.promise; const expired = f.refresh(); await Promise.resolve(); f.source(); pending.reject(Error('late failure')); await expired;
         check(!f.root.textContent.includes('late failure') && f.state().phase === 'loading', 'expired failure has no newer-state effects');
     }],
@@ -112,6 +125,23 @@ const p2pDiscussionsCases = [
         check(f.root.textContent.includes('synthetic connection failure') && f.buttons().every(button => !button.disabled), 'failed action visibly unlocks');
         delete f.behavior.join; await f.click(1);
         check(f.joins.length === 2 && f.buttons().every(button => button.disabled) && f.root.textContent.includes('Connection requested'), 'explicit retry accepted and duplicate row locked');
+    }],
+    ['late transport failure unlocks only its row and old callbacks cannot unlock a retry', async check => {
+        const f=discussionsFixture(),callbacks=[];
+        f.items.push({name:'test2',application:'p2p-chat',joinInfo:{peerId:'other'}});
+        f.behavior.join=(_item,_current,onFailure)=>{callbacks.push(onFailure);return {existing:false};};
+        await f.refresh();await f.click(0);await f.click(1);
+        check(f.buttons().every(button=>button.disabled),'both requests initially locked');
+        callbacks[0](Error('That peer is no longer available.'));
+        check(!f.buttons()[0].disabled&&f.buttons()[1].disabled,'only failed row unlocks');
+        check(f.root.textContent.includes('no longer available'),'late failure visible');
+        await f.click(0);callbacks[0](Error('Old failure'));
+        check(f.buttons()[0].disabled&&!f.root.textContent.includes('Old failure'),'old callback cannot unlock retry');
+        await f.refresh();callbacks[2](Error('expired row'));
+        check(!f.root.textContent.includes('expired row'),'old list cannot change refreshed rows');
+        f.behavior.join=(_item,_current,onFailure)=>{onFailure(Error('Immediate failure'));return {existing:false};};
+        await f.click(0);
+        check(!f.buttons()[0].disabled&&f.root.textContent.includes('Immediate failure'),'failure before dispatch result also unlocks');
     }],
     ['rebuilt, detached and expired row callbacks and completions are inert', async check => {
         const f = discussionsFixture(); await f.refresh(); const oldJoin = f.buttons()[0].onclick, gate = discussionsGate();

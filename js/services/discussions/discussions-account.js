@@ -17,7 +17,7 @@ window.CList.schemas['Discussions'] = {
             },
             "connect": {
                 "label": "2. Connect the account to CList",
-                "text": "Return to Account and enter the same room-directory URL, choose a server name, retain the directory permission and save. Use Chat to create or join rooms. Obtain any required access from the directory operator; this account form does not create a remote login.",
+                "text": "Return to Account and enter the same room-directory URL, choose a server name, retain the directory permission and save. Use Chat to create or join rooms. Joining a listed discussion advertises your transport PeerID to directory users (publicly for public rooms); sharing your public CList identity is a separate choice. Obtain any required access from the directory operator; this account form does not create a remote login.",
                 "links": [
                     {
                         "label": "Open directory access information",
@@ -32,7 +32,7 @@ window.CList.schemas['Discussions'] = {
             }
         },
         fields: [
-            {"label": "Room directory URL", "text": "The server URL of the live-chat room directory."},
+            {"label": "Room directory URL", "text": "The HTTPS server URL of the live-chat room directory. Use only a directory operator you trust with your CList account token."},
             {"label": "Server name", "text": "The name shown for this account in CList menus."},
             {"label": "Permissions", "text": "The capabilities available for this account. Keep its service defaults unless you want to change its capabilities."},
         ],
@@ -70,12 +70,34 @@ async function getDiscussionsUrl() {
     return window.CList.defaults.DISCUSSIONS
 }
 
+// Validate the locally configured URL again at every authenticated dispatch.
+// Preserve HTTPS deployments under a base path; never silently upgrade HTTP,
+// follow redirects, or fall back to a different server for an invalid URL.
+function discussionsHttpsUrl(value) {
+    const invalid = () => new Error('Discussions requires a valid HTTPS URL without credentials, query or fragment. Check Manage Accounts.');
+    if (typeof value !== 'string' || !/^https:\/\/[^/]+/i.test(value) || /[\s\\?#]/.test(value)) throw invalid();
+    let url;
+    try { url = new URL(value); } catch { throw invalid(); }
+    if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) throw invalid();
+    return url.href;
+}
+
+function fetchDiscussionsAuthenticated(url, init, send) {
+    return send(discussionsHttpsUrl(url), {...init, redirect:'error', credentials:'omit',
+        referrerPolicy:'no-referrer', cache:'no-store'});
+}
+
+window.CList.accountHooks ||= {};
+window.CList.accountHooks.Discussions = {
+    prepareSave(data) { discussionsHttpsUrl(data.instance); return data; }
+};
+
 // Private ownership fingerprint; never publish this credential-bearing value in UI state.
 function discussionsAccountSource() {
     const C=window.CList,url=C.config.flaskSiteUrl;
     return JSON.stringify([url,C.state.username,C.state.authEpoch||0,
         getSiteSpecificCookie(url,C.keys.USERNAME),getSiteSpecificCookie(url,C.keys.ACCESS_TOKEN),
-        C.defaults.DISCUSSIONS,C.accounts||[]]);
+        C.defaults.DISCUSSIONS,C.defaults.DISCUSSIONS_PARTICIPANT_LEASES,C.accounts||[]]);
 }
 // Resolving storage cannot recapture another session's token or selected directory.
 /** @param {function():boolean} [owner]
@@ -86,5 +108,7 @@ async function captureDiscussionsRequest(owner=()=>true) {
     const current=()=>window.CList===C&&owner()&&discussionsAccountSource()===source;
     if(!current())return null;
     const directory=await getDiscussionsUrl();
-    return current()?{url:directory+'/api/discussions',token,current}:null;
+    if(!current())return null;
+    const base=discussionsHttpsUrl(directory).replace(/\/+$/, '');
+    return {url:base+'/api/discussions'+(C.defaults.DISCUSSIONS_PARTICIPANT_LEASES===true?'/p2p':''),token,current};
 }

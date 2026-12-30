@@ -82,8 +82,5 @@ function sessionLifecycle(){
 function KVlogout(){return sessionLifecycle().logout();}
 function hasValidSession(){try{return sessionSnapshotValid(sessionSnapshot({server:()=>window.CList.config.flaskSiteUrl,local:()=>!!window.CList.isLocalMode(),epoch:()=>window.CList.state.authEpoch||0,keys:window.CList.keys,cookie:(...args)=>getSiteSpecificCookie(...args),get:key=>sessionStorage.getItem(key)}),Date.now());}catch{return false;}}
 function isTokenExpired(token){return !token||!sessionExpiryValid(getSiteSpecificCookie(window.CList.config.flaskSiteUrl,window.CList.keys.TOKEN_EXPIRES),Date.now());}
-window.addEventListener('storage',event=>{
-    const keys=window.CList.keys,site=window.CList.config.flaskSiteUrl;
-    const localKeys=window.CList.isLocalMode()?[keys.ACCESS_TOKEN,keys.USERNAME,keys.TOKEN_EXPIRES].map(key=>key+'_'+deriveSiteIdentifier(site)):[];
-    if(event.key===keys.SESSION_SIGNAL||localKeys.includes(event.key))sessionLifecycle().restore({delay:500,navigate:true}).catch(error=>{console.error('Could not restore session controls:',error);showStatusMessage('Could not restore session controls. Please reopen Login.');});
-});
+// Auth is tab-scoped. A different tab's login/logout must not restore or
+// navigate this tab. Explicit login and startup own session restoration.

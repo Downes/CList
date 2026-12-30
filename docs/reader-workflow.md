@@ -492,3 +492,34 @@ readiness without full common runtime. Signed-in, database and retained-token
 flows keep the old path. Native row navigation works after scoped preparation;
 shared writing/collection/chat actions can request full runtime with original
 row/session guards. Runtime promotion preserves the active guest reader.
+
+## Future work: reference-aware reader (2026-12-29)
+
+Treat structured document references as first-class reader data, as in the
+editor, rather than only rendering a static References list below a document.
+Apply this to document sources generally, including local copies and PWS. The
+reader should support reference-specific presentation and actions using the
+existing shared reference model; preserve body and references separately through
+reading, editor handoff, save and sharing. Review the existing editor reference
+workflow before designing the reader interaction. No new reference UI or automatic
+external reference fetching is approved by this note.
+
+## Future work: save received copies from Read (2026-12-29)
+
+A recipient can currently choose Open or Save copy in the chat receipt dialog.
+Opening should not make saving dependent on returning to the chat. Provide a
+standard reader action to save the already received independent copy from its
+preview, preserving its native content and structured references. Reuse existing
+save destinations and ownership guards; do not automatically save, re-fetch from
+the sender, or turn an access grant into a stored copy without explicit consent.
+Design and implementation deferred by the user.
+
+## Future work: format-aware document rendering (2026-12-29)
+
+Recognize native document types and present HTML as rendered HTML, not literal
+source text, in the reader (including shared copies from Dropbox, local files,
+CList local storage and PWS). Preserve original native content and structured
+references for saving and editor handoff. Treat received HTML as untrusted:
+reuse audited sanitization/isolation, prohibit active scripts and unsolicited
+external resource requests or credential disclosure; explicit local consent
+remains the governing rule. Design and implementation deferred.

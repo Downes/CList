@@ -12,17 +12,56 @@ not validate network responses or stored data at runtime.
 
 ## Maintaining the contracts
 
+C03.11 storage-independent copy transfer: `CListDocumentCopy` is version 1,
+with title, text-encoded native `content`, MIME `contentType`, and descriptive
+`CListReference[]`. Normalization bounds the full JSON UTF-8 payload at 192 KiB,
+projects only named citation fields, clears transient DOM IDs and reply actions,
+and rejects malformed references. Source adapters are `CListDocumentCopySource`
+objects, local-only list/read operations and current-selection guards; providers
+register factories in `CList.documentCopyProviders`. They must never send
+account records, credentials, source paths, capabilities, or storage IDs to
+peers. A PWS adapter may locally expose an account for the optional existing
+access workflow. Textual files retain embedded native metadata in their body.
+The sender's detached copy is released only for one accepted direct-channel
+invitation with a fresh recipient challenge; receipt does not fetch or persist.
+An explicit local save creates a new PageStore ID. `CListPwsDocumentContent`
+now additionally accepts optional descriptive references; legacy bodies without
+them remain valid. The encrypted size limit covers title, body and references.
+
 PWS identity preparation: `CListPwsIdentityStorage` captures the current user,
 store, session epoch and encryption key access. `_pws_identity_key` is a reserved
 per-user encrypted KV record, not a service account, public DID document or
 Space locator. `CListPwsSigner` is a transient DID plus guarded signing function;
-it exposes no key material. Explicit setup is add-if-absent and read-confirmed;
+it exposes no key material. The guarded signProofBytes method accepts only a
+64-byte proof hash input for the synthetic delegation pilot. Explicit setup is add-if-absent and read-confirmed;
 read-only recovery never creates a key. The identity helper is in the action-only
 `pws-setup` group. `CListPwsSpaceLocator` normalizes a canonical HTTPS Space URL.
 PWS account `instance` is that URL, `pwsOwnerDid` is public identity (not the
 signing key), `pwsStage` is durable setup status, and `pwsPreparedUrl` is a
 transient form-only binding removed on Save. `permissions` remains empty until
 the publishing adapter is implemented. Never put tokens/signers in account data.
+
+PWS synthetic grant history: reserved `_pws_grant:<uuid>:issued`,
+`:attempted` and `:revoked` KV keys carry independently encrypted versioned
+records. Only the issued record contains the signed capability; the append-only
+markers identify the same grant and record the local event time. The account
+registry excludes these keys and its edit/delete paths reject them.
+`CListPwsGrantSummary` exposes only the selected owner's grant ID, recipient,
+resource URL, expiration, local state and whether revocation is available;
+it does not carry the capability, signer or credentials. No peer or group
+directory is derived from this data.
+
+C03.6: `CListPwsDocumentContent` contains only title and text; the local
+recipient reader displays them as literal text. `CListPwsDocumentExchange`
+contains a transient nonextractable private CryptoKey and public P-256 point
+(base64). Only the public point appears in the invitation-bound signed proof.
+`CListPwsDocumentReceipt` carries the signed grant, public points, wrapping
+salt/IV, wrapped content key, signed digest and receipt signature; never a
+raw key or document. The encrypted owner's issued KV record additionally
+stores the owner content key and receipt under the account encryption key.
+Owner summaries and account forms never expose key material. The document
+ciphertext envelope (`version:1, iv, ciphertext`) is a CList data format,
+not a standardized PWS Encrypted Collections implementation.
 
 Standalone HTML/plain-text publication admits connected PWS accounts explicitly;
 their `permissions` remains empty until general `b` consumers are audited.
@@ -752,8 +791,11 @@ keys. Accepted and uncertain results survive replaced panels in this tab; they a
 not persistent across reload. Login/register compatibility helpers keep two-argument
 Promise contracts. Data operations propagate failures for controller-owned feedback.
 
-Session cookie names, 365-day cookie lifetime and `${server}_${username}_encKey`
-sessionStorage slots are unchanged. After all asynchronous export/ownership checks,
+The compatibility site-specific cookie helpers store auth values in sessionStorage
+under `clist:auth:` plus JSON `[serverUrl, name]`. The existing
+`${server}_${username}_encKey` tab slot is unchanged. The token expiry still
+comes from the issuing server; cookies/localStorage are not fallback auth sources.
+Existing sessions require one fresh login after upgrade. After all asynchronous export/ownership checks,
 installation synchronously saves key/username/expiry/token (token last) and verifies
 readback. Partial failures attempt reverse restoration of captured prior values;
 newer values are preserved and incomplete rollback is visible. This is not a browser
@@ -784,17 +826,17 @@ epoch, cookie token/username/expiry and encoded tab key. It never enters UI stat
 `CListSessionLifecycleState` contains generation/phase/error plus safe stage, elapsedMs and stage-entry timings (milliseconds since restoration began). It contains no credentials. Restoration
 requires a nonempty tab key and a finite future expiry, then imports the key and
 reuses `loadAccountRecords` with a captured session guard. It never changes auth
-cookies, seeds accounts or replaces newer reader navigation. Local storage auth
-signals and the legacy `SESSION_SIGNAL` schedule captured, superseding reads;
-these tests do not prove real cross-tab event delivery.
+values, seeds accounts or replaces newer reader navigation. Shared storage events
+do not trigger auth restoration. Each tab pins its selected server; the shared
+server preference only supplies the default for a fresh tab.
 
 Auth attempts/credential targets now also capture `authEpoch`; new submissions
 and logout advance it. Logout cancels the current form attempt, expires reads,
 removes/verifies the original token first, then clears captured username/expiry,
 the selected user's key, its legacy slot and every `EDITOR_DRAFT_PREFIX` tab entry.
 Other server/user key slots and unrelated preferences remain. Existing names
-`clist_logout_message` and `kvstore` are declared as `LOGOUT_MESSAGE` and
-`SESSION_SIGNAL`. Logout notice consumption is one-time. Cleanup is not an atomic
+`clist_logout_message` is declared as `LOGOUT_MESSAGE`. The legacy `SESSION_SIGNAL`
+is no longer used for restoration. Logout notice consumption is one-time. Cleanup is not an atomic
 storage transaction: token-removal failure stops destructive cleanup; later
 failures are reported while proceeding to reload, with a scoped reload-only retry
 if navigation fails. No remote token revocation or Local account deletion occurs.
@@ -2617,3 +2659,67 @@ account data and do not change encrypted records. Common views render textConten
 and select the appropriate mode; service modules own wording and field semantics.
 
 CListAccountHelp.onboarding optionally carries CListAccountOnboarding: create/connect stages and optional instance input/suggestions. CListAccountGuideLink uses exactly one absolute url or instance-relative path, alongside its label. Stage text supports the {appOrigin} presentation placeholder. Instance selections and resolved documentation links are transient view data, not saved accounts or credential state.
+
+
+## C03.7 shared document library
+
+CListPwsDocumentSummary is a local projection: id, role (owner/recipient),
+title, owner DID, recipient DID, URL, expires, state (saved/expired/revoked/
+uncertain), canOpen and canRevoke. It contains no raw key, capability or
+document body. Encrypted issued records optionally carry documentTitle;
+received records contain encrypted:true, documentReceipt, contentKey
+(base64 AES-256 key), and optional documentTitle. Recipient record UUID is
+independent of the signed capability ID stored inside the ciphertext.
+The owner retains the issued grant UUID. Explicit Save access, Open, Revoke,
+and Forget are distinct operations. No recipient key or receipt is stored
+by generic account enumeration or exposed as a service account.
+
+
+C03.8 owned share source projection: {id:string,title:string,url:string},
+deduplicated on URL in the selected saved Space; id refers to an existing
+encrypted issued grant record, not the recipient's local record. New and
+reused encrypted documents use the same CListPwsDocumentReceipt shape,
+with signed expiry selected from 300000, 3600000 or 86400000 milliseconds.
+Each re-share stores a distinct issued grant record and signed receipt
+pointing to the unchanged resource and encrypted owner key. The source
+projection is local-only; no library listing is sent to peers.
+
+C03.9 CListPwsOwnedDocumentDescriptor: {id:string,url:string,keyId:string,
+digest:string,signature:string}; owner signature binds those four unsigned
+fields to a distinct versioned context. An encrypted `document` record
+uses the existing reserved PWS record namespace, contains encrypted:true,
+descriptor, ownerKey and documentTitle, and has a separate `stored` marker
+after confirmed write/readback/denial. It has no capability or recipient
+receipt. CListPwsDocumentSummary supports recipient:null, expires:null,
+state private/storage-unconfirmed for owner-only rows; canRevoke=false.
+Owner opening verifies descriptor signature, ciphertext digest and AEAD.
+The existing issued/received record shapes and recipient receipts are unchanged.
+
+### C03.10 PWS Save and Read / share selection
+
+A saver may optionally expose a synchronous destinations() list of
+named captured destinations. The Save controller passes the selected
+destination only to that saver; legacy savers still receive zero arguments.
+PWS captures account title, canonical Space URL, owner DID and stage and
+rechecks current eligibility. The trusted service catalog readable(account)
+predicate recognizes older connected hosted PWS records for Read, not a
+peer-controlled or persisted permission override.
+
+The private document summary remains unchanged. Read groups summaries by
+validated resource URL, scoped to the selected owned Space or received
+grants. Grouped rows choose the owner-only record when present; individual
+grant IDs are retained for revoke/forget. A chat share selection is transient
+local account + source ID + display title + TTL; no selection fields are
+transmitted in the invitation. After proof verification only, the encrypted
+grant packet may carry an optional bounded documentTitle display hint
+from the sender, stored encrypted with verified recipient access. This
+hint is not signed authorization or trusted HTML; the decrypted document
+is authoritative for its actual title. Acceptance explicitly authorizes
+that one validated saved access record; no automatic content read.
+
+### Participant-leased discussion entries
+CListDiscussionEntry retains name and peerId; versioned directory entries
+also carry roomId, public and participants (peerId, expiresAt in Unix seconds).
+These are directory transport metadata, never public CList or PWS identity.
+Lease secrets, account credentials, captured source/session and admission
+tickets remain private to the chat controller and authorized transport.

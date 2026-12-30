@@ -151,6 +151,7 @@ test('Find mode navigation retains its captured query and row lifetime across pa
 
 function providerFixture(){
  const f=fixture(),menus=[];
+ f.CList.defaults={PROXYP:'https://proxy.fixture.invalid'};
  for(const name of ['search-provider-view','googlesearch','duckduckgo','oasis'])vm.runInContext(read(name),f.ctx);
  f.CList.ui.reader.menu=(names,selected,select)=>menus.push({names,selected,select});
  f.ctx.kvstoreAuthHeader=()=>({Authorization:'Bearer proxy-fixture'});
@@ -191,14 +192,15 @@ test('DDG retains every nested topic and OASIS captures encoded query and proxy 
  const calls=[];f.ctx.fetch=async(url,options)=>{calls.push({url,options});return{ok:true,text:async()=>'<html>Parsed separately</html>'};};
  f.ctx.parseOasisHtml=()=>[{title:'OER result',url:'https://oer',itemType:'Book',description:'Description',source:'Source',author:'Author'}];
  f.type('a & b + c');await f.button('OASIS OERs').onclick();
- const dest=new URL(calls[0].options.body.get('url'));assert.equal(dest.searchParams.get('search_query'),'a & b + c');assert.equal(calls[0].options.headers.Authorization,'Bearer proxy-fixture');assert.match(f.feed.textContent,/OER result/);
+ assert.equal(calls[0].url,'https://proxy.fixture.invalid');const dest=new URL(calls[0].options.body.get('url'));assert.equal(dest.searchParams.get('search_query'),'a & b + c');assert.equal(calls[0].options.headers.Authorization,'Bearer proxy-fixture');assert.match(f.feed.textContent,/OER result/);
 });
 test('provider request functions run with explicit dependencies and no DOM or shared state',async()=>{
  const ctx=vm.createContext({window:{CList:{readers:{}}},URL,URLSearchParams});
  for(const name of ['googlesearch','duckduckgo','oasis'])vm.runInContext(read(name),ctx);
  const deps={fetch:async()=>({ok:false,status:429,json:async()=>({error:{message:'Rate limited'}})})};
  await assert.rejects(ctx.requestGoogleSearch('q',undefined,1,{id:'key',instance:'engine'},deps),/Rate limited/);
- await assert.rejects(ctx.requestDuckduckgoSearch('q',deps),/429/);await assert.rejects(ctx.requestOasisSearch('q',0,{...deps,headers:{}}),/429/);
+ await assert.rejects(ctx.requestDuckduckgoSearch('q',deps),/429/);await assert.rejects(ctx.requestOasisSearch('q',0,{...deps,headers:{},proxyUrl:'https://proxy.fixture.invalid'}),/429/);
+ await assert.rejects(ctx.requestOasisSearch('q',0,{fetch:()=>assert.fail('Unconfigured proxy must not fetch'),headers:{},proxyUrl:''}),/no Proxyp service/);
  assert.equal('document' in ctx,false);
 });
 test('search row callbacks use captured targets, preserve old pages and reject detached/session-stale rows',async()=>{

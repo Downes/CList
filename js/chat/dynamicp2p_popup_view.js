@@ -1,6 +1,6 @@
 // Popup DOM and existing message/card rendering; communication is owned by the client.
 function createP2pPopupView(doc = document) {
-    const messagesEl = doc.getElementById('chat-messages'), noConnectionEl = doc.getElementById('no-connection');
+    const messagesEl = doc.getElementById('chat-messages'), actionRoot=doc.getElementById('chat-popup-item-actions')||messagesEl, noConnectionEl = doc.getElementById('no-connection');
     const input = doc.getElementById('messageInput'), send = doc.getElementById('sendButton'), collab = doc.getElementById('startDocButton');
     function appendMessage({ html, isOwn, isEvent }) {
       const div = doc.createElement('div');
@@ -15,7 +15,13 @@ function createP2pPopupView(doc = document) {
       return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
+    function safeCardUrl(value) {
+      if (typeof value !== 'string') return '';
+      try { return ['https:', 'http:'].includes(new URL(value).protocol) ? value : ''; } catch { return ''; }
+    }
+
     function appendCard({ sender, kind, title, url, excerpt, items, isOwn }) {
+      const safeUrl = safeCardUrl(url);
       const kindLabel = { item: 'an item', collection: 'a collection', annotation: 'an annotation' }[kind] || 'something';
       const wrapper = doc.createElement('div');
       wrapper.style.textAlign = isOwn ? 'right' : 'left';
@@ -31,9 +37,9 @@ function createP2pPopupView(doc = document) {
       if ((title || url) && kind !== 'collection') {
         const titleEl = doc.createElement('div');
         titleEl.style.cssText = 'font-weight:500;margin-bottom:4px';
-        titleEl.innerHTML = url
-          ? `<a href="${escText(url)}" target="_blank" rel="noopener noreferrer">${escText(title || url)}</a>`
-          : escText(title || '');
+        titleEl.innerHTML = safeUrl
+          ? `<a href="${escText(safeUrl)}" target="_blank" rel="noopener noreferrer">${escText(title || url)}</a>`
+          : escText(title || url || '');
         card.appendChild(titleEl);
       }
 
@@ -54,14 +60,15 @@ function createP2pPopupView(doc = document) {
           nameSpan.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
           nameSpan.textContent = item.title || item.url || '';
           li.appendChild(nameSpan);
-          if (item.url) {
+          const itemUrl = safeCardUrl(item.url);
+          if (itemUrl) {
             const btn = doc.createElement('button');
             btn.title = 'Open in new window';
             btn.style.cssText = 'background:none;border:none;cursor:pointer;padding:2px;color:rgb(81,177,88);font-size:16px;flex-shrink:0';
             btn.textContent = '↗';
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
-              window.open(item.url, '_blank', 'width=800,height=600,scrollbars=yes');
+              window.open(itemUrl, '_blank', 'width=800,height=600,scrollbars=yes,noopener,noreferrer');
             });
             li.appendChild(btn);
           }
@@ -79,7 +86,7 @@ function createP2pPopupView(doc = document) {
       }
 
       wrapper.appendChild(card);
-      messagesEl.appendChild(wrapper);
+      actionRoot.appendChild(wrapper);
       wrapper.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
 
@@ -93,7 +100,7 @@ function createP2pPopupView(doc = document) {
         description.textContent=format+(role?' — '+role+' invitation.':'.');
         button.className='btn btn-small';button.textContent='Open in CList';
         const click=()=>{if(!disposed&&row.isConnected&&!button.disabled)return open();};button.addEventListener('click',click);
-        row.append(heading,title,description,button,feedback);messagesEl.appendChild(row);row.scrollIntoView({behavior:'smooth',block:'end'});
+        row.append(heading,title,description,button,feedback);actionRoot.appendChild(row);row.scrollIntoView({behavior:'smooth',block:'end'});
         return{
             status(state){button.disabled=disposed||state.disabled||state.busy;feedback.className=state.error?'error-message':'feed-status-message';feedback.textContent=state.error||(state.busy?'Opening in CList…':'');},
             dispose(){disposed=true;button.disabled=true;button.removeEventListener('click',click);}

@@ -5,12 +5,12 @@ window.CList.readers.oasis = {
     search:(query,context)=>oasisSearch(query,0,context),
 };
 /** Explicit transport; proxy credentials are supplied by the captured controller. */
-async function requestOasisSearch(query,start,{fetch,signal,headers}) {
+async function requestOasisSearch(query,start,{fetch,signal,headers,proxyUrl}) {
 
     const url = new URL('http://oasis.geneseo.edu/basic_search.php'); url.searchParams.set('search_query',query);
     if (start) url.searchParams.set('start',String(start));
     // OASIS has no CORS, so searches go through this server's Proxyp service.
-    const proxy = String(window.CList.defaults?.PROXYP ?? '').trim().replace(/\/+$/,'');
+    const proxy = String(proxyUrl ?? '').trim().replace(/\/+$/,'');
     if (!proxy) throw new Error('This server has no Proxyp service set up, which OASIS search needs. Ask its administrator to connect one.');
     const response = await fetch(proxy,{method:'POST',signal,
         headers:{'Content-Type':'application/x-www-form-urlencoded',...headers},body:new URLSearchParams({url:url.toString()})});
@@ -27,7 +27,7 @@ async function oasisSearch(query,start=0,context) {
     try {
 
         const headers = {...kvstoreAuthHeader()};
-        const html = await requestOasisSearch(query,start,{fetch,signal:context.signal,headers});
+        const html = await requestOasisSearch(query,start,{fetch,signal:context.signal,headers,proxyUrl:window.CList.defaults?.PROXYP});
 
         if (!context.isCurrent()) return;
         const items = parseOasisHtml(html);

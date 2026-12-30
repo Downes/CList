@@ -1,4 +1,4 @@
-// Shared site-scoped authentication storage. No backend, credential processing or UI.
+// Shared tab- and site-scoped authentication storage. No backend, credential processing or UI.
 // Copyright Stephen Downes 2026. CC BY 4.0; provided AS IS, without warranty.
 window.CList = window.CList || {};
 window.CList.LOCAL_KVSTORE_URL = 'http://local.clist';
@@ -34,44 +34,21 @@ function getCookie(name) {
     return null;
 }
 
-// Site Specific Cookies
-
-function deriveSiteIdentifier(siteUrl) {
-    if (!siteUrl) { console.error("No flask site URL provided."); }
-    return new URL(siteUrl).hostname.replace(/\./g, '_');
-}
-
-// document.cookie never works under file:// (Chrome gives file:// documents no cookie jar at
-// all), and Local mode (IndexedDB-backed) has no real server to send a cookie-scoped token to
-// anyway — so both use localStorage for auth storage. Remote/server mode over http(s) keeps using
-// real cookies, which is the more secure choice when credentials are actually leaving the device.
-function _authStorageIsLocalStorage() {
-    return (window.CList && window.CList.isLocalMode && window.CList.isLocalMode())
-        || window.location.protocol === 'file:';
+// The compatibility helper names are retained for all callers. Auth credentials
+// must live in the same tab as their encryption key; cookies and localStorage
+// are shared by unrelated tabs. Use the exact server URL, not only its hostname.
+function authSessionStorageKey(siteUrl, name) {
+    return 'clist:auth:' + JSON.stringify([siteUrl, name]);
 }
 
 function setSiteSpecificCookie(siteUrl, name, value, days) {
-    const key = `${name}_${deriveSiteIdentifier(siteUrl)}`;
-    if (_authStorageIsLocalStorage()) {
-        localStorage.setItem(key, value);
-        return;
-    }
-    setCookie(key, value, days);
+    sessionStorage.setItem(authSessionStorageKey(siteUrl, name), value);
 }
 
 function getSiteSpecificCookie(siteUrl, name) {
-    const key = `${name}_${deriveSiteIdentifier(siteUrl)}`;
-    if (_authStorageIsLocalStorage()) {
-        return localStorage.getItem(key);
-    }
-    return getCookie(key);
+    return sessionStorage.getItem(authSessionStorageKey(siteUrl, name));
 }
 
 function deleteSiteSpecificCookie(siteUrl, name) {
-    const key = `${name}_${deriveSiteIdentifier(siteUrl)}`;
-    if (_authStorageIsLocalStorage()) {
-        localStorage.removeItem(key);
-        return;
-    }
-    setCookie(key, '', -1);
+    sessionStorage.removeItem(authSessionStorageKey(siteUrl, name));
 }

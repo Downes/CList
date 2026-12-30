@@ -28,7 +28,7 @@ function createP2pSessionController(deps, view) {
         bindings.get(target).push([event, handler]);
         return handler;
     };
-    const bindConnection = (connection, inbound, shareIdentity = false, proof = null, verified = false) => {
+    const bindConnection = (connection, inbound, shareIdentity = false, proof = null, verified = false, detail) => {
         if (!isCurrent()) { connection.close(); return; }
         const previous = resources.connections[connection.peer];
         if (previous === connection) return;
@@ -39,7 +39,7 @@ function createP2pSessionController(deps, view) {
         let opened = false;
         const open = listen(connection, 'open', valid, () => {
             if (opened) return; opened = true; resources.knownPeers.add(connection.peer);
-            deps.open(connection, inbound, shareIdentity === true, proof, verified); publish();
+            deps.open(connection, inbound, shareIdentity === true, proof, verified, detail); publish();
         });
         listen(connection, 'data', valid, data => deps.receive(connection, data, valid));
         listen(connection, 'error', valid, error => deps.connectionError(connection, error));
@@ -54,23 +54,33 @@ function createP2pSessionController(deps, view) {
     // complete, only this bounded state machine can read or write the channel.
     let requireSigned = false;
     const pendingOutbound = new Map();
-    const beginAdmission = (connection, inbound, shareIdentity = false) => {
+    const beginAdmission = (connection, inbound, shareIdentity = false, detail, onFailure) => {
         const table = inbound ? pendingInbound : pendingOutbound;
         if (!isCurrent() || typeof connection.peer !== 'string' || !connection.peer || connection.peer.length > 256 ||
             resources.connections[connection.peer] || pendingInbound.has(connection.peer) || pendingOutbound.has(connection.peer) ||
             pendingInbound.size + pendingOutbound.size >= 8 || Object.keys(resources.connections).length >= 32) { connection.close(); return; }
         const local = resources.peer?.id, remote = connection.peer;
         if (!local || local === remote) { connection.close(); return; }
+        const requestedRoom=!inbound&&detail&&typeof detail==='object'?detail.roomId:null;
+        const hostMember=inbound?deps.captureMembership?.():null;
         const record = {connection, phase: inbound ? 'host-opening' : 'join-opening', deadline:Date.now()+120000,
-            offer:null, challenge:null, proof:null, verified:false, cleanup:null, required:inbound && requireSigned, cancel:()=>finish(false)};
-        const current = () => isCurrent() && table.get(remote) === record && Date.now() < record.deadline;
-        const finish = admitted => {
+            offer:null, challenge:null, proof:null, verified:false, cleanup:null, required:inbound && requireSigned, cancel:error=>finish(false,error)};
+        const current = () => isCurrent() && table.get(remote) === record && Date.now() < record.deadline && (!requestedRoom||detail.current());
+        const finish = (admitted, error = Error('Connection not accepted. Try joining again.')) => {
             if (table.get(remote) !== record) return;
             table.delete(remote);
             if (record.expiry != null) clearTimeout(record.expiry);
             detach(connection); record.cleanup?.(); record.cleanup=null;
-            if (admitted && isCurrent() && connection.open) bindConnection(connection,inbound,false,record.proof,record.verified);
-            else { connection.close(); if (!inbound && isCurrent()) view.admissionStatus?.('Connection not accepted.'); }
+            if (admitted && isCurrent() && connection.open) bindConnection(connection,inbound,false,record.proof,record.verified,detail);
+            else {
+                try { connection.close(); }
+                finally {
+                    if (!inbound && isCurrent()) {
+                        view.admissionStatus?.('Connection not accepted. Try joining again.');
+                        onFailure?.(error);
+                    }
+                }
+            }
         };
         const send = (type, extra = {}) => {
             if (!current() || !connection.open) return false;
@@ -122,12 +132,14 @@ function createP2pSessionController(deps, view) {
                     record.offer=data.offer;record.challenge=deps.id();record.phase='join-signing';
                     const proof=shareIdentity===true?await proofFor():null;
                     if(!current())return;
-                    record.phase='join-accept';send('admission-request',{challenge:record.challenge,proof});
+                    record.phase='join-accept';send('admission-request',{challenge:record.challenge,proof,...(requestedRoom?{roomId:requestedRoom}:{})});
                     return;
                 }
                 if (data.offer!==record.offer) return;
                 if (inbound && record.phase==='host-request' && data.type==='admission-request') {
                     if(typeof data.challenge!=='string'||!data.challenge||data.challenge.length>256){finish(false);return;}
+                    if(data.roomId!=null&&(!hostMember||data.roomId!==hostMember.roomId)){finish(false);return;}
+                    record.roomId=data.roomId||null;
                     record.challenge=data.challenge;
                     record.proof=data.proof==null?null:p2pAdmissionProof(data.proof,remote,local,record.offer,record.challenge);
                     if ((data.proof!=null&&!record.proof)||(record.required&&!record.proof)){finish(false);return;}
@@ -142,8 +154,20 @@ function createP2pSessionController(deps, view) {
                     return;
                 }
                 if(inbound&&record.phase==='host-confirm'&&data.type==='admission-confirm'){
-                    if(send('admission-ready',{challenge:record.challenge}))finish(true);
-                } else if(!inbound&&record.phase==='join-ready'&&data.type==='admission-ready')finish(true);
+                    // Both local decisions completed; only now issue an admission ticket.
+                    record.phase='host-ticket';
+                    const ticket=record.roomId?await deps.issueTicket(hostMember,record.roomId,remote,current):null;
+                    if(!current())return;
+                    if(send('admission-ready',{challenge:record.challenge,...(ticket?{roomId:record.roomId,ticket}:{})}))finish(true);
+                } else if(!inbound&&record.phase==='join-ready'&&data.type==='admission-ready'){
+                    record.phase='join-ticket';
+                    if(requestedRoom){
+                        if(data.roomId!==requestedRoom){finish(false);return;}
+                        const member=await deps.redeemTicket(detail,data.roomId,data.ticket,current);
+                        if(!current()||!connection.open){deps.releaseMembership(member);finish(false);return;}
+                    }
+                    finish(true);
+                }
             } catch(error){if(current()){finish(false);failed(error);}}
         };
         table.set(remote,record);
@@ -158,8 +182,8 @@ function createP2pSessionController(deps, view) {
         listen(connection,'open',current,opened);
         listen(connection,'data',current,receive);
         listen(connection,'close',()=>table.get(remote)===record,()=>finish(false));
-        listen(connection,'error',()=>table.get(remote)===record,error=>{finish(false);failed(error);});
-        if(typeof setTimeout==='function'){record.expiry=setTimeout(()=>finish(false),120000);record.expiry?.unref?.();}
+        listen(connection,'error',()=>table.get(remote)===record,error=>{finish(false,error);if(!onFailure)failed(error);});
+        if(typeof setTimeout==='function'){record.expiry=setTimeout(()=>finish(false,Error('Connection request timed out. Try joining again.')),120000);record.expiry?.unref?.();}
         if(connection.open)opened();
         return connection;
     };
@@ -167,7 +191,10 @@ function createP2pSessionController(deps, view) {
     const replayQueued = () => {
         if (!resources.peer?.id) return;
         const queued = [...queuedConnections]; queuedConnections.clear();
-        for (const [id, pending] of queued) controller.connect(id, pending.detail, pending.shareIdentity);
+        for (const [id, pending] of queued) {
+            if (!controller.connect(id, pending.detail, pending.shareIdentity, pending.onFailure))
+                pending.onFailure?.(Error('Could not start the connection. Try joining again.'));
+        }
     };
     const controller = {
         resources, isCurrent,
@@ -184,7 +211,19 @@ function createP2pSessionController(deps, view) {
                     listen(resources.peer, 'connection', isCurrent, requestConnection);
                     listen(resources.peer, 'error', isCurrent, error => {
                         if (error.type === 'disconnected') controller.reconnect();
-                        else deps.peerError(error);
+                        else {
+                            // PeerJS 1.5.4 emits this on the Peer, not the unopened DataConnection.
+                            // Match the exact target; never cancel a different concurrent join.
+                            if (error.type === 'peer-unavailable') {
+                                for (const [remote, record] of pendingOutbound) {
+                                    if (record.phase === 'join-opening' && error.message === 'Could not connect to peer ' + remote) {
+                                        record.cancel(Object.assign(Error('That peer is no longer available.'),{code:'peer-unavailable'}));
+                                        break;
+                                    }
+                                }
+                            }
+                            deps.peerError(error);
+                        }
                     });
                     listen(resources.peer, 'disconnected', isCurrent, () => controller.reconnect());
                     listen(resources.peer, 'close', isCurrent, () => controller.dispose());
@@ -202,10 +241,10 @@ function createP2pSessionController(deps, view) {
                 return true;
             } catch (error) { view.error(error); controller.dispose(); return false; }
         },
-        connect(id, detail, shareIdentity = false) {
+        connect(id, detail, shareIdentity = false, onFailure) {
             if (!isCurrent() || typeof id !== 'string' || !id || id.length > 256 || resources.connections[id] || pendingInbound.has(id) || pendingOutbound.has(id) || Object.keys(resources.connections).length >= 32) return;
-            if (!resources.peer?.id) { if (queuedConnections.has(id)) return; queuedConnections.set(id, {detail, shareIdentity: shareIdentity === true}); return true; }
-            try { const connection = resources.peer.connect(id,{reliable:true}); deps.connecting(id, detail); return beginAdmission(connection,false,shareIdentity === true); }
+            if (!resources.peer?.id) { if (queuedConnections.has(id)) return; queuedConnections.set(id, {detail, shareIdentity: shareIdentity === true, onFailure}); return true; }
+            try { const connection = resources.peer.connect(id,{reliable:true}); deps.connecting(id, detail); return beginAdmission(connection,false,shareIdentity === true,detail,onFailure); }
             catch (error) { failed(error); }
         },
         setRequireSigned(value) { if(isCurrent())requireSigned=value===true; },

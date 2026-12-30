@@ -15,6 +15,7 @@ function createServiceCatalog() {
             }
             if (accounts.has(descriptor.type)) throw new Error('Account type is already registered: ' + descriptor.type);
             const entry = Object.freeze({type: descriptor.type, label: descriptor.label, icon: descriptor.icon,
+                ...(typeof descriptor.readable==='function'?{readable:descriptor.readable}:{}),
                 ...(typeof descriptor.readerGroup==='string'&&descriptor.readerGroup ? {readerGroup:descriptor.readerGroup} : {}),
                 ...(typeof descriptor.defaultsKey==='string'&&descriptor.defaultsKey ? {defaultsKey:descriptor.defaultsKey} : {})});
             accounts.set(entry.type, entry);
@@ -42,6 +43,17 @@ function serviceDefaultSet(key) {
 window.serviceDefaultSet = serviceDefaultSet;
 
 window.CList.serviceCatalog = createServiceCatalog();
+// Hosted PWS pilot eligibility uses the configured provider, never a peer-selected origin.
+function isConnectedHostedPwsAccount(account) {
+    if(account?.type!=='PWS'||account.pwsStage!=='connected'||!account.pwsOwnerDid||typeof account.instance!=='string')return false;
+    try {
+        const provider=new URL(String(window.CList.defaults?.PWS ?? '').trim());
+        if(provider.protocol!=='https:'||provider.username||provider.password||provider.search||provider.hash)return false;
+        const target=new URL(account.instance);
+        return target.origin===provider.origin&&/^\/space\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}\/$/.test(target.pathname)&&account.instance===provider.origin+target.pathname;
+    }catch{return false;}
+}
+const accountReadEligibility=Object.freeze({PWS:isConnectedHostedPwsAccount});
 const auditedReaderGroups=Object.freeze({Mastodon:'mastodon-core',Bluesky:'bluesky',Survey:'survey'});
 // Account types that need this server's own service, keyed to their defaults.js address.
 const serviceDefaultsKeys=Object.freeze({CListBin:'PASTEBIN',Survey:'SURVEY',Annotate:'ANNOTATIONS',Collab:'COLLAB',
@@ -71,5 +83,5 @@ for (const [type, label, icon] of [
     ['Calendar', 'Calendar', 'event_available'],
     ['Survey', 'Survey', 'poll'],
     ['PublicFeed', 'Public feeds', 'public']
-]) window.CList.serviceCatalog.registerAccountType({type, label, icon, ...(auditedReaderGroups[type]?{readerGroup:auditedReaderGroups[type]}:{}),
+]) window.CList.serviceCatalog.registerAccountType({type, label, icon, ...(accountReadEligibility[type]?{readable:accountReadEligibility[type]}:{}), ...(auditedReaderGroups[type]?{readerGroup:auditedReaderGroups[type]}:{}),
     ...(serviceDefaultsKeys[type]?{defaultsKey:serviceDefaultsKeys[type]}:{})});

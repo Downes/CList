@@ -210,3 +210,147 @@ profile/CORS, storage and browser verification are pending.
 Transport connection is not admission. Before normal chat packets, the host issues a fresh challenge and the joiner optionally signs a distinct admission-domain proof binding both peer IDs and fresh nonces to the public CList DID. Host Accept is local, and host disclosure is a separate unchecked choice. The joiner can verify a disclosed host proof before Continue. Verification is a deliberate credential-free DID document GET (no redirect or referrer), never automatic. The Advanced signed-only option is off by default, session-scoped, closes unsigned or structurally invalid requests without a lookup or prompt, and requires successful explicit verification before accepting a signed request. The receiving peer must not auto-follow or expose PWS identity. Updated clients use a new admission handshake; older clients cannot bypass it and must refresh. Anonymous standalone guest chat supports this handshake. Pending requests expire after two minutes.
 
 User confirmed 76 browser session checks and successful live acceptance/rejection. The redundant post-admission Share identity action on the joiner side was removed; only the host of that locally accepted inbound channel sees it. Consent and verification behavior are unchanged.
+
+
+## PWS and peer-sharing security audit (2026-12-29)
+
+**Disposition: core consent protocol passes focused review; release sign-off
+withheld pending decisions/remediation below.** This is a scoped review of the
+current working tree, not a penetration test or a certification of CList or the
+PWS specification. No application code, account data, server configuration,
+Git index or commits were changed by this audit.
+
+### Controls reviewed
+
+- PWS identity: independent Ed25519 identity, encrypted account record,
+  non-extractable imported private key, session/record checks before signing.
+  Hosted provisioning alone sends the administrator credential to the pinned
+  hosted endpoint; normal PWS operations use native signatures. No PWS
+  identity directory or private-key transfer identified.
+- Private storage: fresh AES-GCM content keys and IVs, authenticated resource
+  context, encrypted key records, conditional immutable writes, bounded
+  envelope reads, exact hosted GET grant scope, recipient-bound signed receipts
+  and ECDH/HKDF key wrapping. The client checks expiry and the server denies
+  revoked grants in previously reported live tests. Revocation cannot recall
+  material already read or copied.
+- Direct chat: explicit admission and identity disclosure, no automatic public
+  profile verification, exact-channel ownership, session invalidation, and
+  bounded invitation/challenge lifetimes. The copy protocol sends no document
+  metadata before recipient acceptance and transfers only the selected data to
+  the intended channel; PWS identity is not needed for a copy. Unsolicited,
+  stale, wrong-channel and replayed responses are covered by focused tests.
+- Reader: private PWS and incoming copy previews use literal text and
+  descriptive references rather than normal feed rendering. The initial
+  preview does not execute document HTML or load reference images. This is
+  source/fixture evidence, not a browser guarantee for subsequent editor
+  rendering or future HTML previews.
+- Discussion leases: source-bound requests, random membership secrets,
+  admission tickets and explicit local host acceptance. Server enforcement
+  is based on the earlier server-owner report, not re-audited live.
+
+### Findings requiring review
+
+| ID / priority | Finding and evidence | Recommendation |
+| --- | --- | --- |
+| PWS-A01 / High for multi-account use | **Local copy storage is not isolated by CList account.** `js/chat/dynamicp2p_control.js:275` saves received plaintext to PageStore. `js/files/page-store-idb.js:22,31` opens a single origin-level `clist_pages` database; `js/files/page-store.js:137,146` retrieves/lists without an account scope. `js/files/document-copy.js:53` exposes the same library to the share chooser. The existing storage architecture deliberately made PageStore local and deferred encryption. This is not a PWS ciphertext leak or a remote-peer bypass; it is an account-boundary gap newly relevant to private copies and simultaneous logins. A second account in the same browser profile/origin can list and read the saved copy using normal local functionality. | Decide account-scoped private storage versus a deliberately device-wide library. Prefer account-scoped, encrypted private copies and a clearly separate shared/local option. Do not silently migrate, encrypt, delete or assign existing unowned local pages. Until resolved, use separate browser profiles for distinct users sharing private documents; do not describe local saves as account-private or encrypted. |
+| PWS-A02 / High for untrusted custom directories | **Discussions uses the full KVStore bearer at a configurable directory URL, without enforcing HTTPS.** `js/services/discussions/discussions-account.js:88-94` captures the token and concatenates the configured directory; `js/chat/dynamicp2p_discussions_requests.js:4-6,47-49` supplies it to directory reads/lease writes. The default is HTTPS and locally configured, not remotely selected by a peer. A custom directory can receive the bearer, with transport exposure if HTTP requests are permitted by the browser. | Require canonical HTTPS, no embedded credentials/query/fragment and no redirects for authenticated calls; explicitly distinguish trusted directory operators from other services. Work toward issuer-issued short-lived, audience-restricted directory credentials rather than the general account token. The latter requires coordination with the Discussions/KVStore server owners. |
+| PWS-A03 / Medium | **Legacy shared credentials survive the tab-auth migration.** `js/core/session-source.js:44-54` now reads/writes/deletes only sessionStorage. Older versions stored the token in a persistent origin cookie or localStorage; the new logout does not remove these old values. Tests confirm they cannot resurrect login in the new client, but do not establish removal. A still-valid old bearer may remain exposed to old pages/scripts. | Add targeted one-time removal of legacy auth cookies/localStorage keys without deleting unrelated preferences or other active tab sessions. Test the upgrade and logout separately. Do not assume browser removal invalidates an already issued server token. |
+| PWS-A04 / Medium | **Some chat-card external windows retain an opener.** `js/chat/dynamicp2p_popup_view.js:64` and main-card `deps.open` in `js/chat/dynamicp2p_cards.js` via `js/core/ui.js:112` use window.open without noopener/noreferrer. Other chat links already use both. A user-selected untrusted site may navigate the opener; no automatic opening or direct credential read was demonstrated. | Isolate untrusted chat links with noopener/noreferrer. Check the existing general reader drag/drop provenance behavior before changing the shared opener helper. Test popup and main-pane paths. |
+
+### Verification and limits
+
+- Focused Node suite: 387 passed, zero failures/skips/cancellations. Selected
+  tests by filename prefixes pws, p2p, document-copy, chat-, session-,
+  discussions-, account-transfer, account-state, collab-chat, auth-,
+  annotation-context and collab-preparation.
+- Full main Node sweep: `node --test --test-reporter=tap "tests/*.test.cjs"`
+  **2,742 passed, 0 failed, 0 cancelled, 0 skipped** (85.82 seconds).
+- PWS experiments and admin unit tests: `node --test deploy/pws/admin.test.mjs
+  "experiments/pws/*.test.mjs"` **27 passed**, no failures/skips/cancellations.
+  This excludes the Docker integration suite and the upstream production
+  server, neither re-run in this audit.
+- Three additional synthetic Node probes against current functions: (1) two
+  isolated VM account contexts using the real PageStore facade and a shared
+  mocked storage backend demonstrated cross-account listing/read; (2) setting
+  and deleting a new session token left a seeded legacy cookie unchanged;
+  (3) real directory request capture and fetch helper sent a synthetic token
+  to a configured HTTP .invalid URL via mocked fetch. No account data, actual
+  browser IndexedDB, real credentials or live network used. The third probe
+  does not demonstrate a real browser bypassing mixed-content protections.
+- Previous user live checks of receipt, independent copy, references, grant
+  revocation/expiry and chat/Collab are valuable functional evidence, not new
+  adversarial browser checks. Open: actual browser subresource behavior after
+  native-file/editor loads, WebRTC signaling/network metadata before admission,
+  transport-level denial of service, and independent PWS implementation/server
+  security and deployment review (including response sandboxing and logging).
+  The bounded application packet logic cannot eliminate transport flood risks.
+
+Recommendation: address A01 and A02 before treating the current code as ready
+for general private sharing or deployment; address A03 and A04 before release.
+Re-run hostile-input tests and user-operated browser checks after remediation.
+No commit/push until explicitly approved.
+
+
+### HTTPS and external chat links (2026-12-29)
+
+PWS-A02 transport mitigation: Discussions account saves and request capture
+reject non-HTTPS URLs, userinfo, query and fragment; invalid explicit URLs
+are not silently upgraded or replaced. The service-specific dispatch helper
+revalidates all legacy and participant-lease GET/POST/DELETE requests and
+sets redirect:error, credentials:omit, referrerPolicy:no-referrer and
+cache:no-store. HTTPS base-path deployments remain supported. The default
+host is unchanged. Account Help warns that the directory operator receives
+the existing account token; audience-restricted credentials remain a separate
+server/client architecture task.
+
+PWS-A04: chat card openings in the main window request isolation through the
+existing browser helper (preserving reference capture); popup collection
+links open with noopener/noreferrer and validate web schemes independently.
+Safe chat text links also open in a separate isolated window. Ordinary Reader
+navigation is unchanged. The owned CList chat popup itself is not an external
+link and retains its existing communication mechanism.
+
+Focused Node verification: **286 passed, zero failures, skips or
+cancellations**. Selected all tests with prefixes p2p-, discussions-,
+chat-demand, chat-passive, js-organization, feature-groups,
+reader-row-context, account-state and account-panel. Synthetic invalid URLs
+produce no fetch; valid legacy and lease operations retain captured bearer
+and enforce the new options. Main and popup link tests exercise isolated
+navigation arguments and preserved reference capture. No live requests,
+actual external windows or browser tests by agent; full suite not rerun for
+this small change (previous full baseline 2,742 pass).
+
+User browser checks (mocked services; expect PASS):
+- https://localhost:51888/tests/discussions-account.browser.html?v=2026-12-29.13
+- https://localhost:51888/tests/p2p-cards.browser.html?v=2026-12-29.13
+- https://localhost:51888/tests/p2p-popup.browser.html?v=2026-12-29.13
+- https://localhost:51888/tests/p2p-messages.browser.html?v=2026-12-29.13
+
+Disposition: A04 implementation corrected, browser checks pending. A02
+HTTPS/redirect mitigation implemented, scoped service credentials still open.
+A01 account-scoped private PageStore is deferred for architectural design.
+Stephen confirmed CList has not been publicly used; A03 legacy cleanup is
+therefore downgraded to housekeeping on the test machine. No legacy storage
+was changed. No commits or pushes.
+
+
+### Approved architectural direction (2026-12-30)
+
+- Service-scoped authentication (A02): decentralization is the core objective.
+  Preserve the user's choice of kvstore/identity provider and independently
+  operated services. Authentication should work seamlessly through a reusable
+  application framework so additional services can adopt it easily, rather
+  than introducing separate manual logins or bespoke authentication flows.
+  Use audience-restricted, minimally scoped, time-limited credentials; retain
+  explicit local authorization and fail closed. The user's chosen issuer must
+  be verified by each receiving service. Design the common contract first,
+  using Discussions as the proposed initial adopter. No centralized mandatory
+  issuer or service directory. Implementation and server changes are pending.
+- Local documents (A01): preserve user autonomy and access to their own data.
+  Account-specific organization, unencrypted storage by default, native-format
+  export, optional encryption, and eventual user-selected filesystem storage
+  are the approved direction. Account namespaces alone are not a security
+  boundary between users of the same browser profile; keep this limitation
+  visible. Separate browser/OS profiles remain appropriate where actual user
+  isolation is required. Do not silently migrate or encrypt existing data.
+  Implementation and migration decisions remain pending.

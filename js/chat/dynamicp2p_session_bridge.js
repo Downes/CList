@@ -1,5 +1,6 @@
 // Compatibility bridge for message/sharing/discussion helpers still in dynamicp2p.js.
 let _p2pSession = null;
+let _p2pGuestDiscussion = false;
 function p2pSessionUsername(){
     return 'Anonymous';
 }
@@ -26,19 +27,31 @@ function ensureP2pSession() {
             p2pInitialized = true; myUsername = p2pSessionUsername(); myDid = myDidKey = myPublicKeyJwk = myIdentityKey = null;
             // Chat does not load or announce account identity automatically.
         },
+        captureMembership:()=>typeof _p2pRoomMembership!=='undefined'?_p2pRoomMembership:null,
+        issueTicket:(member,room,remote,current)=>issueP2pAdmissionTicket(member,room,remote,current),
+        redeemTicket:(detail,room,ticket,current)=>redeemP2pAdmissionTicket(detail,session,room,ticket,current),
+        releaseMembership:member=>releaseP2pMembership(member),
         ready(id) {
-            appendMessage(`Your Peer ID: ${id}`, false, true); setUsername(myUsername?.trim() || p2pSessionUsername());
+            if(typeof _p2pRoomMembership!=='undefined'&&_p2pRoomMembership?.current()&&!_p2pRoomMembership.leaving&&!_p2pRoomMembership.expired)startHeartbeat({url:_p2pRoomMembership.url,token:_p2pRoomMembership.token,member:_p2pRoomMembership});
+            setUsername(myUsername?.trim() || p2pSessionUsername());
             if (typeof resumeP2pShare === 'function') return resumeP2pShare(session);
         },
-        connecting(id, name) { if (name) { appendMessage(`Joining: ${name}`); activeDiscussionName = name; } },
-        open(connection, inbound, shareIdentity, proof, verified) {
+        connecting() {},
+        open(connection, inbound, shareIdentity, proof, verified, name) {
+            if (!inbound && name) {activeDiscussionName = typeof name==='object'?name.name:name;_p2pGuestDiscussion=true;}
+            else if(!activeDiscussionName)_p2pGuestDiscussion=true;
             const control=getP2pControl();
             control.handshake(connection, inbound, false);
             if(proof)control.admittedIdentity(connection,proof,verified);
-            if (!inbound) { toggleDiv('discussion-button-div'); toggleDiv('end-discussion-div'); document.body.classList.add('chat-active'); startHeartbeat(); }
+            if(typeof createP2pDiscussionActionView==='function')createP2pDiscussionActionView().active(true);
+            if (!inbound) {
+                const member=typeof _p2pRoomMembership!=='undefined'?_p2pRoomMembership:null;
+                if(member)startHeartbeat({url:member.url,token:member.token,member});
+                else if(window.CList.defaults.DISCUSSIONS_PARTICIPANT_LEASES!==true)startHeartbeat();
+            }
         },
         receive: (connection, data, current) => handleP2pData(connection, data, current),
-        closed(connection) { _p2pControl?.closed(connection); appendMessage(`Connection closed: ${connection.peer}`); propagatePeerList(); },
+        closed(connection) { _p2pControl?.closed(connection); propagatePeerList(); },
         connectionError(connection, error) { console.error('Chat connection error:', error); appendMessage(`Connection error with ${usernames[connection.peer] || connection.peer}: ${error.message} — they may have lost their connection. Try rejoining the discussion.`); },
         peerError(error) {
             console.error('PeerJS error:', error.type, error);
@@ -46,16 +59,18 @@ function ensureP2pSession() {
             else if (error.type === 'browser-incompatible') view.error(Error('Your browser does not support WebRTC. Try a modern browser such as Chrome or Firefox.'));
             else appendMessage(`Connection error (${error.type}): ${error.message}`);
         },
-        reconnecting: () => appendMessage('Lost connection to signaling server — reconnecting…'),
+        reconnecting: () => {if(typeof _p2pRoomMembership!=='undefined'&&_p2pRoomMembership)stopHeartbeat();return appendMessage('Lost connection to signaling server — reconnecting…')},
         send: (text, current) => sendMessage(text, current),
         dispose() {
             if (_p2pSession !== session) return;
             if (typeof _p2pControl !== 'undefined') _p2pControl?.dispose();
             if (typeof closeOwnedP2pPopup === 'function') closeOwnedP2pPopup();
             if (typeof cancelP2pShare === 'function') cancelP2pShare(session);
-            stopHeartbeat(); p2pInitialized = false; activeDiscussionName = null;
+            if(typeof _p2pRoomMembership!=='undefined'&&_p2pRoomMembership?.session===session)void releaseP2pMembership(_p2pRoomMembership);
+            stopHeartbeat(); p2pInitialized = false; activeDiscussionName = null;_p2pGuestDiscussion=false;
             myDid = myDidKey = myPublicKeyJwk = myIdentityKey = null;
             document.body.classList.remove('chat-active');
+            if(typeof createP2pDiscussionActionView==='function')createP2pDiscussionActionView().active(false);
         }
     }, view);
     _p2pSession = session;

@@ -6,7 +6,7 @@ const PWS_HOSTED_ORIGIN = pwsDefaultOrigin('PWS');
 const PWS_HOSTED_ISSUER = pwsDefaultOrigin('KVSTORE');
 /** @param {string} key @returns {string} */
 function pwsDefaultOrigin(key) {
-    try { return new URL(String(window.CList.defaults?.[key] ?? '').trim()).origin; } catch { return ''; }
+    try { const url=new URL(String(window.CList.defaults?.[key] ?? '').trim()); return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash?url.origin:''; } catch { return ''; }
 }
 const PWS_SPACE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
 
@@ -34,12 +34,12 @@ async function pwsSignSetupRequest(signer, method, target, data, now = Date.now(
 }
 
 // Call only after the operation-specific target/method has been validated.
-async function pwsSignNativeRequest(signer,method,target,{body,contentType,precondition}={},now=Date.now()){
+async function pwsSignNativeRequest(signer,method,target,{body,contentType,precondition,capabilityInvocation}={},now=Date.now()){
     const url=new URL(target);
     if (!/^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+$/.test(signer.did) || signer.keyId !== signer.did+'#'+signer.did.slice(8))
         throw new Error('Invalid PWS signer.');
     const created = Math.floor(now/1000), expires = created+120;
-    const invocation = `zcap id="urn:zcap:root:${encodeURIComponent(target)}",action="${method}"`;
+    const invocation = capabilityInvocation ?? `zcap id="urn:zcap:root:${encodeURIComponent(target)}",action="${method}"`;
     const headers = {Accept:'application/json','Capability-Invocation':invocation};
     const covered = [['(key-id)',signer.keyId],['(created)',String(created)],['(expires)',String(expires)],
         ['(request-target)',method.toLowerCase()+' '+url.pathname],['host',url.host],['capability-invocation',invocation]];

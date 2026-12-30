@@ -24,6 +24,7 @@ function controlFixture(bridge = false) {
             readIdentity: async valid => { identityReads.push('read'); if(behavior.readIdentity)await behavior.readIdentity(); return valid()?{did:'did:web:owner.invalid:users:owner',key:'private'}:null; },
             signIdentity: async (key,text) => { if(behavior.signIdentity)await behavior.signIdentity(); return 'A'.repeat(86); },
             verifyIdentity: async (packet,valid) => { verifies.push(packet); if(behavior.verifyIdentity)await behavior.verifyIdentity(); return valid()&&behavior.verified!==false; }, store: () => behavior.store || 'https://local-annotations.invalid',
+            preparePws:async valid=>behavior.preparePws?behavior.preparePws(valid):true,
             setName: value => { name = value; }, id: () => 'control-' + ++sequence, escape,
             connect: id => { connected.push(id); return channel(id); }, follow, relay: packet => relayed.push(structuredClone(packet)),
             broadcast: (packet, recipients, valid) => broadcastP2pPacket(packet, recipients, { current: valid, channelCurrent: value => resources.connections[value.peer] === value, send: (value, data) => value.send(data) }),
@@ -32,6 +33,8 @@ function controlFixture(bridge = false) {
     }
     const f = { root, resources, remote, channel, states, sent, follows, relayed, connected, identityReads, verifies, behavior,
         share: () => controller.share(remote),
+        display: target => controller.peerDisplay(target||remote),
+        admitted: (proof,verified) => controller.admittedIdentity(remote,proof,verified),
         handshakeConsent: () => controller.handshake(remote,false,true),
         receive: packet => bridge ? handleP2pData(remote, packet, () => current && resources.connections.remote === remote) : controller.receive(remote, packet),
         name: value => bridge ? setUsername(value) : controller.setName(value),
@@ -45,6 +48,137 @@ function controlFixture(bridge = false) {
     previousControlFixture = f; return f;
 }
 const p2pControlCases = [
+ ['disclosed identity replaces Anonymous only on its owned channel, with distinct verification status',async check=>{
+    const f=controlFixture(),did='did:web:peer.invalid:users:alice';
+    await f.receive({type:'username-update',username:'Anonymous'});
+    check(f.root.textContent.includes('Anonymous (unverified) has joined'),'anonymous before disclosure');
+    f.admitted({did},false);
+    check(f.display().name===did&&!f.display().verified&&f.root.textContent.includes(did+' (unverified) has joined'),'shared claim visible but not verified');
+    check(!f.verifies.length&&f.display(f.resources.connections.other).name==='other','no implicit verification or cross-channel identity');
+    await f.buttons().find(b=>b.textContent==='Verify identity').onclick();
+    check(f.display().verified&&f.root.textContent.includes(did+' (verified identity) has joined'),'explicit verification updates label');
+    await f.receive({type:'username-update',username:'New alias'});
+    check(f.display().name===did&&f.display().verified,'alias cannot overwrite disclosed identity');
+    const replacement=f.channel('remote');
+    check(!f.display(replacement).verified&&f.display(replacement).name!==did,'replacement channel does not inherit disclosure');
+ }],
+
+ ['private sharing reports progress, duplicate and failed invitation locally',async check=>{
+    const f=controlFixture();f.handshake(false);
+    await f.receive({type:'username-update',username:'Remote'});
+    const button=f.buttons().find(b=>b.textContent==='Test private sharing');
+    const gate=controlGate();f.behavior.preparePws=()=>gate.promise;
+    const pending=button.onclick();
+    check(f.root.textContent.includes('Preparing private sharing test invitation'),'immediate feedback before readiness');
+    await button.onclick();
+    check(f.root.textContent.includes('already active')&&!f.sent.some(e=>e.packet.type==='pws-share-invite'),'duplicate provides feedback and does not send');
+    gate.resolve(false);await pending;
+    check(f.root.textContent.includes('PWS identity support could not be loaded')&&!f.sent.some(e=>e.packet.type==='pws-share-invite'),'failed readiness reported and no send');
+    delete f.behavior.preparePws;await button.onclick();
+    check(f.root.textContent.includes('Private sharing test invitation sent')&&f.sent.filter(e=>e.packet.type==='pws-share-invite').length===1,'explicit retry succeeds once');
+    check(f.root.scrollTop===f.root.scrollHeight||Math.abs(f.root.scrollHeight-f.root.clientHeight-f.root.scrollTop)<=1,'new status scrolls into view');
+    f.dispose();
+ }],
+ ['blocked recipient dialog reports local feedback without identity read or reply',async check=>{
+    const f=controlFixture();f.handshake(false);
+    const modal=document.createElement('div');modal.id='generic-modal';document.body.appendChild(modal);
+    const count=f.sent.length;
+    try{
+       await f.receive({type:'pws-share-invite',sender:'remote',recipient:'self',invite:'blocked',challenge:'nonce'});
+       check(f.root.textContent.includes('invitation could not be displayed'),'blocked local dialog is explained');
+       check(f.sent.length===count&&!f.identityReads.length&&document.getElementById('generic-modal')===modal,'no automatic reply, identity read or modal replacement');
+    }finally{modal.remove();f.dispose();}
+ }],
+
+ ['PWS grants require separate local actions and exact accepted invitation',async check=>{
+    const sent=[],offers=[],checks=[],opens=[],revokes=[],prompts=[],errors=[];
+    let issued=0,read=0,opened=0,revoke=0,serial=0,active=true;
+    const peer={peer:'remote'},other={peer:'other'},did='did:key:z6Mk'+'A'.repeat(44),signature='A'.repeat(86)+'==';
+    const receipt={capability:{invocationTarget:'https://pws.mooc.ca/space/test/clist-shared/private-test.html',expires:'test'},neighbor:'synthetic'};
+    const controller=createP2pPwsConsentController({
+        current:c=>active&&(c===peer||c===other),local:()=> 'self',id:()=> 'id-'+ ++serial,now:()=>0,timer:()=>1,clearTimer(){},
+        send:(c,p)=>{sent.push({c,p});return true;},prepare:async()=>true,
+        prove:async p=>({...p,did,signature}),verify:async()=>true,
+        grantAccounts:()=>[{}],issueGrant:async()=>{issued++;return receipt;},checkGrant:async()=>{read++;return {allowed:true};},openGrant:async()=>{opened++;},revokeGrant:async()=>{revoke++;}
+    },{prompt:(c,decide)=>{prompts.push(decide);return ()=>{};},notice(){},verified(){},error:e=>errors.push(e),
+        offerGrant:(accounts,did,action)=>{offers.push(action);return ()=>{};},
+        checkGrant:action=>{checks.push(action);return ()=>{};},openGrant:action=>{opens.push(action);return ()=>{};},revokeGrant:(expires,action)=>{revokes.push(action);return ()=>{};}});
+    const invite={type:'pws-share-invite',sender:'remote',recipient:'self',invite:'incoming',challenge:'nonce'};
+    const grant={...invite,type:'pws-share-grant',receipt};
+    await controller.receive(peer,grant);check(!checks.length&&!read,'unsolicited grant has no effect');
+    await controller.receive(peer,invite);await controller.receive(peer,grant);check(!checks.length&&!read,'pending invite cannot deliver grant');
+    await prompts[0](true);await controller.receive(other,grant);await controller.receive(peer,{...grant,challenge:'wrong'});
+    check(!checks.length&&!read,'wrong channel or challenge rejected');
+    await controller.receive(peer,grant);await controller.receive(peer,grant);
+    check(checks.length===1&&!read&&opens.length===1&&!opened,'accepted invite enables check and Open, never automatic read');
+    await opens[0](()=>false);check(!opened,'stale Open does not reach service');
+    await opens[0](()=>true);check(opened===1&&!read,'explicit Open is independent of diagnostics');
+    await checks[0](()=>false);check(!read,'stale UI cannot read');
+    await checks[0](()=>true);check(read===1,'explicit check invokes service');
+    await controller.invite(peer,()=>true);const packet=sent.at(-1).p;
+    await controller.receive(peer,{...packet,type:'pws-share-proof',sender:'remote',recipient:'self',did,signature});
+    check(offers.length===1&&!issued,'verified proof only offers owner action');
+    await offers[0]({},()=>true);
+    check(issued===1&&sent.at(-1).p.type==='pws-share-grant'&&sent.at(-1).c===peer&&revokes.length===1,'local action sends exact grant and offers revocation');
+    await offers[0]({},()=>true);check(issued===1,'duplicate issue blocked');
+    await revokes[0](()=>true);await revokes[0](()=>true);check(revoke===1,'only one explicit revoke');
+    controller.closed(peer);await checks[0](()=>true);await opens[0](()=>true);check(read===1&&opened===1,'closed channel cannot check or open');
+    check(!errors.length,'no unexpected errors');controller.dispose();
+ }],
+
+ ['PWS invitation and proof exchange is consent scoped, replay safe and direct',async check=>{
+  const sent=[],notices=[],verified=[],errors=[],timers=[],pending=[];let now=0,serial=0,reads=0,prepares=0,active=true;
+  const peer={peer:'remote'},other={peer:'other'};
+  const did='did:key:z6Mk'+'A'.repeat(44),sig='A'.repeat(86)+'==';
+  const controller=createP2pPwsConsentController({
+    current:c=>active&&(c===peer||c===other),local:()=> 'self',id:()=> 'nonce-'+ ++serial,now:()=>now,
+    timer:fn=>{timers.push(fn);return timers.length;},clearTimer(){},
+    send:(c,p)=>{sent.push({c,p});return true;},prepare:async()=>{prepares++;return true;},
+    prove:async(p,valid)=>{reads++;return {...p,did,signature:sig};},
+    verify:async(p,valid)=>p.signature===sig&&valid()
+  },{prompt:(c,decide,valid)=>{pending.push({c,decide,valid});return ()=>{};},
+    notice:t=>notices.push(t),verified:d=>verified.push(d),error:e=>errors.push(e)});
+  const invite={type:'pws-share-invite',sender:'remote',recipient:'self',invite:'i',challenge:'n',url:'https://hostile.invalid',did:'secret'};
+  await controller.receive(peer,{...invite,type:'pws-share-proof',did,signature:sig});
+  check(!prepares&&!reads&&!sent.length&&!pending.length,'unsolicited proof ignored');
+  await controller.receive(other,invite);
+  check(!pending.length,'wrong peer cannot invite');
+  await controller.receive(peer,invite);
+  check(pending.length===1&&!prepares&&!reads&&!sent.length,'invitation only prompts; no identity read or load');
+  await pending[0].decide(false);
+  check(sent.length===1&&sent[0].p.type==='pws-share-decline'&&!reads&&!prepares,'decline discloses no DID');
+  await controller.receive(peer,invite);check(pending.length===1,'declined request cannot replay');
+  await controller.receive(peer,{...invite,invite:'i2'});
+  await pending[1].decide(true);
+  check(reads===1&&prepares===1&&sent.at(-1).p.did===did&&sent.at(-1).c===peer,'accept authorizes a proof only to exact peer');
+  check(!('url' in sent.at(-1).p)&&!('token' in sent.at(-1).p),'untrusted extra fields never reflected');
+  await pending[1].decide(true);check(reads===1,'duplicate acceptance cannot disclose again');
+  await controller.invite(peer,()=>true);
+  const out=sent.at(-1).p;
+  check(out.type==='pws-share-invite'&&!out.did&&!out.signature&&reads===1,'sender sends invitation without own identity');
+  const proof={...out,type:'pws-share-proof',sender:'remote',recipient:'self',did,signature:sig};
+  await controller.receive(other,proof);await controller.receive(peer,{...proof,challenge:'wrong'});
+  check(!verified.length,'wrong peer and nonce cannot authorize');
+  await controller.receive(peer,proof);await controller.receive(peer,proof);
+  check(verified.length===1&&verified[0]===did,'exact matching proof verified once');
+  await controller.receive(peer,{...invite,invite:'i3'});
+  now=120001;await pending[2].decide(true);
+  check(reads===1,'expired invitation cannot read identity');
+  timers.at(-1)();await controller.receive(peer,{...invite,invite:'i4'});
+  controller.closed(peer);await pending[3].decide(true);
+  check(reads===1,'closed channel cannot disclose');
+  await controller.receive(peer,{...invite,invite:'i4'});check(pending.length===4,'consumed invitation cannot replay after channel close');
+  controller.dispose();active=false;
+ }],
+ ['chat row initiates a synthetic private invitation for one exact channel',async check=>{
+  const f=controlFixture();f.handshake(false);
+  await f.receive({type:'username-update',username:'Remote'});
+  const button=f.buttons().find(b=>b.textContent==='Test private sharing');
+  check(!!button&&!f.sent.some(e=>e.packet.type==='pws-share-invite'),'no automatic invitation');
+  await button.onclick();
+  const packets=f.sent.filter(e=>e.packet.type==='pws-share-invite');
+  check(packets.length===1&&packets[0].peer==='remote'&&Object.keys(packets[0].packet).sort().join()==='challenge,invite,recipient,sender,type','one direct invitation without document or identity');
+ }],
  ['identity disclosure is explicit and bound to a single direct channel',async check=>{
   const f=controlFixture();
   await f.receive({type:'identity-challenge',sender:'remote',recipient:'self',offer:'unsolicited',challenge:'nonce'});

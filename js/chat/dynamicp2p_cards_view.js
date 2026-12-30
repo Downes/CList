@@ -1,6 +1,6 @@
 // Literal card rendering and callback bindings; no editor/import/collaboration operations.
 function createP2pCardsView(doc = document) {
-    const root = doc.getElementById('chat-messages'), controls = new WeakMap();
+    const root = doc.getElementById('chat-messages'), actionRoot=doc.getElementById('chat-item-actions')||root, controls = new WeakMap();
     const element = (tag, text, className) => { const node = doc.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
     const button = (label, callback) => { const node = element('button', label, 'btn-small btn-interior'); node.type = 'button'; node.onclick = () => callback(node); return node; };
     const link = (text, url, callback) => { const node = element('a', text); node.href = url; node.target = '_blank'; node.rel = 'noopener noreferrer'; node.onclick = event => { event?.preventDefault(); return callback(); }; return node; };
@@ -9,10 +9,10 @@ function createP2pCardsView(doc = document) {
         const card = element('div', undefined, 'chat-share-card'); wrapper.appendChild(card); controls.set(wrapper, []); return { wrapper, card };
     };
     const remember = (row, node) => { controls.get(row).push(node); return node; };
-    const finish = row => { root.appendChild(row); return row; };
+    const finish = row => { actionRoot.appendChild(row); return row; };
     return {
         alive: () => !!root?.isConnected && doc.getElementById('chat-messages') === root,
-        current: row => !!row?.isConnected && row.parentNode === root,
+        current: row => !!row?.isConnected && row.parentNode === actionRoot,
         share(model, actions) {
             const { wrapper, card } = shell(model.isOwn);
             const header = element('div', undefined, 'chat-share-header');
@@ -46,7 +46,20 @@ function createP2pCardsView(doc = document) {
             card.append(element('strong', model.sender), element('span', ' invites you to ' + (model.mode === 'read' ? 'view ' : 'co-edit ')), element('em', model.title));
             const format = {richtext:'Document',slides:'Slides',latex:'LaTeX'}[model.format];
             if (format) card.appendChild(element('span', ' (' + format + ')'));
-            card.appendChild(remember(wrapper, button('Open in CList', actions.open))); return finish(wrapper);
+            const open=remember(wrapper,button(actionRoot===root?'Open in CList':'Accept',actions.open));card.appendChild(open);
+            if(actionRoot!==root&&model.sender!=='You'){
+                const decline=remember(wrapper,button('Decline',()=>wrapper.remove()));card.appendChild(decline);
+                queueMicrotask(()=>{
+                    if(!wrapper.isConnected||doc.getElementById('generic-modal')||doc.getElementById('generic-modal-stacked')||doc.getElementById('password-confirmation-modal'))return;
+                    const body=element('div',undefined,'chat-share-request');
+                    body.append(element('h3','Shared document'),element('p',model.sender+' invites you to '+(model.mode==='read'?'view ':'edit ')+model.title+'.'));
+                    const choose=action=>{const modal=doc.getElementById('generic-modal');if(!modal?.contains(body)||!wrapper.isConnected)return;modal.remove();action.click();};
+                    body.append(button('Accept',()=>choose(open)),button('Decline',()=>choose(decline)));
+                    showModal(body,{hideDefaultClose:true});
+                    const modal=doc.getElementById('generic-modal');modal?.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();choose(decline);}});
+                });
+            }
+            return finish(wrapper);
         },
         busy(row, value) { for (const node of controls.get(row) || []) if (node.tagName.toLowerCase() === 'button') node.disabled = value; },
         error(row, error) { showServiceError(row || root, 'Chat action failed', error.message || String(error)); },

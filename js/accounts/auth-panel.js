@@ -72,7 +72,7 @@ function authPanelController(){
     const root=document.getElementById('authModal');
     if(!_authPanelController||_authPanelController.root!==root)_authPanelController=createAuthPanel(root,{
         root:()=>document.getElementById('authModal'),server:()=>window.CList.config.flaskSiteUrl,localUrl:window.CList.LOCAL_KVSTORE_URL,
-        persist:url=>localStorage.setItem(window.CList.keys.KVSTORE_URL,url),select:url=>{window.CList.config.flaskSiteUrl=url;},
+        persist:url=>{localStorage.setItem(window.CList.keys.KVSTORE_URL,url);sessionStorage.setItem(window.CList.keys.KVSTORE_URL,url);},select:url=>{window.CList.config.flaskSiteUrl=url;},
         changed(){if(window.CList.state.publishing)window.CList.state.publishing.selectedAccountKeys=[];if(typeof invalidateReader==='function')invalidateReader();},
         status:message=>{if(typeof showStatusMessage==='function')showStatusMessage(message);else{const host=document.getElementById('startup-tools-status');if(host)host.textContent=message;}},beforeOpen(){if(typeof endTour==='function')endTour();}
     });

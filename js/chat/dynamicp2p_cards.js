@@ -91,7 +91,7 @@ function getP2pCards() {
             current: guard, username: () => myUsername, escape: escapeHtml, now: () => new Date().toISOString(),
             localTitle: id => typeof localPartOf === 'function' ? localPartOf(id) : id,
             state: state => { if (_p2pCards === controller) window.CList.state.chatCards = state; },
-            relay: packet => { if (chatBc) chatBc.postMessage(packet); }, open: url => openInBrowser(url),
+            relay: packet => { if (chatBc) chatBc.postMessage(packet); }, open: url => openInBrowser(url, undefined, {isolated:true}),
             import: (items, anchor) => { if (typeof window.importCollectionFromChat !== 'function') throw Error('Collection import not available.'); return window.importCollectionFromChat(items, anchor); },
             invite: (invite, current) => { if (typeof window.openCollabInvite !== 'function') throw Error('Collab editor not available.'); return window.openCollabInvite(invite, current); },
             editor: () => ({ id: currentEditor, generation: window.CList.state.editorSwitching?.id, handler: editorHandlers[currentEditor] }),

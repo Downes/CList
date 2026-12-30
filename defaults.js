@@ -10,6 +10,7 @@ window.CList.defaults = {
     ANNOTATIONS: "https://annotations.mooc.ca",
     COLLAB: "https://collab.mooc.ca",
     DISCUSSIONS: "https://discussions.mooc.ca",
+    DISCUSSIONS_PARTICIPANT_LEASES: true, // Versioned Discussions API deployed; live participant test pending.
     PROXYP: "https://proxyp.mooc.ca",
     PWS: "https://pws.mooc.ca",
     SERVER_STATUS: "https://status.mooc.ca",

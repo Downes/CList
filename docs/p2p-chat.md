@@ -104,7 +104,7 @@ Two paths — outbound (you join) and inbound (someone joins you).
 | `err.type`            | Response                                           |
 |-----------------------|----------------------------------------------------|
 | `disconnected`        | Logs message, calls `peer.reconnect()`             |
-| `peer-unavailable`    | Logs "peer no longer available"                    |
+| `peer-unavailable`    | Cancels the matching unopened outgoing admission and reports failure; other channels are preserved. |
 | `browser-incompatible`| `showStatusMessage()` with browser upgrade advice  |
 | anything else         | Logs `(err.type): err.message`                     |
 
@@ -217,3 +217,97 @@ Each peer connects directly to every other peer. Past 8–10, this becomes heavy
 **6. No ownership on `endDiscussion()`**
 
 Any authenticated user can DELETE any discussion by name. Server-side ownership tracking would prevent accidental or malicious termination.
+
+
+### Discussion directory availability — 2026-12-29
+
+A directory listing must represent a joinable discussion, not simply a recently
+refreshed name. An admitted participant remains in the discussion independently
+of the original creator. Each participant's heartbeat must keep only its own
+join endpoint eligible; leaving ends that participant's heartbeat, and the
+room disappears when the last participant leaves (or its lease expires).
+
+The current server refreshes a room's timestamp by name while retaining the
+original PeerID. This is not sufficient: a remaining participant can keep a
+departed host's PeerID advertised. The next directory revision needs independent
+participant leases and a join target selected from currently leased participants.
+Registration must be bound to the specific admitted peer, not an unchecked
+claim to an arbitrary room name; it must not disclose public CList identity
+without separate local consent. A locally confirmed departure removes just
+that participant. Abrupt failure is bounded by a short lease expiry, and a
+signaling-confirmed unavailable target is suppressed immediately. No automatic
+WebRTC invitations or peer probing just to populate the list.
+
+The CList UI now excludes expired timestamped listings and targets confirmed
+unavailable in the current directory session. This is defensive filtering, not
+a substitute for the server revision. A guest's local Leave does not issue a
+directory DELETE. The deployed single-target directory is still unchanged.
+
+### Participant-leased directory server candidate
+
+The independent SQLite-backed server protocol is staged in
+docs/ai/2026-12-29-1347-discussions.mooc.ca-participant-leases-server.patch. It supports per-participant 30-second
+heartbeats with a 90-second lease and one-use admission tickets. The original
+creator need not remain connected. The last explicit departure removes the
+room; abrupt disconnects expire within the lease window. The server lists only
+leased participants, not private credentials or account identities. This is
+not proof of live signaling reachability, so CList must still suppress failed
+targets and allow explicit retries without probing peers automatically.
+The legacy server endpoints remain unchanged. Client integration, HTTP tests
+and deployment remain pending.
+
+### Client integration (staged)
+
+The client now supports clist-p2p-leases-v1 behind
+defaults.DISCUSSIONS_PARTICIPANT_LEASES (false pending server deployment).
+No startup script group was added. The explicitly selected directory provides
+the room and candidate PeerID; the joiner retains the exact captured service
+and session privately. The accepting peer issues a room/peer-bound ticket only
+after the admission handshake and local acceptance. The joiner redeems only
+for the original selected room, with its own random lease. A peer-supplied
+URL is never used for authentication. A participant heartbeats every 30 seconds;
+explicit Leave releases its own lease. Signaling disconnect stops heartbeat,
+reconnect resumes only an owned unexpired membership. The visible idle
+directory refreshes every 15 seconds; an unavailable target is suppressed,
+and any alternative requires another explicit Join. There is no autonomous mesh
+connection or identity exchange. A lease provides recent presence, not proof
+of reachability at every instant. The legacy protocol remains selected until
+the new server is confirmed. HTTP integration and live three-client testing
+are required before enabling the deployment.
+
+### Hosted deployment reported and client enabled (2026-12-29)
+
+Claude's server deployment report, supplied by Stephen, confirms the hosted
+versioned API and 19 container tests, legacy route compatibility, auth,
+CORS and persistent SQLite. The live server is initially empty; no live test
+rooms have been created. A shared 20-room limit per external kvstore issuer
+was added upstream; the client handles its 429 as a normal rejected create.
+The local flag is now true; a selected custom Discussions server must also
+support the versioned API while this flag is enabled. Three-client and
+abrupt-disconnect verification remain pending.
+
+### 2026-12-29 - Live three-client Discussions test (agent-run, user authorized)
+
+PASS: three independently signed-in CList clients (downes, louielouie,
+louielouie2) in the in-app browser, all using the deployed participant-leased
+directory. A created a private disposable room, B joined with A's explicit
+acceptance, A left, C joined the same room via B with B's explicit acceptance,
+B left, and C left. The surviving room remained listed after each intermediate
+departure; after the final departure all three directories showed no rooms.
+No public identity disclosure or document sharing was selected. No test room
+remains. Initial Create before PeerID assignment showed the expected validation
+message; after signaling was ready the same Create succeeded. Abrupt final
+disconnect/90-second lease expiry was not separately live-tested in this run
+(covered by the isolated server tests).
+
+### 2026-12-29 - Abrupt final disconnect (live, agent-run)
+
+PASS: a signed-in client created a private disposable discussion. A second
+client confirmed the listing, then the creator's only tab was closed without
+clicking Leave Discussion. The room remained listed at 0, 23, 42, 61 and 80
+seconds after close. At approximately 100 seconds the observing client's
+directory automatically showed no discussions (within the 90-second lease
+plus 15-second refresh window). A separate signed-in client's fresh directory
+also confirmed the room was absent. No identity or content shared; no test
+room remains. Both explicit final departure and abrupt final disconnect have
+now passed live verification.

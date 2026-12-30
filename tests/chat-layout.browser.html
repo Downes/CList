@@ -6,11 +6,12 @@
 <p>Actual CList markup and styles inside simulated desktop and mobile viewports. No chat connections, accounts or remote requests.</p>
 <pre id="result">Checking...</pre>
 <div id="frames"></div>
+<script src="../js/chat/dynamicp2p_discussions_view.js?v=2026-12-29.8"></script>
 <script>
 (async()=>{
     let checks=0;
     const check=(condition,label)=>{if(!condition)throw Error(label);checks++;};
-    const response=await fetch('../index.html?v=2026-12-21.5');
+    const response=await fetch('../index.html?v=2026-12-29.8');
     if(!response.ok)throw Error('Could not load local chat markup');
     const html=await response.text(), template=document.createElement('template');
     template.innerHTML=html.slice(html.indexOf('<!-- Chat -->'),html.indexOf('<div id="left-content"'));
@@ -22,7 +23,7 @@
         const loaded=new Promise(resolve=>frame.onload=resolve);
         frame.srcdoc='<link rel="stylesheet" href="../css/shell.css?v=2026-12-21.3">'+
             '<link rel="stylesheet" href="../css/interface.css?v=2026-12-21.2">'+
-            '<link rel="stylesheet" href="../css/reader.css?v=2026-12-21.4">'+
+            '<link rel="stylesheet" href="../css/reader.css?v=2026-12-29.8">'+
             '<style>body{display:block}#fixture{position:absolute;inset:0;overflow:hidden}</style>'+
             '<div id="fixture">'+chat.outerHTML+'</div>';
         document.getElementById('frames').appendChild(frame);await loaded;
@@ -34,24 +35,35 @@
         const actions=pane.querySelector('.chat-discussion-actions'), checkbox=get('discussionPublicCheckbox');
         const aliasButton=alias.parentNode.querySelector('button');
         check(rect(get('discussionListDiv')).height===0&&rect(get('chat-discussion-status')).height===0,'Empty list/status reserve no height');
-        check(rect(messages).top-rect(actions).bottom<=5,'History immediately below buttons');
-        check(rect(actions).top-rect(name).bottom<=5,'Discussion field and buttons closely spaced');
-        check(near(rect(alias).height,rect(aliasButton).height)&&near(rect(name).height,rect(get('advertiseDiscussionButton')).height),'Single-line inputs match compact buttons');
+        check(rect(messages).height===0&&rect(composer).height===0&&rect(alias).height===0,'Transcript and composer hidden before admission');
+        const list=get('discussion-list');
+        const directory=createP2pDiscussionsView(doc);directory.show(Array.from({length:30},(_,i)=>({name:'Test'+i,peerId:'peer'+i})),()=>{});
+        const first=list.firstElementChild,joinButton=first.querySelector('button'),identityChoice=first.querySelector('label');
+        check(near(rect(joinButton).top+rect(joinButton).height/2,rect(identityChoice).top+rect(identityChoice).height/2)&&identityChoice.textContent.trim()==='share identity','Discussion and identity checkbox share one compact line');
+        check(get('discussionListDiv').clientHeight>pane.clientHeight*.5,'Directory fills available pane before admission');
+        check(get('discussionListDiv').scrollHeight>get('discussionListDiv').clientHeight,'Long directory scrolls');
+        check(pane.scrollHeight<=pane.clientHeight+1,'Directory cannot overflow pane');
+        directory.dispose();list.replaceChildren();
+        pane.classList.add('chat-in-discussion');get('discussion-button-div').style.display='none';get('end-discussion-div').style.display='block';get('discussionListDiv').style.display='none';
+        get('chat-current-discussion').hidden=false;get('chat-current-discussion').textContent='Current discussion: Test6';
+        check(rect(messages).height>0&&visible(composer,pane),'Admitted chat shows transcript and composer');
+        check(rect(get('discussionListDiv')).height===0,'Directory hidden during chat');
+        check(pane.querySelectorAll('#chat-share-document').length===1&&!pane.querySelector('#startDocButton'),'One sharing action and no separate Start document');
+
+        check(near(rect(alias).height,rect(aliasButton).height),'Single-line inputs match compact buttons');
         check(near(rect(send).top,rect(composer).top),'Send top aligns with textarea');
-        check(near(rect(name).left,rect(messages).left)&&near(rect(alias).left,rect(messages).left)&&near(rect(composer).left,rect(messages).left)&&near(rect(checkbox).left,rect(messages).left),'Left borders align');
-        check(near(rect(name).right,rect(messages).right)&&near(rect(aliasButton).right,rect(messages).right)&&near(rect(send).right,rect(messages).right),'Right borders align');
-        const label=checkbox.parentNode;
-        check(near(rect(checkbox).top+rect(checkbox).height/2,rect(label).top+rect(label).height/2)&&near(rect(label).top+rect(label).height/2,rect(get('advertiseDiscussionButton')).top+rect(get('advertiseDiscussionButton')).height/2),'Checkbox is vertically centered');
+        check(near(rect(alias).left,rect(messages).left)&&near(rect(composer).left,rect(messages).left),'Left borders align');
+        check(near(rect(aliasButton).right,rect(messages).right)&&near(rect(send).right,rect(messages).right),'Right borders align');
+
         check(Array.from(pane.querySelectorAll('.btn-small')).every(button=>button.classList.contains('btn-interior')),'All text actions use interior styling');
         for(let i=0;i<50;i++){const p=doc.createElement('p');p.textContent='Synthetic message '+i;messages.appendChild(p);}
         check(pane.scrollHeight<=pane.clientHeight+1,'Chat pane must not overflow at '+width);
-        check(visible(composer,pane)&&visible(get('sendButton'),pane)&&visible(get('chat-advanced-button'),pane),'Controls remain visible at '+width);
+        check(visible(composer,pane)&&visible(get('sendButton'),pane)&&visible(get('chat-active-advanced'),pane),'Controls remain visible at '+width);
         check(messages.clientHeight>0&&messages.scrollHeight>messages.clientHeight,'History has its own scroll area at '+width);
         const lineHeight=parseFloat(frame.contentWindow.getComputedStyle(composer).lineHeight);
         check(composer.tagName==='TEXTAREA'&&composer.rows===5&&composer.clientHeight>=lineHeight*4,'Five-line message composer at '+width);
-        const list=get('discussion-list');
-        for(let i=0;i<20;i++){const row=doc.createElement('li');row.textContent='Synthetic discussion '+i;list.appendChild(row);}
-        check(visible(composer,pane)&&pane.scrollHeight<=pane.clientHeight+1,'Long discussion list cannot push composer offscreen at '+width);
+        pane.classList.remove('chat-in-discussion');get('discussion-button-div').style.display='block';get('end-discussion-div').style.display='none';get('discussionListDiv').style.display='block';get('chat-current-discussion').hidden=true;
+        check(rect(messages).height===0&&rect(composer).height===0,'Leaving hides chat controls again');
         // Same small modal shell and real Advanced form; no Peer transport.
         const modal=doc.createElement('div'),surface=doc.createElement('div'),advanced=get('chat-advanced');
         modal.id='generic-modal';surface.id='modal-content';advanced.hidden=false;

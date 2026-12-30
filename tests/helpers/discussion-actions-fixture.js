@@ -38,7 +38,7 @@ function discussionActionFixture(bridge = false) {
         } }; channels[id] = channel; return channel;
     };
     if (bridge) {
-        activeDiscussionName = null;
+        activeDiscussionName = null;_p2pGuestDiscussion=false;
         Object.assign(globalThis, { fetch: fetchMock, getSiteSpecificCookie: (_url, key) => key === window.CList.keys.USERNAME ? 'tester' : source,
             ensureP2pSession: () => session, startHeartbeat: () => events.push('start'), stopHeartbeat: () => events.push('stop'),
             appendMessage: text => events.push(text), refreshDiscussions: async () => { events.push('refresh'); if (behavior.refresh) await behavior.refresh(); } });
@@ -69,6 +69,12 @@ function discussionActionFixture(bridge = false) {
     previousDiscussionActions = f; return f;
 }
 const discussionActionCases = [
+ ['guest leaves locally without deleting the room or stopping other clients',async check=>{
+    const f=discussionActionFixture(true);f.setActive('Original');_p2pGuestDiscussion=true;
+    const channel=f.addChannel('host');const result=await f.begin('leave');
+    check(result?.phase==='complete'&&f.writes().length===0,'guest leave does not DELETE the room');
+    check(channel.count===1&&f.events.includes('stop')&&f.active()===null&&!_p2pGuestDiscussion,'guest closes its own connection and heartbeat');
+ }],
  ['idle status has no empty message box',async check=>{
  const f=discussionActionFixture(),view=createP2pDiscussionActionView();
  view.render({phase:'idle',message:''},{});
@@ -188,7 +194,7 @@ const discussionActionCases = [
         check(f.state().phase === 'effects-error' && f.active() === null, 'refresh failure retains accepted cleanup receipt');
         delete f.behavior.refresh; await f.button('Retry local updates').onclick();
         check(f.writes().length === 1 && a.count === 1 && b.count === 1 && f.active() === null, 'remaining local cleanup only');
-        check(f.events.filter(event => String(event).startsWith('Left discussion:')).length === 1 && !document.body.classList.contains('chat-active'), 'one notice and deterministic inactive view');
+        check(f.events.filter(event => String(event).startsWith('Left discussion:')).length === 0 && !document.body.classList.contains('chat-active'), 'no redundant notice and deterministic inactive view');
     }],
     ['uncertain Leave pauses its heartbeat without closing channels or reissuing DELETE', async check => {
         const f = discussionActionFixture(true), channel = f.addChannel('remote'); f.setActive('Original');

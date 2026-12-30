@@ -285,6 +285,444 @@ private sharing and KV/sync remain separate. User confirmed combined hosted
 PWS/Mastodon publication worked perfectly on 2026-12-21; precise editor
 format and live Republish were not separately reported.
 
+### C03 - consent-based private content sharing (design agreed 2026-12-22)
+
+Implement one-to-one, read-only sharing first, independently of public
+publication and KV synchronization. Design the sharing service around a
+resource and a set of independently authorized recipients, initially of size
+one. A future group will be a list of DIDs, not itself an authorization or
+capability. No group-specific implementation, group directory, membership
+management, or automatic membership-to-permission mapping is in C03 scope.
+
+**Separation of concerns.** Chat is one means of exchanging an invitation,
+consent and a recipient's PWS identity. Keep that consent workflow separate
+from the PWS resource and grant service, so other explicitly authorized
+workflows can supply recipients in the future. A public CList DID is not a
+PWS DID, and knowledge of the former does not authorize disclosure of the
+latter. There is no centralized PWS identity directory. A recipient need not
+own a Space merely to receive access.
+
+**Grant model.** Store one resource, with independently managed records for
+each recipient: resource identifier, recipient PWS DID, allowed actions,
+expiration, capability identifier and revocation status. The records must
+remain subject to the owner's local authorization and private storage
+boundary; neither an incoming message nor a group membership claim grants
+authority. Multiple recipients may share the resource without creating
+multiple document copies. Policies for additions/removals from future groups,
+retroactive access and key distribution remain open.
+
+**Initial workflow.** Stephen explicitly chooses a document and a directly
+connected peer. Send an invitation containing only the necessary metadata,
+not the document or PWS identity. Alice explicitly accepts or declines.
+Acceptance permits disclosure of her dedicated PWS DID to Stephen for this
+particular invitation, using a fresh, recipient- and invitation-bound proof
+of key possession. No automatic disclosure, key generation, profile
+resolution, external request, or content upload based on a peer message.
+Stephen can then explicitly authorize storage and a scoped grant. Alice
+explicitly opens the resource using her own PWS signer and the grant. Either
+party may decline; stale sessions, replayed requests or proofs and changed
+accounts fail closed.
+
+**Implementation stages and validation gates:**
+
+1. Consent-only invitation and identity exchange over the existing guarded
+   direct peer channel. No PWS storage writes or capability creation yet.
+   Test accept/decline, malformed and unsolicited packets, replay, wrong
+   recipients, expired invitations, session changes and proof validation.
+2. Private native content storage in a dedicated `clist-shared` collection,
+   separate from `clist-published` and any private KV collection. Never make
+   an existing private collection public. Use synthetic content initially.
+3. Scope delegated GET capability to one exact resource and one recipient
+   DID; verify actual expiration and revocation against the hosted server.
+   No implicit write authority, parent collection access or public policy.
+4. Explicit Open in the CList reader; constrain signing and requests to the
+   validated resource and provider, and render untrusted content without
+   executing scripts or automatically loading external resources.
+5. Owner sharing management: inspect recipient grants and revoke individually.
+   Revoking one authorization must not revoke other recipients' grants or
+   claim to erase copies already obtained.
+6. Client-side encryption and explicit per-recipient key distribution before
+   treating the feature as end-to-end confidential. Until then, access
+   control does not hide the document from its storage server. Do not use
+   real confidential documents in the unencrypted pilot.
+
+All new PWS service JavaScript belongs under `js/services/pws/` and must be
+loaded only through the appropriate existing on-demand feature boundary;
+chat transport and consent interaction remain in their existing chat layers.
+Keep the generic resource/grant service independent of any chat or future
+group UI. Existing public publishing and KV infrastructure are unchanged.
+
+#### C03.1 - consent-only pilot (2026-12-22)
+
+The synthetic Test private sharing action is on the admitted peer row. It sends
+only a fresh invitation ID and challenge to the exact channel; the recipient
+accepts or declines in an owned modal. The existing dedicated identity is read
+and signs only after acceptance; no new identity is provisioned. Verification
+decodes the Ed25519 public key from the DID locally, with no profile lookup.
+The scoped proof is transient: no document selection, storage, grant, or
+persistent recipient directory is implemented yet. Both endpoints must update
+their clients. Incoming requests are bounded and expire; consumed invitation
+IDs are retained for the lifetime of that session, including channel replacement.
+Test with synthetic invitations only. See the testing guides for browser gates.
+
+User confirmed C03.1 browser checks (50 controls, 82 sessions) and live
+decline/accept with a verified PWS DID on 2026-12-22.
+
+#### C03.2 - private synthetic storage pilot (2026-12-22)
+
+The explicit Test private storage account action loads the independent
+`pws-private-storage` group on demand. It uses the saved connected Space
+and existing dedicated signer, verifies discovery and controller, checks
+the inherited Space policy and the Collection policy, creates only
+`clist-shared/` if missing, and conditionally writes a fresh synthetic native
+HTML resource. It never modifies policy, grants access, or reads the editor.
+The pinned server uses signed HTTP 404 to mask policy absence and denial,
+so that check is not conclusive proof of absence. The pilot also checks
+anonymous Collection and resource denial and confirms exact owner-read
+content and type. Changes by other actors are not atomically excluded;
+no assertion is made that no prior Space-wide capability exists. The
+resource is not encrypted and remains on the server, even if verification
+subsequently fails. Report the exact URL and do not automatically retry.
+No general document upload or grant management until later stages.
+
+User confirmed the hosted C03.2 synthetic write, exact owner read and
+anonymous denial on 2026-12-22.
+
+#### C03.3 - explicitly delegated synthetic access pilot (2026-12-22)
+
+After an accepted, verified C03.1 invitation, the owner selects a connected
+hosted Space and explicitly confirms creation of two fresh synthetic
+resources. The recipient must have a distinct existing PWS identity.
+A signed eddsa-jcs-2022 capability permits only GET on one exact resource
+for five minutes; the neighbor is exclusively a negative test target.
+No credentials, main CList DID or key material accompany the grant.
+The receiving client stores the grant transiently in the accepted channel
+record and performs no HTTP or loading on receipt. A separate Check delegated
+access action verifies the capability proof offline, then signs requests only
+to the configured hosted pilot. It checks root denial, exact synthetic HTML,
+neighbor/collection denial and conditional PUT denial (never overwrite).
+Content is compared as text, never rendered. Revocation is an explicit
+owner operation against the exact capability ID; the recipient must manually
+recheck. No automatic retries, polling, public policy, persistent grants,
+directory, real documents or group implementation. Session closure loses
+the pilot controls; expiry still limits authorization. The server verifier
+may allow clock skew, so test expiration beyond five minutes plus its
+five-minute grace. A 404 is evidence of denial, not proof of the specific
+cause; compare before and after the explicit revoke or expiry. Synthetic
+resources remain unencrypted on the hosted server.
+
+User-reported hosted C03.3 live checks on 2026-12-22: distinct identities,
+verified recipient, exact delegated read PASS, root/neighbor/collection/write
+denied, explicit owner revocation PASS and recipient recheck HTTP 404. An
+earlier same-account attempt correctly refused self-delegation. Natural
+expiration without revocation also passed on a fresh grant expiring at
+15:38 UTC; recipient reported denied read after waiting. Exact recheck time
+was not reported. All planned C03.3 hosted live checks are now passed.
+
+#### C03.4 - explicit Open in the reader (2026-12-22)
+
+Once a matching accepted invitation delivers a grant, a separate Open test
+document button is presented beside the diagnostic Check delegated access
+action. Open confirms with the local recipient and captures the reader
+generation before any asynchronous work. It uses the existing action-only
+pws-delegation group and current service/account/session guards. The service
+revalidates the grant offline, checks local expiration and invokes only one
+signed GET at its exact hosted resource (no root, neighbor, list or write
+diagnostics). Response length, native media type and exact synthetic bytes
+must match; the service projects the verified heading and paragraph to
+plain text. The reader displays text nodes only, not arbitrary HTML, remote
+images, links, scripts, external requests or regular feed actions. Replaced
+reader generations cannot receive late content, and reader invalidation
+removes the owned article. A later Open after revocation/expiration displays
+denial instead of a previously displayed document; already read content
+cannot be recalled. Existing test-only storage restriction remains; no
+actual confidential content, real document selection or generalized HTML
+renderer is introduced before the encryption design is agreed and tested.
+
+User-reported hosted C03.4 live checks on 2026-12-22 passed: recipient
+Open displayed the exact synthetic heading and paragraph in the Read pane;
+the follow-up Open displayed delegation denial rather than prior content.
+The displayed denial does not distinguish revocation from expiration.
+
+#### C03.5 - persistent owner grant management (2026-12-22)
+
+Before a synthetic grant is sent, the owner saves its signed capability as
+an encrypted, add-if-absent KV record and confirms the saved ciphertext.
+The existing dedicated identity and current unlocked account are required.
+Opaque grant UUIDs identify reserved records; recipient DID, resource URL
+and capability are encrypted with the existing account encryption key.
+These records are not service accounts, a directory, or a group model.
+
+Manage Accounts > connected hosted PWS Space > Manage sharing grants
+explicitly loads the delegation group and reads the current account's
+encrypted records. It verifies the signed scope and lists only grants for
+the selected Space, without contacting PWS or a peer. Saved grants are
+not claimed to have been delivered. Local expiration is not a server
+denial check. Revocation is a separate confirmed action on the exact
+grant: an add-if-absent attempt marker is persisted before the signed
+POST, and a confirmation marker is persisted only after HTTP 204.
+A lost or unconfirmed response is not retried automatically. The history
+survives closure of the chat; recipient grant controls remain transient.
+Existing pre-C03.5 grants are not reconstructed, new grants are synthetic
+and unencrypted on PWS, and revocation does not erase copies already read.
+User-reported hosted live test on 2026-12-22: recipient access remained
+denied after owner refresh, and the reopened grant list still reported
+Revocation confirmed. Persistent revocation and grant history passed.
+
+#### C03.6 - encrypted one-to-one text document pilot (2026-12-22)
+
+A separate Share document action sends an encrypted-sharing invitation with
+no resource URL, filename, or content. On explicit acceptance the recipient
+creates a transient nonextractable P-256 ECDH private key and signs the public
+point with their dedicated PWS identity, binding it to sender, recipient,
+invitation and challenge. The sender verifies the proof before displaying a
+Space/file chooser. The sender selects a local UTF-8 .txt file and explicitly
+confirms its name, recipient DID and hosted destination. The document limit is
+256 KiB including its serialized title and text. No editor content or account
+credentials are automatically read from a peer request.
+
+A fresh random AES-256-GCM content key encrypts the document (including its
+filename) with a random 96-bit IV and authenticated document URL and owner.
+A distinct ephemeral sender P-256 key and the accepted recipient public point
+derive a wrapping key via ECDH and HKDF-SHA-256 with a random salt and
+grant-specific authenticated context. Only the wrapped content key, public
+points, salt, wrapping IV, ciphertext digest and signed capability/receipt
+are sent through the accepted chat. The owner signs the receipt; the
+recipient verifies both signatures and its own exchange key before any HTTP.
+The durable owner grant record encrypts the content key and receipt with the
+existing account encryption key and confirms persistence before uploading the
+JSON ciphertext envelope. PWS sees no plaintext document or raw content key.
+The document context is independent of recipient, and key wrapping is
+per-recipient; no groups or central directory are implemented.
+
+Explicit Open document invokes the five-minute exact-resource GET capability,
+bounds the JSON response and checks the signed digest before decrypting and
+displaying title/text as literal text in the owned reader. It does not render
+active markup, use external URLs or auto-fetch. The sender can revoke the
+same capability in chat or in Manage sharing grants. Revocation and expiration
+deny future authorized fetches; neither can recall content or keys already
+received. At this stage recipient exchange keys/grant controls were transient, and closing
+the chat or refreshing the recipient lost them. Owner key recovery metadata
+was retained, but no separate owner decrypt/re-share interface existed. New documents and failed/expired grants can remain on the PWS
+server and in the encrypted owner account history. No automatic retry.
+
+This is a CList-defined encrypted JSON envelope stored using ordinary PWS
+resources, not an implementation of the PWS Encrypted Collections profile.
+PWS observes resource addresses, sizes, timing and authorization metadata.
+The crypto construction uses browser-native WebCrypto operations; no new
+third-party cryptographic dependency is introduced. A compromised client can
+still disclose content or keys. User-reported hosted live test PASS on
+2026-12-22: invitation acceptance, encrypted file sharing, recipient Open
+and post-revocation denial all completed successfully. Separate browser
+fixture results were not reported. This is not an independent security audit.
+
+#### C03.7 - persistent shared document access (2026-12-22)
+
+Manage Accounts > Shared documents loads an account-scoped, demand-loaded
+library of encrypted owner and explicitly saved recipient records. An owner
+can reopen an encrypted resource using their own PWS identity even after the
+recipient grant expires or is revoked. A recipient can explicitly Save access
+in chat before expiry; this stores the verified receipt and unwrapped content
+key encrypted under their account key, without downloading the document or
+saving the ephemeral exchange private key. The recipient record uses its own
+random local UUID, not the shared capability UUID; the account provider can
+still observe record kinds, sizes and timing. Repeated sequential saves reuse
+the existing matching record. Concurrent saves on different clients could
+create duplicate local records.
+
+The library lists without contacting PWS. Each Open is a separate local
+action, checks recipient expiry and invokes the original signed GET grant
+(or owner authorization), verifies the signed ciphertext digest, decrypts
+and renders literal text in the Read pane. No persistent plaintext document
+cache is introduced. The recipient grant remains five minutes; saving it
+does not extend access. Owner Revoke uses the durable revocation path, with
+a connected saved Space required; recipient Forget removes only the local
+encrypted access record and cannot recall prior copies. Owners have filename
+metadata for newly issued grants; recipients who save before opening see a
+short document ID instead. Older owner records without a title also use a
+short ID. No re-sharing, owner deletion, groups, or central identity directory
+is introduced. Hosted live verification remains pending.
+
+#### C03.8 - one immutable encrypted document, independent recipients (2026-12-22)
+
+After the existing consent invitation and proof verification, the sender can
+upload a new text file or explicitly choose a saved owned document in the
+selected connected Space. The saved-source chooser is demand-loaded only
+on the sender's local button action; it reads account records without PWS
+requests or disclosing the list to a peer. The list deduplicates by resource
+URL; a received grant is never a source for sharing. The sender confirms
+the exact document, recipient, Space and selected grant duration. The
+pilot offers five minutes (default/test), one hour or 24 hours for encrypted
+documents; unencrypted synthetic diagnostics remain five minutes. Both
+clients must run the revised grant validator for longer durations.
+
+For existing resources the service revalidates the signed owner record,
+saved connected Space, default-policy checks and anonymous denial, then
+reads the original encrypted envelope using owner authorization and verifies
+the signed digest and content key. It creates a new independent exact GET
+capability, wraps the same document key for the new recipient's accepted
+ephemeral public key, and signs a new receipt bound to its grant, expiry,
+recipient and digest. The encrypted owner grant record is confirmed before
+delivery. No second resource PUT, overwrite, policy change, or automatic
+retry. A revoked or expired previous recipient grant does not prevent the
+owner authorizing a new recipient. Each grant remains individually visible
+and revocable, including multiple grants for the same identity. Recipient
+Save access and Open use the original grant lifetime; save does not renew it.
+Revocation cannot recall previously received ciphertext/plaintext or keys.
+A shared content key is inherent in the single immutable ciphertext design;
+separate key wrapping does not protect against deliberate recipient copying.
+No group implementation or directory is added. The longer grant durations
+and independent revocation on the hosted service remain live-test gates.
+
+#### C03.9 - private storage from the Text editor (2026-12-22)
+
+The existing Save panel offers Save to PWS (private) only for the Text
+editor, a signed-in user, an enabled PWS service and a connected hosted
+Space. The explicit chooser confirms title, Space and a new immutable
+copy; the editor API supplies plain text, not HTML, native files or
+separate references. No editor state or account credentials are sent to a
+peer, and no grant is created. Normal local and other Save destinations
+are unchanged. The lightweight saver registration is in the existing
+PWS account group; document crypto/storage remains action-demand-loaded.
+
+New private documents use the same encrypted resource format and
+URL/owner-key authenticated context as C03.6. A separate owner-signed
+descriptor binds record UUID, resource URL, owner key ID and ciphertext
+digest; a random content key and descriptor are encrypted into an owner
+document record before the conditional PUT. A separate stored marker is
+confirmed after owner readback, anonymous denial and policy checks. An
+unconfirmed outcome is visible in the library, not automatically retried,
+and cannot be selected for sharing; the owner may explicitly attempt Open
+to inspect it. No automatic recovery or deletion is introduced. Existing
+chat-created documents and grant records remain compatible.
+
+Manage Accounts > PWS documents (formerly Shared documents) lists
+owner-only private records as well as individual issued and received
+grants. Owners can explicitly open the text in the Read pane without
+any grant. When sharing in chat, Choose saved document includes confirmed
+private documents in the selected Space; its independently signed grant
+and key-wrapping receipt reference the same immutable ciphertext.
+The private ownership record remains available after grant revocation.
+No overwrite/update, separate reference storage, native rich formats,
+group functionality, or centralized directory is included in this pilot.
+Hosted verification remains pending.
+
+#### C03.10 - normal Save, Read and Chat workflow (2026-12-28)
+
+Supersedes the pilot interfaces in C03.7-C03.9. Save lists each connected
+hosted PWS account by its configured title, captures that specific Space,
+and uses the editor title (asks only if blank). Save remains an immutable
+private text document write without a grant. The standard Read menu lists
+connected hosted PWS accounts by name, including legacy accounts with
+empty permission strings via trusted catalog eligibility. Read shows one
+row per CList-managed encrypted document using the encrypted account
+index, not a general-purpose listing of all native PWS resources. Expand
+explicitly fetches, verifies and decrypts literal text. Manage sharing
+permissions on the document; individual grants can be revoked without
+deleting the resource. The former Manage Accounts > PWS documents
+interface is removed.
+
+Chat has one PWS Share document action for a direct peer. The sender
+selects a named account, an existing owned document and access duration
+(default one hour; five minutes and 24 hours selectable) in a small modal
+before sending the invitation. No document identifier, title, URL or
+identity is in the invitation. Explicit recipient acceptance authorizes
+the invitation-bound identity proof and saving one verified recipient
+access record; the sender automatically creates the independently
+scoped read grant for the captured resource only after proof verification.
+The grant may carry the sender's bounded display-only title after consent;
+it is not an authorization field or authenticated content metadata.
+The actual document title is verified with the document on Open.
+No content fetch or upload is triggered by the invitation or by saving
+access. Recipient Open is explicit; Read > Shared with me lists saved
+receipts and keys under the recipient's encrypted account data without
+requiring the original chat. A failed save offers explicit retry rather
+than automatically repeating a write. Old diagnostic UI is not part of
+normal chat; Start document retains its separate collaborative editing
+purpose. Existing grant expiry, revocation, owner/recipient separation,
+service/session guards and no centralized identity directory remain.
+Independent subsequent invitations preserve prior chat grant controls
+within their bounded session lifetime.
+
+The current scope is the hosted text-only encrypted-document pilot,
+not arbitrary native or published resources, group sharing, write grants,
+overwrites or subspace navigation. On 2026-12-29 the user reported all
+live workflow steps worked. Follow-up: standard reader actions and editor
+loading, references omitted by the current title/text format, clarification
+of copy versus expiring delegated access, and named-discussion verification.
+These follow-up design decisions and implementation remain open.
+
+### C03.11 - Storage-independent document sharing (2026-12-29)
+
+User design decision: **Send a copy** is the default, independent of PWS.
+The single Share document action on an admitted direct chat peer offers a
+location, document, and method. The initial source adapters are CList local
+PageStore, explicitly selected UTF-8 files, connected named PWS accounts, and
+configured Dropbox accounts. Adapter registration is local; no source listing
+or read is triggered by a remote packet. Other storage services can register
+additional copy providers without changing the peer protocol.
+
+The selected document is captured before invitation. The invitation carries
+no account, location, document title/body, or DID. The recipient explicitly
+accepts or declines; acceptance supplies a fresh channel-bound challenge,
+authorizing one copy transfer. No PWS identity or capability is required.
+The recipient may explicitly Open a literal preview or Save copy to CList,
+which creates a new local PageStore record, never an overwrite. The copy does
+not expire or depend on the sender or storage server after receipt. The
+invitation handshake itself has a two-minute lifetime; this is not a content
+expiry. There is no automatic relay, remote fetch, write, or opening on receipt.
+
+For a PWS source only, Share access remains an optional existing signed,
+read-only, revocable capability workflow. Its current supported lifetimes
+remain 5 minutes, 1 hour, and 24 hours. Revocation cannot recall a copy.
+The chooser displays all returned saved documents in a scrollable list with wrapped titles; local files use only the file picker. Sharing method is shown only for sources offering alternatives, and expiry only for delegated access. Collaborative editing may become another method when the selected source and editor support it; it is not offered by this document-copy workflow.
+Future groups are out of scope. Named Create/Join discussions already use
+admitted direct peer channels; the normal workflow must be live-tested.
+
+New PWS text saves include structured descriptive references in authenticated
+ciphertext. Older title/text saves remain readable; omitted historical
+references cannot be reconstructed. Reader rows use standard status/CList
+arrow actions, literal expanded content and citations, and the shared local
+editor-loading review path. No credential or storage authority enters the
+editor. Copy payloads preserve title, textual native MIME/body and descriptive
+references; DOM IDs, reply actions and unrecognized metadata are excluded.
+Textual files preserve their original body, including embedded CList metadata;
+opening a copy in Read displays source text, not active markup. The initial
+transfer is bounded at 192 KiB encoded copy data, not arbitrary binary or
+large-file transfer. The existing 256 KiB encrypted PWS storage bound includes
+references. The peer protocol and source selection require updated clients.
+Browser fixture evidence is recorded in the test catalogue; live PWS copy validation is below.
+
+### 2026-12-29 - Live PWS document copy through named chat (agent-run, user authorized)
+
+PASS for hosted save/read and direct copy transfer: downes saved a synthetic
+Text document with one structured public-feed reference to My Web Space.
+Read > My Web Space listed it; standard Expand displayed the exact synthetic
+text and complete reference, and Load into editor was present. Two signed-in
+clients (downes and louielouie) joined a named private discussion through
+Create/Join and explicit admission, without sharing public identity. The
+single Share document chooser listed the PWS document, defaulted to Send a
+copy and did not show expiry. The recipient explicitly accepted, opened the
+copy and saw the same body and full reference. Chat items > Save copy to CList
+reported Copy saved. Both participants left the discussion. No PWS grant,
+recipient PWS identity exchange or publishing was selected. Synthetic source
+and saved copy remain.
+
+Incomplete: reopening the saved copy after leaving chat was blocked by
+"Encryption key not found. Please log in again" in the recipient's in-app
+browser session (two accounts in separate tabs of the same origin). Cause
+not established. The UI save acknowledgement was observed, but independent
+reopening after refresh and editor loading were not verified live. The sender
+also saw an off-screen Read navigation after using the editor at the narrow
+viewport; refresh restored Read. Other storage sources and independent
+browser profiles were not tested in this run.
+
+Follow-up: the shared cookie/localStorage auth and tab-specific encryption key
+mismatch was reproduced in Node and corrected by tab-scoping the entire login
+session. The user confirmed that refreshing the first tab retained its identity, and
+that the independent received copy loaded into the editor with its reference
+intact after fresh independent logins. See the test catalogue for results.
+
 ## References
 
 - [PWS specification](https://github.com/w3c-ccg/portable-web-spaces-spec/) and [authorization profile](https://w3c-ccg.github.io/portable-web-spaces-spec/authz-profile/).

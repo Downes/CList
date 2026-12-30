@@ -109,8 +109,8 @@ function _makeMinimalRef(url, title) {
         created_at: '', cited_at: new Date().toISOString(), id: url };
 }
 
-window.openInBrowser = function(url, itemId) {
-    window.open(url, '_blank', 'width=800,height=600,scrollbars=yes');
+window.openInBrowser = function(url, itemId, {isolated=false}={}) {
+    window.open(url, '_blank', 'width=800,height=600,scrollbars=yes' + (isolated ? ',noopener,noreferrer' : ''));
     let ref = itemId ? document.getElementById(itemId)?.reference : null;
     if (!ref) ref = _makeMinimalRef(url);
     window.CList._openedWindowRefs[url] = ref;

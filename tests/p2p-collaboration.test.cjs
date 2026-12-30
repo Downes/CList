@@ -12,3 +12,20 @@ test('actual Start document forwards its transcript/session ownership and false 
   f.expire();if(guard())throw Error('Expired chat still owns creation');f.dispose();
  })()`,ctx);
 });
+
+
+test('Start shared document hides empty validation message and reveals it on invalid submission',async()=>{
+ const element=tag=>({tag,children:[],append(...items){this.children.push(...items);},appendChild(item){this.children.push(item);},
+  setAttribute(){},focus(){},textContent:'',value:''});
+ const modal={addEventListener(){},removeEventListener(){}};
+ const doc={createElement:element,getElementById:()=>modal};
+ let body,buttons,closed=false;
+ ctx.buildDialogModal=(_title,content,actions)=>{body=content;buttons=actions;return {close(){closed=true;}};};
+ const result=ctx.chooseChatDocument('Discussion',()=>true,doc);
+ const [label,,,error]=body.children,title=label.children[0];
+ assert.equal(error.hidden,true);assert.equal(error.textContent,'');
+ title.value='  ';buttons[0].onClick();
+ assert.equal(error.hidden,false);assert.equal(error.textContent,'Enter a document title.');assert.equal(closed,false);
+ title.value='Valid document';buttons[0].onClick();
+ assert.equal((await result).title,'Valid document');assert.equal(closed,true);
+});
