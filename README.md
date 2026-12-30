@@ -79,12 +79,21 @@ page can't do on its own:
 | **discussions** (self-hosted Flask API) | Peer discovery/signaling for P2P chat | [github.com/Downes/Discussions](https://github.com/Downes/Discussions) |
 | **collab** (self-hosted Node/Hocuspocus) | Real-time collaborative editing (rich text and LaTeX) | [github.com/Downes/collab](https://github.com/Downes/collab) |
 | **latex_compile** (self-hosted Flask API) | LaTeX source → PDF compilation (tectonic), for the native LaTeX editor | [github.com/Downes/latex_compile](https://github.com/Downes/latex_compile) |
-| **opml2json** (self-hosted Flask API) | OPML parsing and feed aggregation | [github.com/Downes/opml2json](https://github.com/Downes/opml2json) |
 | **localrss_reader** (self-hosted Flask API) | Public and personal RSS feed collections; local-first reader resolution and shared collection editing — see [docs/deployment-configurations.md](docs/deployment-configurations.md) | [github.com/Downes/localrss_reader](https://github.com/Downes/localrss_reader) |
+| **annotations** (self-hosted Python/FastAPI) | Shared web annotations for the Annotate editor and reader counts | [github.com/Downes/Annotations](https://github.com/Downes/Annotations) |
+| **pastebin** (self-hosted Flask API) | Shareable text pastes for saving and sending documents | [github.com/Downes/pastebin](https://github.com/Downes/pastebin) |
+| **survey** (self-hosted Flask API) | Survey builder; anyone with the link can respond | [github.com/Downes/survey](https://github.com/Downes/survey) |
+| **discord_bridge** (self-hosted Flask + discord.py) | Reading and posting to Discord channels through a bot | [github.com/Downes/discord_bridge](https://github.com/Downes/discord_bridge) |
+| **server_status** (self-hosted Flask API) | Admin-only server health for Admin → Server (reads Beszel) | [github.com/Downes/server_status](https://github.com/Downes/server_status) |
+| **pws** (Portable Web Spaces server) | Personal web storage spaces; upstream project, run here with a CList wrapper not yet published | [github.com/interop-alliance/web-spaces-server](https://github.com/interop-alliance/web-spaces-server) |
 | Social platform APIs (Mastodon, Bluesky, WordPress, Blogger, Dropbox, etc.) | Read/write/save | — |
 
 None of these are required to use the core reading, writing, and publishing features — each is
 swappable, and a user can point CList at their own instance of any of them, or at none at all.
+
+To run your own CList with its own account server and these services on a VPS, see
+[github.com/Downes/clist_services](https://github.com/Downes/clist_services), which installs
+CList, kvstore and every service above except server_status and pws.
 
 ## Deployment Configurations
 

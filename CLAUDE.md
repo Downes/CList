@@ -41,7 +41,7 @@ Suggest category letters; record them as confirmed only after the user agrees.
 ## Architecture
 
 - **No server-side logic** — all files are static HTML/CSS/JS served by Caddy
-- **External services**: kvstore (credential storage), opml2json (feed parsing), social platform APIs
+- **External services**: kvstore (credential storage), LocalRSS (feed fetching and storage), social platform APIs
 - **Credential storage**: encrypted client-side via PBKDF2 + AES-GCM; server stores only ciphertext
 - kvstore URL is at `window.CList.config.flaskSiteUrl` (initialized in `index.html`)
 

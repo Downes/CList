@@ -37,7 +37,8 @@ between builds, otherwise the launcher can reopen the already running server.
 A LOCALRSS account supplies `serviceUrl` and `database`. On activation, the reader
 probes `http://localhost:8787`, prefers it if reachable, and otherwise uses the
 configured service. Under the desktop launcher, remote fallback can use the
-launcher's generic relay. The configured URL is retained separately from the
+launcher's generic relay. From `file://`, a remote LocalRSS is not supported
+(null origin); a locally running one is. The configured URL is retained separately from the
 transient `_effectiveServiceUrl`.
 
 If `localrss_bundled/app.py` is included, the launcher can start that backend when
