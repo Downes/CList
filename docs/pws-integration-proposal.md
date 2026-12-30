@@ -2,7 +2,13 @@
 
 **Version 0.2 - 2026-12-19**
 
-**Status:** Design proposal for review, not an approved implementation or migration.
+**Status:** Partly implemented (2026-12-30). The content-sharing
+track is live on clist.mooc.ca: private encrypted text documents
+saved to a hosted PWS Space, Read listing, and sharing by copy or
+by revocable read access through chat (C03.10–C03.11; user-
+confirmed 2026-12-29). The storage/synchronization track (sections
+4–7, phases PWS-01 to PWS-05) is still a proposal, not approved
+or implemented.
 
 **Scope:** Two independent applications of Portable Web Spaces (PWS): optional interoperable storage/synchronization and content publishing/sharing. Existing CList infrastructure remains in place.
 

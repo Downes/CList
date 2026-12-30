@@ -52,3 +52,29 @@ function getSiteSpecificCookie(siteUrl, name) {
 function deleteSiteSpecificCookie(siteUrl, name) {
     sessionStorage.removeItem(authSessionStorageKey(siteUrl, name));
 }
+
+// One-time removal of the pre-2026-12-30 shared login records.
+// Before login became tab-scoped, the token, username and expiry
+// were kept in site-wide cookies (and in localStorage under
+// file:// or Local mode), named
+// <name>_<server hostname with dots as underscores>.
+// Nothing reads them now, but the cookies still travel with every
+// request to this site and the localStorage copies never expire,
+// so delete whatever remains.
+function removeLegacySharedAuth() {
+    const legacy = /^(access_token|username|token_expires)_[A-Za-z0-9_-]+$/;
+    try {
+        for (const key of Object.keys(localStorage)) {
+            if (legacy.test(key)) localStorage.removeItem(key);
+        }
+    } catch { /* storage unavailable: nothing to remove */ }
+    try {
+        for (const part of (document.cookie || '').split(';')) {
+            const name = part.split('=')[0].trim();
+            // Same path/Secure/SameSite as the original setCookie,
+            // so the browser treats it as the same cookie.
+            if (legacy.test(name)) setCookie(name, '', -1);
+        }
+    } catch { /* no cookie jar (e.g. file://, sandbox): nothing to remove */ }
+}
+removeLegacySharedAuth();

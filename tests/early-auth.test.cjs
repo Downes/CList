@@ -38,7 +38,10 @@ test('auth storage uses the tab rather than shared cookies or localStorage in ev
  assert.equal(context.getSiteSpecificCookie(C.config.flaskSiteUrl,'access_token'),'remote-tab');
  context.deleteSiteSpecificCookie(C.config.flaskSiteUrl,'access_token');
  assert.equal(context.getSiteSpecificCookie(C.config.flaskSiteUrl,'access_token'),null);
- assert.equal(local.size,0);assert.equal(doc.cookie,'access_token_store_invalid=remote');
+ assert.equal(local.size,0);
+ // The pre-2026-12-30 shared login cookie is never read
+ // (line 32) and is expired when the script loads.
+ assert.match(doc.cookie,/^access_token_store_invalid=; expires=[^;]+; path=\/; Secure; SameSite=None$/);
 });
 test('a valid local session hint keeps Login/Register hidden until real restoration',()=>{
  const f=ctx.earlyAuthFixture();try{
