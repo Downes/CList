@@ -49,10 +49,12 @@ testing remain necessary before enabling this protocol in CList.
 
 ## Client staging
 
-CList now contains the client implementation. The default
-DISCUSSIONS_PARTICIPANT_LEASES flag in defaults.js is now true in the local
-checkout for the live test, after Stephen confirmed deployment and CORS/auth
-checks. Refresh all test clients.
+CList now contains the client implementation. The
+DISCUSSIONS_PARTICIPANT_LEASES flag is on, after Stephen confirmed deployment
+and CORS/auth checks. It is set by the "Discussions participant leases" switch
+in Admin → KVStore, which kvstore writes into defaults.js (since 2026-12-30;
+do not edit defaults.js by hand, kvstore overwrites it). Refresh all test
+clients.
 Live test: A creates, B joins with consent, A leaves, C joins B, B leaves, C
 leaves. Verify the list stays available while a participant remains and
 disappears after the final departure (or within 90 seconds of the final

@@ -122,7 +122,9 @@ at the UI/controller boundary: lower layers may propagate errors without display
 index.html          — main application entry point
 defaults.js          — admin-configurable base URLs for remote services (window.CList.defaults);
                        loaded by index.html and chat.html; rewritten on disk by kvstore's
-                       /admin/settings — see /srv/apps/kvstore/CLAUDE.md "Admin settings"
+                       /admin/settings — see /srv/apps/kvstore/CLAUDE.md "Admin settings".
+                       GENERATED: never edit by hand; kvstore rewrites it on every start and
+                       Admin save. New values go in kvstore's _write_defaults_js()
 about.html          — about page
 js/                 — JavaScript grouped by service and feature; see docs/js-organization.md
 css/

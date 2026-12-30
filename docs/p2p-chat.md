@@ -259,7 +259,9 @@ and deployment remain pending.
 ### Client integration (staged)
 
 The client now supports clist-p2p-leases-v1 behind
-defaults.DISCUSSIONS_PARTICIPANT_LEASES (false pending server deployment).
+defaults.DISCUSSIONS_PARTICIPANT_LEASES, now on by default: a switch in
+Admin → KVStore ("Discussions participant leases") that kvstore writes into
+defaults.js (since 2026-12-30). Live participant test still pending.
 No startup script group was added. The explicitly selected directory provides
 the room and candidate PeerID; the joiner retains the exact captured service
 and session privately. The accepting peer issues a room/peer-bound ticket only
