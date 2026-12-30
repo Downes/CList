@@ -71,7 +71,7 @@ async function verifyP2pPublicIdentity(packet, deps, current) {
     if (!current()) return false;
     if (doc?.id !== packet.did || !Array.isArray(doc.verificationMethod) || !Array.isArray(doc.authentication)) return false;
     for (const method of doc.verificationMethod.slice(0, 16)) {
-        const key = method?.publicKeyJwk;
+        const key = didMethodPublicKeyJwk(method);
         if (method?.controller !== packet.did || typeof method.id !== 'string' ||
             !doc.authentication.includes(method.id) || key?.kty !== 'OKP' || key.crv !== 'Ed25519' ||
             typeof key.x !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(key.x) || key.d != null) continue;

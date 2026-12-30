@@ -1,6 +1,6 @@
-const {scriptPath}=require('./helpers/script-paths.cjs');
+const {scriptPath}=require('./helpers/script-paths.cjs');const {didMethodPublicKeyJwk}=require('./helpers/did-method-key.cjs');
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
-const ctx = vm.createContext({ window: { CList: { state: {}, config: { flaskSiteUrl: 'https://store.invalid' }, keys: { USERNAME: 'fixture-user', ACCESS_TOKEN: 'fixture-token', DID_IDENTITY_KEY: 'fixture-identity' } } }, URL, structuredClone, console: { error() {} } });
+const ctx = vm.createContext({ didMethodPublicKeyJwk, window: { CList: { state: {}, config: { flaskSiteUrl: 'https://store.invalid' }, keys: { USERNAME: 'fixture-user', ACCESS_TOKEN: 'fixture-token', DID_IDENTITY_KEY: 'fixture-identity' } } }, URL, structuredClone, console: { error() {} } });
 for (const name of ['dynamicp2p_session_bridge', 'dynamicp2p_control_workflow', 'dynamicp2p_identity_workflow', 'dynamicp2p_identity_view', 'dynamicp2p_identity', 'dynamicp2p']) vm.runInContext(fs.readFileSync(scriptPath(name + '.js'), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync('tests/helpers/p2p-identity-fixture.js', 'utf8'), ctx);
 for (const [name, run] of vm.runInContext('p2pIdentityCases', ctx)) test(name, () => run((condition, message) => assert.ok(condition, message)));

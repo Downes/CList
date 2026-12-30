@@ -23,8 +23,15 @@ CList login and a locally running LocalRSS service are different things.
 | Hosted HTTPS | Remote kvstore | Selected server, with its HTTPS/CORS configuration |
 | Desktop launcher | Local | Browser IndexedDB account store on the launcher's origin |
 | Desktop launcher | Remote kvstore | Launcher's same-origin kvstore relay |
-| `file://` | Local | Browser storage availability and origin behaviour must support this mode |
-| `file://` | Remote kvstore | Subject to null-origin/CORS restrictions; no blanket support is asserted |
+| `file://` | None | No login of any kind; public data and user-picked files only (see below) |
+
+**`file://` has no login (decided 2026-12-30).** Chrome treats every local HTML
+file as one origin: any file opened from disk can read and change another's
+localStorage and IndexedDB (tested in Chrome 148). So a `file://` CList must not
+hold an account store, keys or credentials, and must not use local services.
+See [service-authentication.md](service-authentication.md) section 10.5. The
+current code still offers Local and remote logins under `file://`; removing them
+is tracked in /srv/TODO.md.
 
 The launcher uses a fixed default port to preserve the browser origin and its
 stored data. Running `python launcher.py` serves the current source directory;
@@ -37,8 +44,10 @@ between builds, otherwise the launcher can reopen the already running server.
 A LOCALRSS account supplies `serviceUrl` and `database`. On activation, the reader
 probes `http://localhost:8787`, prefers it if reachable, and otherwise uses the
 configured service. Under the desktop launcher, remote fallback can use the
-launcher's generic relay. From `file://`, a remote LocalRSS is not supported
-(null origin); a locally running one is. The configured URL is retained separately from the
+launcher's generic relay. From `file://`, no LocalRSS is supported, local or
+remote (section 10.5 of the service-authentication spec; a local one works today
+only because LocalRSS accepts any origin, a defect tracked in /srv/TODO.md).
+The configured URL is retained separately from the
 transient `_effectiveServiceUrl`.
 
 If `localrss_bundled/app.py` is included, the launcher can start that backend when

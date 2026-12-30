@@ -231,6 +231,49 @@ function _base58btcEncode(bytes) {
     return result.reverse().join('');
 }
 
+// Inverse of _base58btcEncode; returns null for any character outside the alphabet.
+function _base58btcDecode(text) {
+    const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    let n = 0n;
+    for (const ch of text) {
+        const digit = ALPHABET.indexOf(ch);
+        if (digit < 0) return null;
+        n = n * 58n + BigInt(digit);
+    }
+    const bytes = [];
+    while (n > 0n) {
+        bytes.unshift(Number(n % 256n));
+        n = n / 256n;
+    }
+    // each leading '1' stands for one leading zero byte
+    for (const ch of text) {
+        if (ch === '1') bytes.unshift(0);
+        else break;
+    }
+    return new Uint8Array(bytes);
+}
+
+// Reads the Ed25519 public key from a DID document verification method in
+// either format kvstore publishes: older JsonWebKey2020 (publicKeyJwk) or
+// Multikey (publicKeyMultibase, service-authentication spec section 7.5).
+// Returns a public JWK, the form WebCrypto and existing callers use.
+function didMethodPublicKeyJwk(method) {
+    if (method?.publicKeyJwk) return method.publicKeyJwk;
+    const value = method?.publicKeyMultibase;
+    if (method?.type !== 'Multikey' || typeof value !== 'string'
+        || !value.startsWith('z')) return undefined;
+    const bytes = _base58btcDecode(value.slice(1));
+    // multicodec ed25519-pub (0xed 0x01), then the 32-byte key
+    if (!bytes || bytes.length !== 34
+        || bytes[0] !== 0xED || bytes[1] !== 0x01) return undefined;
+    // Encode locally rather than via utilities.js's base64UrlEncode, so pages that
+    // load only this file (chat.html's pop-out) can still read Multikey documents.
+    let binary = '';
+    for (const byte of bytes.slice(2)) binary += String.fromCharCode(byte);
+    const x = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return { kty: 'OKP', crv: 'Ed25519', x };
+}
+
 // Derives a did:key (multicodec Ed25519-pub, multibase base58btc) from a JWK's raw
 // base64url-encoded x-coordinate — shared by generateIdentityKeyPair and
 // derivePublicKeyJwkAndDidKey below, which otherwise compute the same thing from

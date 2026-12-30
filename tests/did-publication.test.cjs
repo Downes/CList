@@ -1,4 +1,4 @@
-const {scriptPath}=require('./helpers/script-paths.cjs');
+const {scriptPath}=require('./helpers/script-paths.cjs');const {didMethodPublicKeyJwk}=require('./helpers/did-method-key.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element}=require('./helpers/account-fixture.cjs');const source=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const gate=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
@@ -7,7 +7,7 @@ const doc=()=>({alsoKnownAs:[didKey],verificationMethod:[{publicKeyJwk:publicKey
 function fixture(){
  let token='fixture-token',stored={value:'CIPHER'},published=null;const requests=[],hooks=[];
  const CList={config:{flaskSiteUrl:'https://store.invalid'},keys:{ACCESS_TOKEN:'access_token',DID_IDENTITY_KEY:'_did_identity_key'},state:{username:'alice',identityDisplay:{accounts:{phase:'ready'}}},ui:{},storage:{mode:'remote',kv:{get:async()=>stored}},isLocalMode:()=>false};
- const ctx=vm.createContext({window:{CList},document:{createElement:tag=>new Element(tag)},console:{error(){}},AbortController,
+ const ctx=vm.createContext({didMethodPublicKeyJwk,window:{CList},document:{createElement:tag=>new Element(tag)},console:{error(){}},AbortController,
   getSiteSpecificCookie:()=>token,getEncKey:async()=> 'key',derivePublicKeyJwkAndDidKey:async()=>({publicKeyJwk:publicKey,didKey,privateKey:'PRIVATE'}),
   fetch:async(url,options={})=>{requests.push({url,options});if(options.method==='PUT'){published=doc();return{ok:true,json:async()=>({didKey})};}return published?{ok:true,json:async()=>published}:{ok:false,status:404};},refreshCollabRegistrations:async()=>[]});
  for(const name of ['did-identity','did-publication-workflow','did-publication-view','did-publication'])vm.runInContext(source(name),ctx);
@@ -54,7 +54,7 @@ test('accepted HTTP with unreadable body remains confirmed and cannot repeat the
 
 
 test('publication workflow runs without DOM and rejects local accounts before any transport',async()=>{
- const ctx=vm.createContext({});vm.runInContext(source('did-publication-workflow'),ctx);let requested=false;
+ const ctx=vm.createContext({didMethodPublicKeyJwk});vm.runInContext(source('did-publication-workflow'),ctx);let requested=false;
  await assert.rejects(ctx.publishStoredDid({local:true},{assertCurrent(){},fetch:async()=>{requested=true;}}),/local account/);assert.equal(requested,false);assert.equal('document' in ctx,false);
 });
 

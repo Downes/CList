@@ -6,7 +6,7 @@ async function checkExistingDidPublication(session,prepared,deps){
     if(response.status===404)return false;
     if(!response.ok)throw new Error('Could not check existing DID publication (HTTP '+response.status+').');
     const doc=await response.json();deps.assertCurrent();
-    const key=doc.verificationMethod?.find(method=>{const jwk=method.publicKeyJwk;return jwk?.kty===prepared.publicKeyJwk.kty&&jwk.crv===prepared.publicKeyJwk.crv&&jwk.x===prepared.publicKeyJwk.x;});
+    const key=doc.verificationMethod?.find(method=>{const jwk=didMethodPublicKeyJwk(method);return jwk?.kty===prepared.publicKeyJwk.kty&&jwk.crv===prepared.publicKeyJwk.crv&&jwk.x===prepared.publicKeyJwk.x;});
     if(!key||!(Array.isArray(doc.alsoKnownAs)&&doc.alsoKnownAs.includes(prepared.didKey)))throw new Error('A different identity is already published. Refresh the identity panel before continuing.');
     return true;
 }

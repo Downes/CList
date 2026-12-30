@@ -97,7 +97,8 @@ function createP2pSessionView(doc = document) {
             };
             verify.onclick=async()=>{
                 if(!active||!owned()||busy||verified)return;
-                busy=true;verify.disabled=true;accept.disabled=true;verification.textContent='Verifying…';
+                // Show the status line from the first click, so the result or failure reason is visible.
+                busy=true;verify.disabled=true;accept.disabled=true;verification.hidden=false;verification.textContent='Verifying…';
                 try {
                     const result=await options.verify();
                     if(!active||!owned())return;

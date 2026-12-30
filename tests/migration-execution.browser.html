@@ -7,14 +7,15 @@ html,body{display:block;height:auto;min-height:100%;overflow:auto}body{box-sizin
 <h1>Migration execution and recovery</h1>
 <p>Real execution workflow/controller/view, identity linking, shared identity coordination and one-shot publication transport. The panel shell is a fixture; the hosted success case uses the real preparation controller/view, while failure cases use a captured handoff fixture. HTTP, source/destination storage and crypto are mocked; no external requests or real writes. This does not verify live migration or real cryptography.</p>
 <p id="result" role="status">Checking migration execution…</p><div id="fixture"></div>
+<script src="../js/core/crypto_utils.js?v=2026-12-30.4"></script>
 <script>window.CList={ui:{}};window.fixtureAttach=root=>document.getElementById('fixture').replaceChildren(root);</script>
 <script src="../js/identity/did-identity.js?v=2026-12-11.2"></script>
 <script src="../js/identity/did-removal-workflow.js?v=2026-12-11.2"></script>
-<script src="../js/identity/did-publication-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-publication-workflow.js?v=2026-12-30.3"></script>
 <script src="../js/migration/migration-preparation-workflow.js?v=2026-12-11.2"></script>
 <script src="../js/migration/migration-preparation-view.js?v=2026-12-29.1"></script>
 <script src="../js/migration/migration-preparation.js?v=2026-12-11.2"></script>
-<script src="../js/migration/migration-identity-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-identity-workflow.js?v=2026-12-30.3"></script>
 <script src="../js/migration/migration-execution-workflow.js?v=2026-12-11.2"></script>
 <script src="../js/migration/migration-execution-view.js?v=2026-12-11.2"></script>
 <script src="../js/migration/migration-execution.js?v=2026-12-11.2"></script>

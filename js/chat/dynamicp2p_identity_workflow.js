@@ -33,7 +33,7 @@ async function readP2pChatIdentity(target, deps) {
     if (!response.ok) throw Error('Could not load chat DID (HTTP ' + response.status + ').');
     const doc = await response.json(); deps.assertCurrent();
     if (!doc || typeof doc !== 'object' || Array.isArray(doc) || (doc.id != null && typeof doc.id !== 'string')) throw Error('The chat DID document is invalid.');
-    const publicKeyJwk = p2pPublicJwk(doc.verificationMethod?.[0]?.publicKeyJwk);
+    const publicKeyJwk = p2pPublicJwk(didMethodPublicKeyJwk(doc.verificationMethod?.[0]));
     const key = await deps.loadKey(); deps.assertCurrent();
     return { did: doc.id || null, didKey: Array.isArray(doc.alsoKnownAs) ? doc.alsoKnownAs.find(value => typeof value === 'string' && value.startsWith('did:key:')) || null : null,
         publicKeyJwk, key };

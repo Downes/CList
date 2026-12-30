@@ -4,6 +4,7 @@
 <p>Real existing DID panel and extracted read workflow/controller/view. HTTP, session, storage and key derivation mocked. No external requests or writes; proof uses mocked cryptography and existing-key publication uses mocked HTTP; first-time generation uses mocked key/storage operations; regeneration and password verification are mocked; removal is mocked; Update DID is mocked; migration is not exercised.</p>
 <pre id="result">Checking identity display…</pre><div id="left-content"></div>
 <div hidden><div id="identityDiv"></div><button id="loginButton"></button><button id="logoutButton"></button><button id="accountButton"></button></div>
+<script src="../js/core/crypto_utils.js?v=2026-12-30.4"></script>
 <script>
 let token='fixture-token',behavior={},records=[],requests=[],writeAttempts=0,publicationRequests=[],generationAdds=[],generatedKeys=[],rotationUpdates=[],rotationConfirmations=[],removalKeyRequests=[],removalDocumentRequests=[],accountFlagWrites=[];
 window.CList={config:{flaskSiteUrl:'https://store.invalid'},keys:{ACCESS_TOKEN:'access_token',USERNAME:'username',DID_IDENTITY_KEY:'_did_identity_key',PAGES_CATALOG:'clist:pages-catalog'},state:{username:'alice'},schemas:{},ui:{},accounts:[],isLocalMode:()=>!!behavior.local,storage:{get mode(){return behavior.local?'local':'remote';},kv:{}}};
@@ -30,17 +31,17 @@ window.fetch=async(url,options={})=>{if(options.method&&options.method!=='GET'){
 </script>
 <script src="../js/accounts/kvstore.js?v=2026-12-29.1"></script>
 <script src="../js/identity/did-identity-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-identity-view.js?v=2026-12-29.1"></script><script src="../js/identity/did-identity.js?v=2026-12-11.2"></script>
-<script src="../js/identity/did-proof-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-proof-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-proof.js?v=2026-12-11.2"></script>
-<script src="../js/identity/did-publication-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-publication-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-publication.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-proof-workflow.js?v=2026-12-30.3"></script><script src="../js/identity/did-proof-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-proof.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-publication-workflow.js?v=2026-12-30.3"></script><script src="../js/identity/did-publication-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-publication.js?v=2026-12-11.2"></script>
 <script src="../js/identity/did-generation-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-generation-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-generation.js?v=2026-12-11.2"></script>
 <script src="../js/accounts/password-confirmation-workflow.js?v=2026-12-11.2"></script><script src="../js/accounts/password-confirmation-view.js?v=2026-12-11.2"></script><script src="../js/accounts/password-confirmation.js?v=2026-12-11.2"></script>
-<script src="../js/identity/did-rotation-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-rotation-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-rotation.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-rotation-workflow.js?v=2026-12-30.3"></script><script src="../js/identity/did-rotation-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-rotation.js?v=2026-12-11.2"></script>
 <script src="../js/identity/did-removal-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-removal-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-removal.js?v=2026-12-11.2"></script>
-<script src="../js/identity/did-update-workflow.js?v=2026-12-11.2"></script><script src="../js/identity/did-update-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-update.js?v=2026-12-11.2"></script>
+<script src="../js/identity/did-update-workflow.js?v=2026-12-30.3"></script><script src="../js/identity/did-update-view.js?v=2026-12-11.2"></script><script src="../js/identity/did-update.js?v=2026-12-11.2"></script>
 <script src="../js/migration/migration-preparation-workflow.js?v=2026-12-11.2"></script>
 <script src="../js/migration/migration-preparation-view.js?v=2026-12-29.1"></script>
 <script src="../js/migration/migration-preparation.js?v=2026-12-11.2"></script>
-<script src="../js/migration/migration-identity-workflow.js?v=2026-12-11.2"></script>
+<script src="../js/migration/migration-identity-workflow.js?v=2026-12-30.3"></script>
 <script src="../js/migration/migration-execution-workflow.js?v=2026-12-11.2"></script>
 <script src="../js/migration/migration-execution-view.js?v=2026-12-11.2"></script>
 <script src="../js/migration/migration-execution.js?v=2026-12-11.2"></script>

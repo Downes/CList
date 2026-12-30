@@ -1,4 +1,4 @@
-const {scriptPath}=require('./helpers/script-paths.cjs');
+const {scriptPath}=require('./helpers/script-paths.cjs');const {didMethodPublicKeyJwk}=require('./helpers/did-method-key.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element}=require('./helpers/account-fixture.cjs');const source=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const gate=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
@@ -6,7 +6,7 @@ const key=x=>({kty:'OKP',crv:'Ed25519',x}),documentFor=x=>({verificationMethod:[
 function fixture(){
  let token='token',local=false,stored={value:'OLD'},doc=documentFor('OLD');const generated=[],updates=[],puts=[],dialogs=[],hooks=[];
  const CList={config:{flaskSiteUrl:'https://store.invalid'},keys:{ACCESS_TOKEN:'access_token',DID_IDENTITY_KEY:'_did_identity_key'},state:{username:'alice',identityDisplay:{accounts:{phase:'ready'}}},ui:{},isLocalMode:()=>local,storage:{get mode(){return local?'local':'remote';},kv:{get:async()=>stored,update:async(name,value)=>{updates.push(value);stored={value};}}}};
- const ctx=vm.createContext({window:{CList},document:{createElement:tag=>new Element(tag)},console:{error(){}},getSiteSpecificCookie:()=>token,getEncKey:async()=> 'key',
+ const ctx=vm.createContext({didMethodPublicKeyJwk,window:{CList},document:{createElement:tag=>new Element(tag)},console:{error(){}},getSiteSpecificCookie:()=>token,getEncKey:async()=> 'key',
  generateIdentityKeyPair:async()=>{generated.push(true);return{keyPair:{privateKey:'PRIVATE'},didKey:'did:key:NEW',publicKeyJwk:key('NEW')};},encryptIdentityPrivateKey:async()=> 'NEW',
  fetch:async(url,options={})=>{if(options.method==='PUT'){const body=JSON.parse(options.body);puts.push({url,options,body});doc={verificationMethod:[{publicKeyJwk:body.publicKeyJwk}],service:body.service,alsoKnownAs:[body.didKey,...body.alsoKnownAs]};return{ok:true,json:async()=>({})};}return{ok:true,json:async()=>structuredClone(doc)};},
  confirmWithPassword(message,confirm,options){const dialog={open:true,message,options,async approve(){if(!this.open||!options.isCurrent())return;this.open=false;return confirm('password');},cancel(){if(this.open){this.open=false;options.onCancel();}},isOpen(){return this.open;}};dialogs.push(dialog);return dialog;},refreshCollabRegistrations:async()=>[]});

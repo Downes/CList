@@ -1,10 +1,10 @@
-const {scriptPath}=require('./helpers/script-paths.cjs');
+const {scriptPath}=require('./helpers/script-paths.cjs');const {didMethodPublicKeyJwk}=require('./helpers/did-method-key.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {Element}=require('./helpers/account-fixture.cjs');const source=name=>fs.readFileSync(scriptPath(name + '.js'),'utf8');
 const deferred=()=>{let resolve;const promise=new Promise(done=>resolve=done);return{promise,resolve};};
 function fixture(){
  let token='fixture-token',local=false;const calls=[],requests=[];const CList={config:{flaskSiteUrl:'https://store.invalid'},keys:{ACCESS_TOKEN:'access_token',DID_IDENTITY_KEY:'_did_identity_key'},state:{username:'alice'},ui:{},storage:{get mode(){return local?'local':'remote';},kv:{get:async key=>{calls.push(['get',key]);return {value:'encrypted'};}}},isLocalMode:()=>local};
- const ctx=vm.createContext({window:{CList},document:{createElement:tag=>new Element(tag)},console:{error(){}},URL,AbortController,
+ const ctx=vm.createContext({didMethodPublicKeyJwk,window:{CList},document:{createElement:tag=>new Element(tag)},console:{error(){}},URL,AbortController,
   getSiteSpecificCookie:()=>token,getEncKey:async()=> 'key',decryptIdentityPrivateKey:async()=> 'PRIVATE',signWithIdentityKey:async(key,challenge)=>{calls.push(['sign',key,challenge]);return 'SIGNATURE';},
   verifyIdentitySignature:async(key,challenge,signature)=>{calls.push(['verify',key,challenge,signature]);return true;},
   fetch:async(url,options)=>{requests.push({url,options});return{ok:true,json:async()=>({verificationMethod:[{publicKeyJwk:{kty:'EC'}}],alsoKnownAs:['did:key:other']})};}});
@@ -13,7 +13,7 @@ function fixture(){
  return{ctx,CList,calls,requests,open,token:value=>token=value,local:value=>local=value};
 }
 test('proof workflow uses explicit dependencies, encodes targets and verifies the same local challenge/signature',async()=>{
- const ctx=vm.createContext({URL});vm.runInContext(source('did-proof-workflow'),ctx);const stages=[],calls=[];
+ const ctx=vm.createContext({URL,didMethodPublicKeyJwk});vm.runInContext(source('did-proof-workflow'),ctx);const stages=[],calls=[];
  const target=ctx.didProofTarget('https://other.invalid/',' A/B ');assert.equal(target.username,'a/b');
  const result=await ctx.runDidIdentityProof(target,{assertCurrent(){},progress:phase=>stages.push(phase),fetch:async url=>{calls.push(url);return{ok:true,json:async()=>({verificationMethod:[{publicKeyJwk:{kty:'EC'}}],alsoKnownAs:['did:key:public']})};},getKey:async()=> 'key',getIdentityKey:async()=>({value:'encrypted'}),decrypt:async()=> 'PRIVATE',challenge:()=> 'challenge',sign:async(key,challenge)=>{assert.equal(key,'PRIVATE');assert.equal(challenge,'challenge');return 'SIGNATURE';},verify:async(key,challenge,signature)=>{assert.equal(key.kty,'EC');assert.equal(challenge,'challenge');assert.equal(signature,'SIGNATURE');return false;}});
  assert.equal(calls[0],'https://other.invalid/users/a%2Fb/did.json');assert.equal(result.verified,false);assert.equal(JSON.stringify(result).includes('PRIVATE'),false);assert.deepEqual(stages,['fetching','signing','verifying']);assert.equal('document' in ctx,false);

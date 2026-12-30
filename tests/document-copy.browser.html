@@ -2,8 +2,9 @@
 <link rel="stylesheet" href="../css/interface.css?v=2026-12-22.2"><link rel="stylesheet" href="../css/reader.css?v=2026-12-29.8">
 <style>#result{white-space:pre-wrap}</style>
 <h1>Document copy controls</h1><p>Real chooser and recipient controls with mocked storage and modal host. No remote requests or writes.</p><p id="result">Checking...</p><div id="chat-messages"></div>
+<script src="../js/core/crypto_utils.js?v=2026-12-30.4"></script>
 <script>window.CList={};function showModal(box){const modal=document.createElement('div');modal.id='generic-modal';const surface=document.createElement('div');surface.id='modal-content';surface.appendChild(box);modal.appendChild(surface);document.body.appendChild(modal);}</script>
-<script src="../js/files/document-copy.js?v=2026-12-29.1"></script><script src="../js/chat/dynamicp2p_control_workflow.js?v=2026-12-29.1"></script><script src="../js/chat/dynamicp2p_control_view.js?v=2026-12-30.1"></script>
+<script src="../js/files/document-copy.js?v=2026-12-29.1"></script><script src="../js/chat/dynamicp2p_control_workflow.js?v=2026-12-30.3"></script><script src="../js/chat/dynamicp2p_control_view.js?v=2026-12-30.1"></script>
 <script src="../js/chat/dynamicp2p_cards_view.js?v=2026-12-29.7"></script>
 <script>(async()=>{let checks=0;const check=(v,m)=>{if(!v)throw Error(m);checks++;};const view=createP2pControlView(),tick=()=>new Promise(r=>setTimeout(r,0));let listed=0,read=0,saved=0,opened=0,readId=null;
 const copy={version:1,title:'Example',content:'Literal <'+'script> text',contentType:'text/plain',references:[{title:'Reference'}]};

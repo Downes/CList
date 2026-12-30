@@ -6,7 +6,7 @@ async function readDidUpdateProfile(session,deps){
     deps.assertCurrent();const response=await deps.fetch(session.storeUrl.replace(/\/$/,'')+'/users/'+encodeURIComponent(session.username)+'/did.json',{cache:'no-store'});deps.assertCurrent();
     if(!response.ok)throw new Error('Could not read the published DID (HTTP '+response.status+').');const doc=await response.json();deps.assertCurrent();rotationMetadata(doc);return doc;
 }
-function assertDidUpdateKey(doc,identity){const key=doc.verificationMethod?.[0]?.publicKeyJwk;if(!key||key.kty!==identity.publicKeyJwk.kty||key.crv!==identity.publicKeyJwk.crv||key.x!==identity.publicKeyJwk.x||!Array.isArray(doc.alsoKnownAs)||!doc.alsoKnownAs.includes(identity.didKey))throw new Error('The stored and published identity keys differ. Finish identity recovery before updating accounts.');}
+function assertDidUpdateKey(doc,identity){const key=didMethodPublicKeyJwk(doc.verificationMethod?.[0]);if(!key||key.kty!==identity.publicKeyJwk.kty||key.crv!==identity.publicKeyJwk.crv||key.x!==identity.publicKeyJwk.x||!Array.isArray(doc.alsoKnownAs)||!doc.alsoKnownAs.includes(identity.didKey))throw new Error('The stored and published identity keys differ. Finish identity recovery before updating accounts.');}
 /** @param {CListDidAccountSelectionSnapshot} snapshot @param {CListDidIdentitySession} session */
 async function prepareDidAccountUpdate(snapshot,session,deps){
     deps.assertCurrent();if(session.local)throw new Error('A local account has no public DID to update.');if(!session.token||!session.username)throw new Error('Please log in before updating the DID.');

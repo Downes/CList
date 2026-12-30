@@ -7,7 +7,7 @@ function migrationStable(value) {
 function migrationPublicKey(key) { return key ? {kty:key.kty, crv:key.crv, x:key.x} : null; }
 function migrationDocumentMatches(doc, payload) {
     if (!doc) return false;
-    const key = doc.verificationMethod?.some(method => migrationStable(migrationPublicKey(method.publicKeyJwk)) === migrationStable(migrationPublicKey(payload.publicKeyJwk)));
+    const key = doc.verificationMethod?.some(method => migrationStable(migrationPublicKey(didMethodPublicKeyJwk(method))) === migrationStable(migrationPublicKey(payload.publicKeyJwk)));
     const sort = values => values.map(migrationStable).sort();
     return !!key && migrationStable(sort(doc.alsoKnownAs || [])) === migrationStable(sort([...payload.alsoKnownAs, payload.didKey])) &&
         migrationStable(sort((doc.service || []).filter(service => service.type !== 'KVStore'))) === migrationStable(sort(payload.service));
@@ -32,10 +32,10 @@ async function prepareMigrationIdentity(plan, session, deps) {
     if (!publicKeyJwk?.x || !didKey) throw new Error('The source public identity could not be derived.');
     const destinationSession = {...session, storeUrl:plan.newUrl, username:plan.newUsername, token:plan.newToken, mode:'remote', local:false};
     const sourceDoc = session.local ? null : await migrationReadDocument(session, deps);
-    if (!session.local && (!sourceDoc || !sourceDoc.verificationMethod.some(method => migrationStable(migrationPublicKey(method.publicKeyJwk)) === migrationStable(publicKeyJwk)) || !(sourceDoc.alsoKnownAs || []).includes(didKey)))
+    if (!session.local && (!sourceDoc || !sourceDoc.verificationMethod.some(method => migrationStable(migrationPublicKey(didMethodPublicKeyJwk(method))) === migrationStable(publicKeyJwk)) || !(sourceDoc.alsoKnownAs || []).includes(didKey)))
         throw new Error('Publish the matching source identity before migrating. No records have been copied.');
     const destinationDoc = await migrationReadDocument(destinationSession, deps);
-    const destinationMatches = destinationDoc?.verificationMethod.some(method => migrationStable(migrationPublicKey(method.publicKeyJwk)) === migrationStable(publicKeyJwk));
+    const destinationMatches = destinationDoc?.verificationMethod.some(method => migrationStable(migrationPublicKey(didMethodPublicKeyJwk(method))) === migrationStable(publicKeyJwk));
     if (destinationDoc && !destinationMatches && !plan.didConflict)
         throw new Error('A different public identity exists at the destination without an approved identity-key conflict. Migration stopped.');
     const aliases = doc => (doc?.alsoKnownAs || []).filter(alias => !alias.startsWith('did:key:'));

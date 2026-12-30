@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clist.mooc.ca/docs/clist-service.schema.json",
+  "title": "CList service description (service-authentication.md, section 5.1)",
+  "description": "Describes /.well-known/clist-service.json. Where this schema and service-authentication.md differ, the specification governs. Other specs' entries and unknown keys are allowed and ignored.",
+  "type": "object",
+  "required": ["url", "specs"],
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "The document's own address; its origin must equal the service's configured origin."
+    },
+    "specs": {
+      "type": "object",
+      "properties": {
+        "https://w3id.org/clist/service-auth": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/serviceAuthEntry" }
+        }
+      }
+    },
+    "instance": {
+      "type": "object",
+      "description": "Descriptive only; clients must not make decisions based on it."
+    }
+  },
+  "$defs": {
+    "origin": {
+      "type": "string",
+      "description": "A canonical origin: scheme, host and optional non-default port, with no path, query, fragment or trailing slash.",
+      "pattern": "^https?://[^/?#@\\s]+$"
+    },
+    "limitSet": {
+      "type": "object",
+      "description": "Per-identity limits. An absent limit is unpublished, not unlimited.",
+      "properties": {
+        "requestsPerMinute": { "type": "integer", "minimum": 0 },
+        "storageBytes": { "type": "integer", "minimum": 0 },
+        "items": {
+          "type": "object",
+          "description": "Keys are the service's own item names.",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "serviceAuthEntry": {
+      "type": "object",
+      "required": ["version", "credentials", "keyUsers"],
+      "properties": {
+        "version": { "type": "string", "pattern": "^1\\.[0-9]+$" },
+        "credentials": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["service-token", "signed-request"] }
+        },
+        "issuerTrust": { "enum": ["allowlist", "open"] },
+        "issuers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/origin" }
+        },
+        "keyUsers": { "enum": ["accepted", "refused"] },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "keyUsers": { "$ref": "#/$defs/limitSet" },
+            "issuerUsers": { "$ref": "#/$defs/limitSet" }
+          }
+        },
+        "tokenEndpoint": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "description": "Issuers only, optional: a copy of the token_endpoint in the issuer's RFC 8414 metadata, which is authoritative. It must equal that value; a mismatch is a misconfiguration."
+        }
+      },
+      "if": {
+        "properties": { "credentials": { "contains": { "const": "service-token" } } }
+      },
+      "then": { "required": ["issuerTrust"] }
+    }
+  }
+}

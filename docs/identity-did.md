@@ -69,7 +69,7 @@ Only the user-controlled parts are stored in the `did_document` column.
 {
   "@context": [
     "https://www.w3.org/ns/did/v1",
-    "https://w3id.org/security/suites/jws-2020/v1"
+    "https://www.w3.org/ns/cid/v1"
   ],
   "id": "did:web:kvstore.mooc.ca:users:alice",
   "alsoKnownAs": [
@@ -78,9 +78,9 @@ Only the user-controlled parts are stored in the `did_document` column.
   ],
   "verificationMethod": [{
     "id": "did:web:kvstore.mooc.ca:users:alice#key-1",
-    "type": "JsonWebKey2020",
+    "type": "Multikey",
     "controller": "did:web:kvstore.mooc.ca:users:alice",
-    "publicKeyJwk": { "kty": "OKP", "crv": "Ed25519", "x": "..." }
+    "publicKeyMultibase": "z6Mk..."
   }],
   "authentication": ["did:web:kvstore.mooc.ca:users:alice#key-1"],
   "assertionMethod": ["did:web:kvstore.mooc.ca:users:alice#key-1"],

@@ -9,7 +9,7 @@ async function runDidIdentityProof(target,deps){
     deps.assertCurrent();deps.progress('fetching');
     const response=await deps.fetch(target.url+'/users/'+encodeURIComponent(target.username)+'/did.json',{signal:deps.signal});deps.assertCurrent();
     if(!response.ok)throw new Error('Could not fetch the other account’s DID document (HTTP '+response.status+').');
-    const doc=await response.json();deps.assertCurrent();const publicKey=doc.verificationMethod?.[0]?.publicKeyJwk;
+    const doc=await response.json();deps.assertCurrent();const publicKey=didMethodPublicKeyJwk(doc.verificationMethod?.[0]);
     if(!publicKey)throw new Error('That account has no public key on file.');
     const key=await deps.getKey();deps.assertCurrent();if(!key)throw new Error('Not logged in — please log in first.');
     const stored=await deps.getIdentityKey();deps.assertCurrent();if(!stored)throw new Error('No identity key stored for this account.');

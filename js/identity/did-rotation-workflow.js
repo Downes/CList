@@ -1,6 +1,6 @@
 /// <reference path="../core/clist-types.js" />
 // Confirmed key rotation only; preparation, key update and publication are distinct.
-function rotationKey(doc){return JSON.stringify((doc?.verificationMethod||[]).map(method=>{const key=method.publicKeyJwk||{};return [key.kty,key.crv,key.x];}));}
+function rotationKey(doc){return JSON.stringify((doc?.verificationMethod||[]).map(method=>{const key=didMethodPublicKeyJwk(method)||{};return [key.kty,key.crv,key.x];}));}
 function rotationMetadata(doc){
     if((doc?.service!==undefined&&!Array.isArray(doc.service))||(doc?.alsoKnownAs!==undefined&&!Array.isArray(doc.alsoKnownAs)))throw new Error('The DID metadata cannot be preserved. Refresh the identity panel.');
     const services=doc?.service||[],aliases=doc?.alsoKnownAs||[];
@@ -39,7 +39,7 @@ async function inspectRotatedDid(snapshot,prepared,session,deps){
     const row=await deps.getIdentityKey();deps.assertCurrent();
     if(row?.value!==prepared.storedValue)throw rotationConflict('The rotated key changed. Refresh identity before continuing.');
     if(session.local)return {confirmed:true,doc:null};const doc=await readRotationDocument(session,deps);
-    const matching=doc?.verificationMethod?.some(method=>{const key=method.publicKeyJwk;return key?.kty===prepared.publicKeyJwk.kty&&key.crv===prepared.publicKeyJwk.crv&&key.x===prepared.publicKeyJwk.x;})&&doc?.alsoKnownAs?.includes(prepared.didKey);
+    const matching=doc?.verificationMethod?.some(method=>{const key=didMethodPublicKeyJwk(method);return key?.kty===prepared.publicKeyJwk.kty&&key.crv===prepared.publicKeyJwk.crv&&key.x===prepared.publicKeyJwk.x;})&&doc?.alsoKnownAs?.includes(prepared.didKey);
     if(matching)return {confirmed:true,doc};
     if(rotationKey(doc)!==rotationKey(snapshot.doc))throw rotationConflict('Another identity is now published. Refresh identity before continuing.');
     return {confirmed:false,doc};
