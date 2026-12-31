@@ -7,9 +7,11 @@
 #
 # Pinned to match the commit the app.py snapshot in localrss_bundled/ was
 # copied from (see the header comment there) -- bump both together if
-# resyncing from /srv/apps/localrss_reader.
+# resyncing from /srv/apps/localrss_reader. Exception: the clist-kvstore-auth
+# pin was moved alone to 444bdd3 (2026-12-30, safe key fetching) because its
+# public API is unchanged, so the app.py snapshot didn't need a resync.
 flask
 aiohttp
 feedparser
 clist-server-admin @ https://github.com/Downes/clist-server-admin/archive/11b2b50ea19e74ea27fbf1223cd3914b5a8dca56.tar.gz
-clist-kvstore-auth[sync] @ https://github.com/Downes/clist-kvstore-auth/archive/00d4a3769371b55985f9eb6f96325d50edaee0f5.tar.gz
+clist-kvstore-auth[sync] @ https://github.com/Downes/clist-kvstore-auth/archive/444bdd301d97744a717aeb6095beaf34d6ce29d2.tar.gz
