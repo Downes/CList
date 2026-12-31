@@ -82,6 +82,7 @@ for (const [type, label, icon] of [
     ['LOCALRSS', 'LocalRSS', 'rss_feed'],
     ['Calendar', 'Calendar', 'event_available'],
     ['Survey', 'Survey', 'poll'],
+    ['Group', 'Group', 'groups'],
     ['PublicFeed', 'Public feeds', 'public']
 ]) window.CList.serviceCatalog.registerAccountType({type, label, icon, ...(accountReadEligibility[type]?{readable:accountReadEligibility[type]}:{}), ...(auditedReaderGroups[type]?{readerGroup:auditedReaderGroups[type]}:{}),
     ...(serviceDefaultsKeys[type]?{defaultsKey:serviceDefaultsKeys[type]}:{})});
