@@ -1096,6 +1096,32 @@ html.dark-mode .admin-modal { --server-series-1: #338ced; --server-series-2: #e7
 .server-containers th, .server-containers td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border-light); }
 .server-containers th { color: var(--text-muted); font-weight: 600; }
 .server-containers .num { text-align: right; white-space: nowrap; }
+/* Admin modal "Host agreements" view (admin-hosts-view.js): each item is one row of three
+   columns (host, details, buttons) at a capped width, so buttons stay near their host on wide
+   screens; inspection results and message boxes take a full row; narrow screens stack. */
+.admin-hosts-self { margin-bottom: 8px; }
+.admin-hosts-list { list-style: none; margin: 0 0 12px; padding: 0; max-width: 60rem; }
+.admin-hosts-item { display: grid; grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--border-light); }
+.admin-hosts-origin { overflow-wrap: anywhere; }
+.admin-hosts-details { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
+.admin-hosts-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.admin-hosts-label { color: var(--text-muted); }
+.admin-hosts-inspection, .admin-hosts-send { grid-column: 1 / -1; }
+.admin-hosts-inspection { padding: 4px 0 4px 12px; border-left: 2px solid var(--border-main); }
+.admin-hosts-send, .admin-hosts-offer, .admin-hosts-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 60rem; }
+.admin-hosts-offer, .admin-hosts-add { margin-bottom: 8px; }
+.admin-hosts-message { flex: 1 1 280px; min-height: 3em; }
+#admin-hosts-address { flex: 0 1 22rem; min-width: 0; }
+@media (max-width: 600px) {
+  .admin-hosts-item { grid-template-columns: minmax(0, 1fr); }
+  .admin-hosts-actions { justify-content: flex-start; }
+}
+.admin-hosts-footer { margin-top: 16px; }
+.admin-hosts-document { margin-top: 12px; overflow-wrap: anywhere; }
+.admin-hosts-document pre { overflow-x: auto; }
+.admin-hosts-help p, .admin-hosts-help ul, .admin-hosts-help ol, .admin-hosts-help pre, .admin-hosts-help table { margin: 0 0 8px; }
+.admin-hosts-help h1, .admin-hosts-help h2, .admin-hosts-help h3, .admin-hosts-help h4 { margin: 14px 0 6px; }
+.admin-hosts-help ul, .admin-hosts-help ol { padding-left: 1.4em; }
 #modal-content.modal-content--wide .modal-source-title,
 #modal-content-stacked.modal-content--wide .modal-source-title {
   display: none;

@@ -79,10 +79,11 @@ function renderGenericAdminSettingsPanel(panel,baseUrl){
 // when tapped), then one entry per app's settings.
 function createAdminSettingsPicker(options){
     const session=JSON.stringify(adminSettingsSession()),apps=adminSettingsApps(),statusApp=apps.find(app=>app.serverStatus);
-    const server={label:'Server'};let root=null;
+    const server={label:'Server'},hostsApp=adminHostsApp(),hosts={label:'Host agreements'};let root=null;
     const showApp=label=>Array.from(root?.querySelectorAll('button')||[]).find(button=>button.textContent===label)?.click();
-    root=window.CList.ui.adminSettings.picker([server,...apps],(panel,app)=>{
+    root=window.CList.ui.adminSettings.picker([server,...(hostsApp?[hosts]:[]),...apps],(panel,app)=>{
         if(JSON.stringify(adminSettingsSession())!==session){window.CList.ui.adminSettings.message(panel,'The account changed. Reopen App Settings.');return;}
+        if(app===hosts){panel.textContent='';return createAdminHosts(panel,hostsApp).load();}
         if(app!==server)return createAdminSettings(panel,app).load();
         panel.textContent='';
         if(!statusApp){window.CList.ui.serverStatus.message(panel,'No server status service is configured.');return;}
@@ -127,6 +128,16 @@ function openAdminModal(root){
         Array.from(nav?.querySelectorAll('button')||[]).find(button=>button.lastChild?.textContent===label)?.click();
     };
     const sections=[{label:'Server',icon:'dns',content:serverPanel}];
+    // Hosts (host agreements) only for a hosted KVStore session; loads on first visit.
+    const hostsApp=adminHostsApp();
+    if(hostsApp){
+        const content=panel();let opened=false;
+        sections.push({label:'Host agreements',icon:'public',content,onSelect(){
+            if(opened)return;opened=true;
+            if(JSON.stringify(adminSettingsSession())!==session){view.message(content,'The account changed. Reopen Admin.');return;}
+            return createAdminHosts(content,hostsApp).load();
+        }});
+    }
     for(const app of apps){
         const content=panel();let opened=false;
         sections.push({label:app.label,icon:'settings',content,onSelect(){

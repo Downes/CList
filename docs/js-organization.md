@@ -19,7 +19,7 @@ order do not change. External/generated bundles remain in `js/vendor/`.
 | `js/accounts/` | Login/session, account forms, storage, authorization, personal options and service preferences |
 | `js/identity/` | Identity management and Following |
 | `js/migration/` | Account-server migration |
-| `js/administration/` | App Settings |
+| `js/administration/` | Admin: App Settings, Server and Host agreements (draft) |
 | `js/reader/` | Shared reader/menu/navigation, public feeds and OPML |
 | `js/search/` | Find interface and shared provider support; provider implementations have subdirectories |
 | `js/editors/` | Shared editor framework; HTML, annotation, LaTeX, Slides and Survey implementations have subdirectories |

@@ -37,7 +37,7 @@ test('410 moved scripts retain their filenames; shared session-source is explici
         assert.ok(fs.statSync(path.join(root, destination)).isFile(), destination);
         assert.ok(!fs.existsSync(path.join(root, original)), 'retired flat path: ' + original);
     }
-    assert.deepEqual(ownedScripts().sort(), [...entries.map(([, file]) => file),'js/core/session-source.js','js/accounts/service-tokens.js','js/core/script-loading.js','js/core/core-loading.js','js/core/core-loading-view.js','js/editors/shared/collaborative-part-selection.js','js/editors/shared/latex-project-contract.js','js/editors/shared/latex-project-yjs.js','js/editors/shared/keyed-part-list.js','js/editors/shared/latex-project-operations.js','js/editors/shared/latex-project-controller.js','js/editors/shared/latex-project-view.js','js/services/orcid/orcid_association_workflow.js','js/services/orcid/orcid_profile.js','js/services/orcid/orcid_association_view.js','js/services/orcid/orcid_association.js','js/services/orcid/orcid_account.js','js/services/orcid/orcid_openid.js','js/services/orcid/orcid_callback.js','js/services/proxyp/proxyp_account.js','js/editors/survey/survey-view.js','js/editors/survey/survey.js','js/services/survey/survey-account.js','js/services/survey/survey-form.js','js/services/survey/survey-formats.js','js/services/survey/survey-io.js','js/services/survey/survey-read.js','js/services/pws/pws_save.js','js/services/pws/pws_owned_document.js','js/services/pws/pws_identity.js','js/services/pws/pws_account.js','js/services/pws/pws_account_view.js','js/services/pws/pws_transport.js','js/services/pws/pws_setup.js','js/services/pws/pws_publication.js','js/services/pws/pws_private_storage.js','js/services/pws/pws_delegation.js','js/services/pws/pws_grants.js','js/services/pws/pws_encrypted_document.js','js/files/document-copy.js','js/services/pws/pws_document_library.js','js/services/pws/pws_document_library_view.js'].sort());
+    assert.deepEqual(ownedScripts().sort(), [...entries.map(([, file]) => file),'js/core/session-source.js','js/accounts/service-tokens.js','js/core/script-loading.js','js/core/core-loading.js','js/core/core-loading-view.js','js/editors/shared/collaborative-part-selection.js','js/editors/shared/latex-project-contract.js','js/editors/shared/latex-project-yjs.js','js/editors/shared/keyed-part-list.js','js/editors/shared/latex-project-operations.js','js/editors/shared/latex-project-controller.js','js/editors/shared/latex-project-view.js','js/services/orcid/orcid_association_workflow.js','js/services/orcid/orcid_profile.js','js/services/orcid/orcid_association_view.js','js/services/orcid/orcid_association.js','js/services/orcid/orcid_account.js','js/services/orcid/orcid_openid.js','js/services/orcid/orcid_callback.js','js/services/proxyp/proxyp_account.js','js/editors/survey/survey-view.js','js/editors/survey/survey.js','js/services/survey/survey-account.js','js/services/survey/survey-form.js','js/services/survey/survey-formats.js','js/services/survey/survey-io.js','js/services/survey/survey-read.js','js/services/pws/pws_save.js','js/services/pws/pws_owned_document.js','js/services/pws/pws_identity.js','js/services/pws/pws_account.js','js/services/pws/pws_account_view.js','js/services/pws/pws_transport.js','js/services/pws/pws_setup.js','js/services/pws/pws_publication.js','js/services/pws/pws_private_storage.js','js/services/pws/pws_delegation.js','js/services/pws/pws_grants.js','js/services/pws/pws_encrypted_document.js','js/files/document-copy.js','js/services/pws/pws_document_library.js','js/services/pws/pws_document_library_view.js','js/administration/admin-hosts-workflow.js','js/administration/admin-hosts-view.js','js/administration/admin-hosts.js'].sort());
     assert.deepEqual(fs.readdirSync(path.join(root, 'js')).filter(file => file.endsWith('.js')), []);
 });
 
@@ -74,17 +74,19 @@ test('directory policy preserves approved startup splits and FS30 reader prerequ
     expected.splice(expected.findIndex(group=>group.id==='find-framework'),0,{id:'pws-document-library',onDemand:true,requires:['pws-encrypted-document','reader-menus'],scripts:['js/services/pws/pws_document_library.js','js/services/pws/pws_document_library_view.js']});
     expected.splice(expected.findIndex(group=>group.id==='tags'),0,{id:'survey',onDemand:true,requires:['editor-framework'],scripts:['js/services/survey/survey-account.js','js/services/survey/survey-io.js','js/services/survey/survey-form.js','js/services/survey/survey-formats.js','js/editors/survey/survey-view.js','js/editors/survey/survey.js','js/services/survey/survey-read.js']});
     expected.find(group=>group.id==='chat').requires.push('document-copy');
+    // Host agreements (draft stage 4 H3) add the Admin "Hosts" section to the Admin group.
+    expected.find(group=>group.id==='admin-settings').scripts.push('js/administration/admin-hosts-workflow.js','js/administration/admin-hosts-view.js','js/administration/admin-hosts.js');
     assert.deepEqual(pathsOnly(manifest), pathsOnly(expected));
     const context = vm.createContext({});
     vm.runInContext(read('js/core/feature-plan.js'), context);
     const plan = context.createFeaturePlan(manifest);
-    assert.equal(plan.scripts.length, 415);
+    assert.equal(plan.scripts.length, 418);
     assert.equal(plan.foundation.scripts.length, 8);
     assert.equal(plan.forAccountTypes([]).scripts.length, 165);
     assert.equal(plan.forAccountTypes(null).scripts.length, 257);
     const demand = manifest.filter(group => group.onDemand);
     assert.equal(demand.length, 33);
-    assert.equal(demand.reduce((sum, group) => sum + group.scripts.length, 0), 158);
+    assert.equal(demand.reduce((sum, group) => sum + group.scripts.length, 0), 161);
 });
 
 test('main and standalone HTML entry pages reference existing local scripts', () => {
