@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clist.mooc.ca/docs/clist-host-agreements.schema.json",
+  "title": "CList host-agreements entry (DRAFT, host-agreements.md, section 5.3.1)",
+  "description": "DRAFT, not part of the service-authentication v1.0 specification. Describes the https://w3id.org/clist/host-agreements entry in an issuer's /.well-known/clist-service.json. Where this schema and host-agreements.md differ, the draft text governs. Unknown keys are allowed and ignored.",
+  "type": "object",
+  "required": ["url", "specs"],
+  "properties": {
+    "url": { "type": "string", "format": "uri" },
+    "specs": {
+      "type": "object",
+      "required": ["https://w3id.org/clist/host-agreements"],
+      "properties": {
+        "https://w3id.org/clist/host-agreements": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/hostAgreementsEntry" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "origin": {
+      "type": "string",
+      "description": "A canonical origin: scheme, host and optional non-default port, with no path, query, fragment or trailing slash.",
+      "pattern": "^https?://[^/?#@\\s]+$"
+    },
+    "name": {
+      "type": "string",
+      "description": "Display name chosen by an administrator; untrusted text.",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "service": {
+      "type": "object",
+      "required": ["origin", "type"],
+      "properties": {
+        "origin": { "$ref": "#/$defs/origin" },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "The CList account type that uses the service. A hint for suggestions; never grants anything."
+        }
+      }
+    },
+    "services": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/service" }
+    },
+    "hostAgreementsEntry": {
+      "type": "object",
+      "required": ["version", "name", "requestEndpoint", "services", "accepts"],
+      "properties": {
+        "version": { "type": "string", "pattern": "^1\\.[0-9]+$" },
+        "name": { "$ref": "#/$defs/name" },
+        "requestEndpoint": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "description": "Must have the issuer's own origin."
+        },
+        "services": { "$ref": "#/$defs/services" },
+        "accepts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/origin" }
+        },
+        "acceptedBy": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["issuer", "services"],
+            "properties": {
+              "issuer": { "$ref": "#/$defs/origin" },
+              "name": { "$ref": "#/$defs/name" },
+              "services": { "$ref": "#/$defs/services" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
