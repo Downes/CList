@@ -23,4 +23,5 @@ window.CList.defaults = {
     LATEX_COMPILE: "https://texcompile.mooc.ca",
     DISCORD_BRIDGE: "https://discord.mooc.ca",
     DISCUSSIONS_PARTICIPANT_LEASES: true,
+    SUGGESTED_HOSTS: ["https://kvstore.mooc.ca", "https://kvstore.downes.ca", "https://kvstore.fallacies.ca"],
 };
