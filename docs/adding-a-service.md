@@ -39,14 +39,18 @@ does not load the full feature manifest. `interface.js` remains last in the core
 list. See [Startup sequence](startup.md) and the loading guidance linked above.
 
 Account recognition is now independent of runtime schemas. Add a type/label/icon
-descriptor to `js/core/service-catalog.js` for a built-in integration. Trusted extensions
-may call `CList.serviceCatalog.registerAccountType({type, label, icon})` before
-account discovery; duplicate registrations throw. Schema-only custom integrations
-must add this metadata registration. Reader-only keys/search providers are not
-automatically account types. Catalogue metadata does not enable a service or
-provide its runtime handler; schemas, hooks and existing registry dispatch remain
-the execution/form contracts. Catalog `readerGroup` is an audited opt-in for scoped
-reader readiness, not a field read from stored accounts.
+descriptor to `js/core/service-catalog.js` for a built-in integration (`account-panel.js`
+builds the New Account type picker dynamically from `serviceCatalog.listAccountTypes()`
+filtered by `serviceCatalog.offered(type)`). Trusted extensions may call
+`CList.serviceCatalog.registerAccountType({type, label, icon})` before account
+discovery; duplicate registrations throw. Schema-only custom integrations must add this
+metadata registration. Reader-only keys/search providers are not automatically account
+types. Catalogue metadata does not enable a service or provide its runtime handler;
+schemas, hooks and existing registry dispatch remain the execution/form contracts.
+Catalog `readerGroup` is an audited opt-in for scoped reader readiness, and `readable`
+is an optional predicate (such as `isConnectedHostedPwsAccount` for `PWS`) gating
+read-account eligibility, neither of which is read from stored account flags.
+
 
 A service hosted by the CList server itself gets its address from `window.CList.defaults`
 (`defaults.js`, written by kvstore's Admin → KVStore settings), never a hardcoded host.
@@ -116,11 +120,18 @@ Each field is stored inside the encrypted kvstore value alongside `type`. Common
 | `permissions` | Read/write flags — `'r'`, `'w'`, or `'rw'` |
 | `id` | The credential (token, password, API key) |
 
-`inputType` can be `'text'` or `'password'`. `editable: false` means the field is set by an OAuth flow and not editable by hand. Publishing services may add a `maxlength` field — see `publish_structure.md`.
+`inputType` can be `'text'`, `'password'`, `'oauth'`, or `'hidden'`. `editable: false`
+renders a display-only value plus a hidden input when editing (useful for fields set by
+an OAuth flow or generated once at creation). `inputType: 'hidden'` stores metadata,
+keys, or serialized payloads in the encrypted account JSON without rendering a user-facing
+form input; hidden fields and unknown account properties round-trip automatically across
+edits. Publishing services may add a `maxlength` field — see `publish_structure.md`.
+
 
 ### Permissions field
 
 The `permissions` string is checked with `includes()`, so a single account can carry multiple flags (e.g. `'rw'` or `'rwe'`). Each flag opts the account into a specific subsystem:
+
 
 | Flag | Checked by | Effect |
 |---|---|---|
@@ -131,14 +142,17 @@ The `permissions` string is checked with `includes()`, so a single account can c
 | `t` | `translate.js` | Used as the **Translation** service |
 | `g` | `chatgpt.js` | Used as the **AI assistant** (GPT-style chat) |
 | `z` | `summarize.js` | Used as the **Summarize** service |
+| `b` | `collections.js`, `publish.js` | Marks a bin/publish account; shown in the publish-to selector of the collection editor and any other "publish page" UI |
+| `d` | `discussions` | Marks a Room directory / live chat discovery account |
 | `s` | Historical reader model | Legacy relay/subscription flag; current feed collections use reader capabilities |
 
-Most social services use `'rw'`. Write-only targets (WordPress, Blogger) use `'w'`. Utility accounts (translators, editors, summarizers) use the single letter for their role.
+Most social services use `'rw'`. Write-only targets (WordPress, Blogger) use `'w'`. Bin providers use `'b'`. Utility accounts (translators, editors, summarizers) use the single letter for their role.
 
-Not every subsystem uses permission flags. Two notable exceptions:
+Not every subsystem uses permission flags. Notable exceptions:
 
-- **Annotate / Hypothesis** — selected by account `type` (`'Annotate'` or `'Hypothesis'`), not by a flag. The `permissions` field still controls read/write within those accounts in the normal way.
+- **Annotate / Hypothesis / PWS** — selected by account `type` (`'Annotate'`, `'Hypothesis'`, or `'PWS'`), not by a flag. `Annotate` and `PWS` also declare `defaultsKey` in `service-catalog.js`, and `PWS` gates reader eligibility through its `readable` predicate (`isConnectedHostedPwsAccount`). The `permissions` field still controls read/write within those accounts in the normal way.
 - **Collections** — not account-based at all; collection data is stored as kvstore entries with a `collection:` key prefix and has no account-level opt-in.
+
 
 ---
 

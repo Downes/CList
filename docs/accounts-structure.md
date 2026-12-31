@@ -292,9 +292,8 @@ This class (defined in `reader.css`) adds margin, padding, a light border, and r
    window.CList.schemas = window.CList.schemas || {};
    window.CList.schemas['MyType'] = { type, instanceFromKey, kvKey, fields };
    ```
-3. Add a button for the new type to the type list in `showTypePicker()` in `js/accounts/account-panel.js`.
-4. Implement the service handler and register it in `window.CList.readers['MyType']` if it supports reading.
-5. Register `window.CList.publishers['MyType']` if it supports writing.
+3. Implement the service handler and register it in `window.CList.readers['MyType']` if it supports reading.
+4. Register `window.CList.publishers['MyType']` if it supports writing.
 
 The form, save, and load are handled automatically by the schema — no service branches in `account-form.js` or `account-state.js` are needed. Use the optional account hooks for custom behaviour.
 
