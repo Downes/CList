@@ -57,8 +57,17 @@ window.CList.schemas['CListBin'] = {
 };
 
 (function () {
-    function _token() {
-        return getSiteSpecificCookie(window.CList.config.flaskSiteUrl, window.CList.keys.ACCESS_TOKEN) || '';
+    // The CListBin server receives a short-lived service token naming it
+    // alone, never the kvstore login token (service-authentication.md §10.1).
+    // The account's instance must be a plain https origin.
+    function _origin(accountData) {
+        const origin = serviceAuthCanonicalOrigin(accountData.instance || '');
+        if (!origin) throw new Error(`The CListBin address "${accountData.instance || ''}" must be a plain https origin, such as https://pastebin.example.org. Edit the account to fix it.`);
+        return origin;
+    }
+    function _send(origin, path, init) {
+        if (!window.CList.serviceTokens) throw new Error('Service authentication is not available.');
+        return window.CList.serviceTokens.fetchWithServiceToken(origin, origin + path, init);
     }
 
     window.CList.binPublishers = window.CList.binPublishers || {};
@@ -67,13 +76,10 @@ window.CList.schemas['CListBin'] = {
 
         async publish(content, mimeType, title, accountData) {
             window.CList.serviceAccess?.capture('CListBin').assert();
-            const base = (accountData.instance || '').replace(/\/$/, '');
-            const resp = await fetch(`${base}/`, {
+            const origin = _origin(accountData);
+            const resp = await _send(origin, '/', {
                 method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${_token()}`,
-                    'Content-Type':  'application/json',
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ content, mime_type: mimeType, title }),
             });
             await assertOk(resp, 'CListBin error');
@@ -83,13 +89,10 @@ window.CList.schemas['CListBin'] = {
 
         async update(serviceId, content, mimeType, accountData) {
             window.CList.serviceAccess?.capture('CListBin').assert();
-            const base = (accountData.instance || '').replace(/\/$/, '');
-            const resp = await fetch(`${base}/${serviceId}`, {
+            const origin = _origin(accountData);
+            const resp = await _send(origin, `/${encodeURIComponent(serviceId)}`, {
                 method: 'PUT',
-                headers: {
-                    'Authorization': `Bearer ${_token()}`,
-                    'Content-Type':  'application/json',
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ content, mime_type: mimeType }),
             });
             await assertOk(resp, 'CListBin update error');
@@ -99,11 +102,8 @@ window.CList.schemas['CListBin'] = {
 
         async delete(serviceId, accountData) {
             window.CList.serviceAccess?.capture('CListBin').assert();
-            const base = (accountData.instance || '').replace(/\/$/, '');
-            const resp = await fetch(`${base}/${serviceId}`, {
-                method: 'DELETE',
-                headers: { 'Authorization': `Bearer ${_token()}` },
-            });
+            const origin = _origin(accountData);
+            const resp = await _send(origin, `/${encodeURIComponent(serviceId)}`, { method: 'DELETE' });
             await assertOk(resp, 'CListBin delete error');
         },
     };

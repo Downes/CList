@@ -45,7 +45,7 @@ function clearCapturedSession(snapshot,deps) {
     try{if(!deps.preserveDrafts)for(const key of deps.listKeys().filter(key=>key.startsWith(deps.keys.EDITOR_DRAFT_PREFIX)))remove(key);}
     catch(error){warnings.push(error.message);}
     sameTarget();
-    const message='You have been logged out.'+(warnings.length?' Some browser session data could not be cleared.':'');
+    const message='You have been logged out.'+(deps.serverNotice||'')+(warnings.length?' Some browser session data could not be cleared.':'');
     try{deps.set(deps.keys.LOGOUT_MESSAGE,message);}catch(error){warnings.push('The logout notice could not be saved.');}
     return {warnings,message};
 }

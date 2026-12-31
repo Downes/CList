@@ -870,3 +870,18 @@ questions" (features `choice-codes` and `required` in `/service`).
   credentials to a remote-chosen origin. (A "Require sign-in" option was built and removed on
   2026-12-21 for that reason; don't reinstate it without a scoped, non-credential token.)
 - Tests: `tests/survey-respond.test.cjs`. Not yet browser-tested; `div.survey-respond` has no CSS.
+
+## Service-token checkpoint, stage 3 (2026-12-30)
+
+- `js/accounts/service-tokens.js` (`window.CList.serviceTokens`) implements
+  docs/service-authentication.md §5.2 and §10.1–10.5: it exchanges the kvstore
+  session for a 600 s service token per [account, issuer, service origin],
+  keeps tokens in memory only, and refuses file:// and Local mode.
+- **Never send the session token to a service.** Adapters call
+  `fetchWithServiceToken(origin, url, init)`; a service with no matching
+  discovery entry gets an error, not a fallback. CListBin is the only user so far.
+- Logout revokes the session at the issuer (up to 5 s); if unconfirmed it still
+  clears and says so.
+- Tests: `tests/service-tokens.test.cjs`. Plan and log:
+  /srv/shared/clist-private/service-auth-implementation-plan.md. Live user test
+  pending.

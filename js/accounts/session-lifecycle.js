@@ -46,11 +46,16 @@ function createSessionLifecycle(deps,view) {
     const whenRestored=async()=>{
         while(pendingRestore){const captured=pendingRestore;await Promise.race([captured,changed]);if(captured===pendingRestore)return;}
     };
-    const logout=({preserveDrafts=false}={})=>{
+    // Logout first asks the issuer to revoke the session token (service-authentication.md
+    // §10.4), waiting at most a few seconds, then clears this tab whatever the answer.
+    const logout=async({preserveDrafts=false}={})=>{
         if(loggingOut||(lastCleared&&snapshotCurrent(lastCleared)))return;generation++;pendingRestore=null;restoreChanged();deps.accountDiscoverySettled?.();deps.invalidateAuth();let snapshot,cleared;
         try{
             snapshot=sessionSnapshot(deps);loggingOut=true;summary('logging-out');
-            const result=clearCapturedSession(snapshot,{...deps,preserveDrafts});cleared=lastCleared=sessionSnapshot(deps);view.guest();summary('logged-out');
+            const revocation=deps.revoke&&!snapshot.local&&snapshot.token?await deps.revoke(snapshot):{confirmed:true};
+            const serverNotice=revocation.confirmed?'':' The account server could not confirm the end of your session'+(revocation.reason?' ('+revocation.reason+')':'')+', so it may remain valid there until it expires.';
+            if(!revocation.confirmed)console.error('Session revocation unconfirmed:',revocation.reason);
+            const result=clearCapturedSession(snapshot,{...deps,preserveDrafts,serverNotice});cleared=lastCleared=sessionSnapshot(deps);view.guest();summary('logged-out');
             if(result.warnings.length){console.error('Logout cleanup incomplete:',result.warnings);view.notice(result.message);}
             deps.reload();
         }catch(error){
@@ -75,7 +80,8 @@ function sessionLifecycle(){
         accountDiscoverySettled:(types,disabled)=>window.CList.startup?.accountDiscoverySettled?.(types,disabled),
         getKey:site=>getEncKey(site),load:session=>loadAccountRecords(session),parse:account=>parseAccountValue(account),now:()=>Date.now(),wait:ms=>new Promise(resolve=>setTimeout(resolve,ms)),
         reader:()=>window.CList.state.reader?.requestId??0,navigate:()=>playRead(),reload:()=>window.location.reload(),
-        invalidateAuth(){window.CList.state.authEpoch=(window.CList.state.authEpoch||0)+1;if(typeof cancelAuthForLogout==='function')cancelAuthForLogout();}
+        revoke:snapshot=>window.CList.serviceTokens?window.CList.serviceTokens.revokeSessionToken(snapshot):Promise.resolve({confirmed:false,reason:'service authentication is not loaded'}),
+        invalidateAuth(){window.CList.state.authEpoch=(window.CList.state.authEpoch||0)+1;window.CList.serviceTokens?.discardServiceTokens();if(typeof cancelAuthForLogout==='function')cancelAuthForLogout();}
     },window.CList.ui.sessionLifecycle);
     return _sessionLifecycle;
 }

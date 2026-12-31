@@ -1,4 +1,7 @@
 async function clistbinEnableError(run){try{await run();}catch(error){return error;}return null;}
+// Stand-in for window.CList.serviceTokens: the adapter must send only a service token
+// naming the instance origin, never the kvstore session token (service-tokens.test.cjs covers the real module).
+function clistbinServiceTokens(C){const sent=[];C.serviceTokens={fetchWithServiceToken:(origin,url,init={})=>{sent.push({origin,url});if(new URL(url).origin!==origin)throw Error('Audience mismatch');return fetch(url,{...init,headers:{...init.headers,Authorization:'Bearer service-a'}});}};return sent;}
 const clistbinEnablementCases=[
     ['configured loading omits unused CListBin code and coalesces duplicates',async check=>{
         for(const types of [[],['CListBin'],['CListBin','CListBin'],['CListBin','Bluesky']]){
@@ -25,8 +28,8 @@ const clistbinEnablementCases=[
     }],
     ['accepted create update and delete survive disablement without replay',async check=>{
         for(const mode of ['publish','update','delete']){
-            const f=await serviceSettingsFixture(),gate=foundationGate();let calls=0;globalThis.fetch=async()=>{calls++;return gate.promise;};
-            const adapter=f.C.binPublishers.CListBin,account={type:'CListBin',id:'secret'};
+            const f=await serviceSettingsFixture(),gate=foundationGate();let calls=0;globalThis.fetch=async()=>{calls++;return gate.promise;};clistbinServiceTokens(f.C);
+            const adapter=f.C.binPublishers.CListBin,account={type:'CListBin',id:'secret',instance:'https://bin.invalid'};
             const pending=mode==='publish'?adapter.publish('{}','application/json','Title',account):mode==='update'?adapter.update('accepted','{}','application/json',account):adapter.delete('accepted',account);
             await f.click('CListBin');gate.resolve({ok:true,json:async()=>({id:'accepted',url:'https://bin.invalid/accepted'})});const result=await pending;
             check(calls===1&&(mode==='delete'||result.url.includes('accepted')),'Accepted result returned once');f.dispose();
@@ -71,7 +74,7 @@ const clistbinEnablementCases=[
         check(clistbinSetupAccount({})===null&&calls===0,'Missing default has no side effect');
     }],
     ['catalogue sequence retains first receipt and stops after disable and re-enable',async check=>{
-        const f=await serviceSettingsFixture();let calls=0;
+        const f=await serviceSettingsFixture();let calls=0;clistbinServiceTokens(f.C);
         f.C.storage.kv.list=async()=>[{key:'page:one',value:JSON.stringify({id:'page-id',url:'https://page.invalid',mimeType:'text/html',title:'Page'})}];
         globalThis.decryptKVJson=async(_key,value)=>JSON.parse(value);
         globalThis.fetch=async()=>{calls++;await f.click('CListBin');await f.click('CListBin');return{ok:true,json:async()=>({id:'accepted-opml',url:'https://bin.invalid/opml'})};};
@@ -79,11 +82,14 @@ const clistbinEnablementCases=[
         check(error?.code==='ServiceUseExpired'&&calls===1,'No later ActivityPub or replay: '+error?.message+' calls='+calls);
         check(error.catalogReceipt.opml.serviceId==='accepted-opml'&&_pagesCatalogLastReceipt.opml.url==='https://bin.invalid/opml'&&!error.catalogReceipt.metadataSaved,'Accepted catalogue receipt retained privately');f.dispose();
     }],
-    ['adapter sends captured account endpoint and current authorized session header',async check=>{
-        const f=await serviceSettingsFixture();let request;
+    ['adapter sends captured account endpoint with a service token, never the session token',async check=>{
+        const f=await serviceSettingsFixture();let request;const sent=clistbinServiceTokens(f.C);
         globalThis.fetch=async(url,options)=>{request={url,options};return{ok:true,json:async()=>({id:'accepted',url:'https://bin.invalid/accepted'})};};
         await f.C.binPublishers.CListBin.publish('Body','text/plain','Title',{instance:'https://bin.invalid/'});
-        check(request.url==='https://bin.invalid/'&&request.options.headers.Authorization==='Bearer token-a','Original endpoint and authorized session');
+        check(request.url==='https://bin.invalid/'&&request.options.headers.Authorization==='Bearer service-a','Original endpoint with a service token');
+        check(sent.length===1&&sent[0].origin==='https://bin.invalid'&&!JSON.stringify(request).includes('token-a'),'Token names the instance origin; session token not sent');
+        const bad=await clistbinEnableError(()=>f.C.binPublishers.CListBin.publish('Body','text/plain','Title',{instance:'https://bin.invalid/sub'}));
+        check(/plain https origin/.test(bad?.message)&&sent.length===1,'Non-origin instance refused before any request');
         check(JSON.parse(request.options.body).content==='Body'&&JSON.parse(request.options.body).mime_type==='text/plain','Existing request contract');f.dispose();
     }],
 ];
