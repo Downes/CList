@@ -62,6 +62,16 @@ requester a credential of its own, much as OAuth does.
   specification may define other evidence types, and hosts may define and
   accept evidence types of their own (section 10.1). Host membership and group
   authorization stay separate (section 11).
+- **Related standards.** The asynchronous request, approval and session flow
+  follows the same general pattern as the Grant Negotiation and Authorization
+  Protocol (GNAP, RFC 9635), where a client asks, waits while a person
+  decides, and then continues to obtain access. Admitting a previously unknown
+  party on request is also comparable to OAuth dynamic client registration
+  (RFC 7591), although what is admitted here is a user, not a client. Unlike
+  either, the requester is identified only by a DID, proved with an
+  asymmetric signature on each request (RFC 9421, service-auth section 7) or
+  with a service token from their own issuer (section 5), and the host issues
+  no credential of its own until it approves.
 
 ## 2. Principles
 
@@ -184,7 +194,28 @@ evidence has a further rule (section 10.2).
 
 CList takes both endpoints from the host document and never assumes a path.
 The recommended paths are used here. Every route is authenticated as in
-section 5.
+section 5. Status codes and headers have their meanings in HTTP Semantics
+(RFC 9110), HTTP Caching (RFC 9111, for `Cache-Control`) and RFC 6585 (for
+`429 Too Many Requests`).
+
+**Errors.** Every error response has a JSON body of this form, the same form
+KVStore already uses on its token and host-agreement routes (after RFC 6749
+section 5.2):
+
+```
+{"error": "invalid_evidence",
+ "error_description": "evidence item 2 has no type"}
+```
+
+- `error` is REQUIRED and is one of the codes this section names
+  (`invalid_request`, `invalid_evidence`, `invalid_credential`,
+  `not_accepting`, `not_member`, `rate_limited`). A host MUST NOT invent other
+  codes for these routes; CList treats an unknown code as `invalid_request`.
+- `error_description` is OPTIONAL human-readable text. CList treats it as
+  untrusted text and MAY show it, but bases its behaviour on `error` alone.
+
+**Timestamps.** Every timestamp these routes return is an RFC 3339 date-time
+in UTC with the `Z` suffix, such as `"2027-01-31T10:00:00Z"`, as in groups.md.
 
 ### 6.1 Asking
 
@@ -217,31 +248,38 @@ Content-Type: application/json
   host that will not consider requests from someone declines them
   (section 8); a host that takes no requests sets `accepting` to false.
 - Responses:
-  - `202 Accepted`, `{"status": "pending"}`, for a stored or replaced request,
-    and for a request the host ignores after declining. The cases look the
-    same;
+  - `202 Accepted`, `{"status": "pending", "expires": "<timestamp>"}`, for
+    a stored or replaced request, and for a request the host ignores after
+    declining. The cases look the same. The host MAY add a `Retry-After`
+    header, in seconds, advising how long CList should wait before checking
+    the request (section 6.2);
   - `200 OK`, `{"status": "approved"}`, if the requester is already a member
     or was just accepted automatically (section 10.2);
   - `400` (`invalid_request` or `invalid_evidence`), `401`
     (`invalid_credential`);
   - `403` (`not_accepting`) if `accepting` is false;
-  - `429` with `Retry-After`.
+  - `429 Too Many Requests` (`rate_limited`) with `Retry-After`.
 - A pending request expires after `requestExpiryDays` (30 by default).
+  `expires` is when it does.
 
 ### 6.2 Checking
 
-`GET /access/requests` returns `{"status": "pending"}`,
-`{"status": "approved"}` or `{"status": "none"}`. A declined request reads as
-pending until it expires.
+`GET /access/requests` returns `{"status": "pending", "expires":
+"<timestamp>"}`, `{"status": "approved"}` or `{"status": "none"}`. A declined
+request reads as pending, with its original expiry, until it expires.
+
+CList checks only when the user opens the account or asks, and never more
+often than a `Retry-After` the host gave on the last `202` or `429`
+response. It does not poll in the background.
 
 ### 6.3 Using
 
 `POST /access/session` returns a session token for the requester's member
 account in the issuer's login response format, with `Cache-Control:
-no-store`, or `403` (`not_member`). From there, everything is ordinary: CList
-exchanges the session token for service tokens (service-auth section 6.1),
-and the host's services accept them because they trust their home issuer
-(host agreements §5.3.4).
+no-store`, or `403` with the error body `{"error": "not_member"}`. From
+there, everything is ordinary: CList exchanges the session token for service
+tokens (service-auth section 6.1), and the host's services accept them
+because they trust their home issuer (host agreements §5.3.4).
 
 ### 6.4 Leaving
 
@@ -352,9 +390,11 @@ key: `memberPrivateKey` from the `Group` account record for a shared
   status later and the user can withdraw it. It never sends a request again
   without the user's action.
 - CList shows a pending request as "waiting for the host's approval", with
-  the date it expires, never as a network error or a retry. The user can
-  withdraw it and ask again with a different identity, for example if they
-  sent an anonymous key when they meant to send their account identity.
+  the date it expires, never as a network error or a retry. It takes that
+  date from the host's `expires` timestamp (section 6) and shows it in the
+  user's local time. The user can withdraw it and ask again with a different
+  identity, for example if they sent an anonymous key when they meant to
+  send their account identity.
 - Once approved, CList uses `sessionEndpoint` to obtain the member account's
   session, and service tokens from it, for that host's services.
 - CList keeps the member account's session token, and the service tokens
@@ -389,6 +429,16 @@ choose the same name for different things. Short names without a scheme, such
 as `group-membership`, are reserved for types defined by this specification.
 The host describes its own types in its `evidence` policy entries (section 4),
 and CList ignores any it does not know.
+
+**Related standards.** URL-named evidence types and evidence bound to the
+requester's signed identity serve the same purposes as credential types and
+holder binding in W3C Verifiable Credentials Data Model 2.0 and Verifiable
+Presentations, and as presentation requests in OpenID for Verifiable
+Presentations (OID4VP, OpenID Foundation). This specification does not adopt
+those formats: they rely on JSON-LD processing and RDF canonicalization
+(RDFC-1.0), and on JSONPath (RFC 9535) queries in Presentation Exchange,
+which CList would need extra libraries to support in the browser. Evidence
+items here are plain JSON, signed with the formats CList already uses.
 
 ### 10.2 Group membership
 
@@ -529,8 +579,14 @@ accounts remain until the administrator removes them or inactivity expiry
 - Whether a membership can follow the requester when they migrate to a new
   identity (service-auth section 7.4). As written, a requester who migrates
   must ask again with the new identity, which costs them their access
-  (first principles, Portability). A migration statement signed by the old
-  key could let the host move the membership without a new approval.
+  (first principles, Portability). If a later version adds this, it should
+  reuse the migration record of service-auth section 7.4, which both
+  identities authorize: the old identity's signature shows it authorizes the
+  transfer, and the new identity's signature (or service token) shows it
+  consents to receive it. The host would move only memberships the
+  administrator approved by hand, or automatic memberships whose evidence
+  still names and verifies for the new identity (section 10.2); anything
+  else needs a new request.
 - Later, not in this version: invitations, which should reuse the
   `group/join` capability tokens of groups.md §5.1 and §5.2 rather than a new
   format; and automatic decisions on other grounds, for example geography,
