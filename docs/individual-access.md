@@ -20,8 +20,41 @@ Decisions so far (user, 2027-01-01):
   requester a credential of its own, as OAuth does.
 - An approval covers all of the host's services, as an agreement does.
 - Requests are limited.
-- Later, not in this version: invitations, and automatic decisions, for
-  example by group membership or geography.
+- Later, not in this version: invitations, and automatic decisions on other
+  grounds, for example geography.
+
+Decisions on the open questions (user, 2027-01-01):
+- Declines are silent: a declined request looks pending until it expires.
+  CList must make clear that the request is waiting for the host, and let the
+  user withdraw it and ask again with a different identity.
+- Membership does not expire while it is used. The administrator can always
+  remove a member. A host MAY also end memberships that go unused for a
+  period it chooses (for example a year).
+- The numbers (500 characters, 30 days, 100 pending) are defaults that the
+  administrator can change, not protocol constants.
+- Group membership is the first kind of evidence, and can be used to accept
+  requests automatically. It is the test case for other grounds. It has three
+  parts: the attestor (for example a group) that confirms the requester is a
+  member; the evidence the requester provides; and the requester's own signed
+  identity.
+- Evidence items are objects with a `type`, so later types can be added
+  without breaking parsers. Unknown types are ignored; malformed items are
+  rejected.
+
+Decisions on groups (user, 2027-01-01, after reading `groups.md`):
+- Group evidence is the member's proof bundle from `groups.md`; there is no
+  attestor server.
+- To show membership, the requester presents their group identity and signs
+  the request with it, so the host knows it is the same person each time.
+  CList warns that this identity can be correlated across hosts.
+- Leaving a group must not silently strand host memberships; `groups.md`
+  §5.4 now cross-references this.
+- Automatic approvals are re-checked against the group's revocations;
+  approvals made by hand are not.
+- Host membership and group authorization use separate identities and
+  scopes; services that reject key users cannot serve group resources to
+  `did:key` members (key binding deferred, `groups.md` §8). Invitations will
+  reuse `groups.md` capability tokens.
 
 ## Why this is needed
 
@@ -52,16 +85,20 @@ issuer.
   request access (section 5.4)".
 - **Host agreements draft, §5.3.1:** the host document entry gains an optional
   `individualAccess` object (section 5.4.1).
+- **Groups specification (`groups.md` §6.2, step 2):** issuer trust should be
+  "trusted under the rules of the route being used", so a host can check
+  group evidence from a requester whose issuer it does not otherwise trust
+  (section 5.4.7). Made 2027-01-01 at the user's request.
+- **Groups specification (`groups.md` §5.4, step 2):** a cross-reference
+  warning that deleting the `Group` record orphans host memberships bound to
+  its `memberDid` unless CList offers to withdraw first (section 5.4.7).
+  Added 2027-01-01 at the user's request.
 
 ## Open questions
 
-- Should a requester learn that they were declined, or should a declined
-  request look pending until it expires, as host requests do (§5.3.2)? This
-  draft chooses the latter, for consistency.
-- Should an approval expire, for example after a year without use?
-- The numbers: 100 pending requests, 30-day expiry, 500-character message.
-- How a host states and checks evidence (invitations, group membership,
-  geography). This draft reserves a place for it and defines no types.
+- How often a host re-checks group manifests (section 5.4.7 says at least
+  daily), and how long a manifest may be unreachable before automatic
+  memberships end.
 
 ### 5.4 Individual access
 
@@ -85,7 +122,19 @@ The host states its policy in its host document entry (§5.3.1):
   "sessionEndpoint": "https://kvstore.example.org/access/session",
   "accepting": true,
   "credentials": ["signed-request", "service-token"],
-  "evidence": []
+  "limits": {
+    "messageMaxLength": 500,
+    "requestExpiryDays": 30,
+    "memberInactivityDays": null
+  },
+  "evidence": [
+    {
+      "type": "group-membership",
+      "group": "did:key:z6MkGroup...",
+      "name": "Tuesday workshop",
+      "autoAccept": true
+    }
+  ]
 }
 ```
 
@@ -93,10 +142,18 @@ The host states its policy in its host document entry (§5.3.1):
 - `accepting`: `false` means the host is not taking individual requests now.
   CList does not offer to send one.
 - `credentials`: which credentials a requester may use (section 5.4.2).
+- `limits`: the administrator's current settings, published so CList can
+  show the user what to expect. All are optional; the defaults are a
+  500-character message, requests that expire after 30 days, and no
+  inactivity expiry (`null`). The total cap on pending requests is not
+  published.
 - `evidence`: the kinds of supporting information the host accepts with a
-  request. Reserved for later versions (invitations, group membership,
-  geography). In this version it is empty, and hosts ignore any evidence sent.
+  request (section 5.4.7). Each entry is an object with a `type`; other
+  members depend on the type. An empty or missing list means the host accepts
+  no evidence and ignores any sent. An entry with a `type` CList does not know
+  is ignored.
 - A host without `individualAccess` takes no individual requests.
+- The administrator sets all of these in the KVStore's admin settings.
 
 #### 5.4.2 Who the requester is
 
@@ -129,14 +186,25 @@ The recommended paths are used here.
 POST /access/requests
 Content-Type: application/json
 
-{"message": "I teach at Example College and would like to use Collab."}
+{"message": "I teach at Example College and would like to use Collab.",
+ "evidence": [{"type": "group-membership", "group": "did:key:z6MkGroup...",
+               "proofBundle": {"...": "..."}}]}
 ```
 
 - Authenticated as in section 5.4.2.
-- `message` is optional plain text, at most 500 characters, shown to the
-  administrator as untrusted text. `evidence` is reserved (section 5.4.1).
+- `message` is optional plain text, at most `messageMaxLength` characters
+  (500 by default), shown to the administrator as untrusted text.
+- `evidence` is an optional array of objects, each with a string `type`
+  (section 5.4.7). At most 5 items, each at most 8 KiB. The host ignores
+  items whose `type` it does not accept. It rejects the request with `400`
+  (`invalid_evidence`) if the array or an item is malformed: not an object,
+  no string `type`, over the limits, or missing a member its type requires.
+  Evidence that is well formed but does not verify (a bad signature, an
+  revoked or mismatched proof) does not fail the request: the host
+  treats the item as absent and MAY show the administrator that it failed.
 - The host applies limits: at most one pending request per requester identity;
-  a cap on pending requests in total (100 suggested); a rate limit per client
+  a cap on pending requests in total (100 suggested, set by the
+  administrator); a rate limit per client
   address; and a limit on new requester identities per period, because anyone
   can make unlimited keys (section 5). A new request from a requester with one
   pending replaces its message but keeps its expiry.
@@ -144,11 +212,13 @@ Content-Type: application/json
   - `202 Accepted`, `{"status": "pending"}`, for a stored or replaced request,
     and for a request the host ignores after declining. The cases look the
     same;
-  - `200 OK`, `{"status": "approved"}`, if the requester is already a member;
-  - `400` (`invalid_request`), `401` (`invalid_credential`);
+  - `200 OK`, `{"status": "approved"}`, if the requester is already a member
+    or was just accepted automatically (section 5.4.7);
+  - `400` (`invalid_request` or `invalid_evidence`), `401`
+    (`invalid_credential`);
   - `403` (`not_accepting`) if `accepting` is false;
   - `429` with `Retry-After`.
-- A pending request expires after 30 days.
+- A pending request expires after `requestExpiryDays` (30 by default).
 
 **Checking.** `GET /access/requests` with the same authentication returns
 `{"status": "pending"}`, `{"status": "approved"}` or `{"status": "none"}`. A
@@ -162,7 +232,8 @@ service tokens (section 6.1), and the host's services accept them because
 they trust their home issuer (§5.3.4).
 
 **Leaving.** `DELETE /access/requests` withdraws a pending request or ends
-membership. A requester can always do this.
+membership. A requester can always do this, and may then ask again with a
+different identity.
 
 #### 5.4.4 Member accounts
 
@@ -176,17 +247,23 @@ membership. A requester can always do this.
 - A member account can obtain session and service tokens. It has no credential
   storage, is never an administrator, and does not appear in the issuer's
   `accepts` or `acceptedBy`.
+- Membership does not expire while it is used. If `memberInactivityDays` is
+  set, the host MAY end a membership whose `sessionEndpoint` has not been used
+  for that many days. Because a member account has no password or recovery
+  address, this clears accounts whose keys were lost with a device. A
+  returning requester simply asks again.
 - This is access to a host's services, not a CList identity. The requester's
   identity stays their own (principle 9), and leaving a host costs them only
   that host's access.
 
 #### 5.4.5 Approving, declining and removing
 
-- Only an administrator approves. Nothing is approved automatically in this
-  version, and approval is never implied by a request or by silence.
+- An administrator approves, either one request at a time or in advance,
+  through an `autoAccept` evidence entry they set (section 5.4.7). Approval is
+  never implied by a request or by silence.
 - The administrator sees the requester identity, whether it is a `did:key` or
-  a `did:web` and which issuer vouches for it, the message, and when the
-  request expires.
+  a `did:web` and which issuer vouches for it, the message, any evidence and
+  whether it verified, and when the request expires.
 - Declining removes the pending request. The requester is not told (section
   5.4.3). The host MAY ignore new requests from a declined identity for a
   period it chooses.
@@ -208,11 +285,144 @@ membership. A requester can always do this.
   3. shows the user the host's full origin and its `name` (untrusted text),
      that approval would cover all of its services, and which identity will be
      presented: by default a key for that host alone, which reveals nothing
-     else, or, if the user chooses, their identity at their own account server;
+     else; or, if the user chooses, their identity at their own account
+     server; or, to send group evidence, their group identity (below);
   4. sends the request only after the user confirms. The confirmation is the
      local action that brings the host into configuration.
+- If the host accepts group-membership evidence for a group the user belongs
+  to, CList may offer to include the membership proof (section 5.4.7).
+- **Identity linkability warning.** When the user applies with a `Group`
+  account's `memberDid` (`did:key` or `did:web`) rather than a key for that
+  host alone, the confirmation MUST say explicitly that any host accepting
+  that identity can correlate their activity under that group identity, and
+  name the group.
+- **Signing as the group identity.** The request is signed with the member
+  identity's private key: `memberPrivateKey` from the `Group` account record
+  for a shared `did:key`, or `_did_identity_key` for a `did:web`. CList:
+  - uses that key only inside the local client, through the same signer it
+    uses for the group itself. The key is never sent anywhere, never shown in
+    a form, and never exported into any request body;
+  - signs with it only for a host the user has just confirmed, and only the
+    access routes of section 5.4.3 (asking, checking, session, leaving);
+  - signs only RFC 9421 requests (section 7) with it, whose signature base
+    (`tag="clist-v1"`, covered components) cannot be mistaken for the RFC 8785
+    acceptance or manifest signatures groups.md defines. A host can therefore
+    never turn an access-request signature into a group acceptance, or the
+    reverse;
+  - records, with the pending request or membership, which `Group` record's
+    key it used, so later session requests use the same key and leaving the
+    group can find these memberships (section 5.4.7).
 - CList records the pending request with the account, so it can check the
   status later and the user can withdraw it. It never sends a request again
   without the user's action.
+- CList shows a pending request as "waiting for the host's approval", with
+  the date it expires, never as a network error or a retry. The user can
+  withdraw it and ask again with a different identity, for example if they
+  sent an anonymous key when they meant to send their account identity.
 - Once approved, CList uses `sessionEndpoint` to obtain the member account's
   session, and service tokens from it, for that host's services.
+
+#### 5.4.7 Evidence: group membership
+
+Evidence is supporting information a requester sends with a request. Group
+membership ([Groups specification](groups.md)) is the first type, and the
+pattern for later ones. It has three parts:
+
+1. **The attestor** is the group: its Group DID and the signed group manifest
+   (groups.md §4). No attestor server is involved.
+2. **The evidence** is the member's **membership proof bundle** (groups.md
+   §5.3): the delegation chain from the Group DID to the member, and the
+   member's signed acceptance. The requester already holds it in their
+   `Group` account record.
+3. **The requester's signed identity:** the request is signed as the group
+   member identity (`memberDid`), so the host knows the same person is asking
+   each time. The bundle counts only if it names that identity, so a copied
+   bundle is useless to anyone else.
+
+**Every evidence item** is a JSON object with a string `type`. Other members
+depend on the type. A host that does not accept a type ignores the item. This
+lets later versions add types without breaking earlier hosts or clients.
+
+**The host's policy.** Each `group-membership` entry in `evidence` (section
+5.4.1) names one group the host recognises:
+
+- `group`: the Group DID. REQUIRED.
+- `name`: a display name, shown to users as untrusted text. Optional.
+- `autoAccept`: if `true`, a request with a valid proof for this group is
+  approved at once, without the administrator. If `false` or missing, the
+  proof is shown to the administrator as support for the request.
+
+The host's list is its whole trust in groups: a host accepts proofs only for
+the groups it lists. Listing one is the administrator's decision, like an
+agreement, and is the "approve in advance" of section 5.4.5.
+
+**In a request** the item is:
+
+```json
+{"type": "group-membership",
+ "group": "did:key:z6MkGroup...",
+ "proofBundle": {"...": "..."}}
+```
+
+**The requester identity** for a request carrying group evidence MUST be the
+member identity the bundle names: the group's shared `did:key`, or the
+requester's `did:web` if they joined the group with it (groups.md §5.3). A key
+made for one service (section 4.3) cannot be used, because groups.md does not
+allow it as a member identity. The request is authenticated as section 5.4.2
+describes, with that identity. The resulting member account (section 5.4.4)
+is bound to that identity.
+
+This means the host learns the person's group identity, and can recognise
+them at any other host where they use it. Showing membership requires this.
+CList says so before sending (section 5.4.6).
+
+**Checking the proof.** The host runs groups.md §6.2 with
+`authenticatedMemberDid` set to the identity that authenticated this request,
+after confirming that the item's `group` is in its own list. It fetches the
+group manifest under groups.md §6.1. For issuer trust (groups.md §6.2 step 2)
+the host applies the rules of this route (section 5.4.2), not a service's
+allowlist.
+
+A proof that fails any step is treated as absent (section 5.4.3). If one passes
+and its entry has `autoAccept` true, the host approves the request at once
+(responding `200`, `{"status": "approved"}`) and records the Group DID and the
+acceptance's `acceptanceCid` with the membership.
+
+**Re-checking automatic approvals.** A membership approved automatically
+through a group lasts only as long as the group membership behind it. The
+host re-fetches the group manifest (groups.md §6.1) at least daily for each
+group it has auto-approved members through, and ends any such membership
+whose `acceptanceCid`, or a token in its recorded proof chain, appears in the
+manifest's `revocations`. Ending it works as removal does (section 5.4.5).
+Memberships an administrator approved by hand are not re-checked: the
+administrator's decision stands until they remove the member. If the
+manifest cannot be fetched, the host keeps the membership and tries again;
+it MAY end it after the manifest has been unreachable for a period it
+chooses.
+
+**Invitations, later.** When hosts gain invitations, they should reuse the
+`group/join` capability tokens of groups.md §5.1 and §5.2 rather than a new
+format.
+
+**Separate identities, separate scopes.** Host membership
+(`did:web:<host>:users:<id>`, this section) governs general account access on
+a host. Group resource authorization (groups.md §7) applies strictly to
+requests authenticated as the group's `memberDid`. The two do not combine on
+one request: a service token for the member account does not satisfy a group
+ACL. Group evidence only gets a person a host membership; it does not link the
+member account to `memberDid` at the host's services.
+
+**Service key-user policy.** A `did:key` `memberDid` is a key user at every
+service, so a service configured to reject key users cannot grant group ACL
+access to members who joined with a dedicated `did:key`, whether or not they
+are host members. A private key-binding extension that would close this gap is
+recorded in groups.md §8 and is not part of this draft.
+
+**Leaving the group.** Under groups.md §5.4, leaving a group deletes its
+`Group` account record, and with a shared `did:key` that deletes the key.
+A host membership bound to that key then can no longer be used. Before
+deleting a `Group` record, CList lists the host memberships bound to its
+identity (the record's `hostMemberships` field, groups.md §5.3) and offers
+to leave them (`DELETE /access/requests`). If the user goes ahead without
+doing so, the orphaned member accounts remain until the administrator
+removes them or inactivity expiry (section 5.4.4) ends them.
