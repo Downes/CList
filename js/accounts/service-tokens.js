@@ -11,6 +11,10 @@
 const SERVICE_AUTH_SPEC = 'https://w3id.org/clist/service-auth';
 const SERVICE_AUTH_TOKEN_TYPE = 'urn:ietf:params:oauth:token-type:access_token';
 const SERVICE_AUTH_GRANT = 'urn:ietf:params:oauth:grant-type:token-exchange';
+// Draft host agreements (docs/host-agreements.md §5.3): suggestions only, never trust.
+const HOST_AGREEMENTS_SPEC = 'https://w3id.org/clist/host-agreements';
+const HOST_SUGGESTIONS_MAX = 100;
+const HOST_NAME_MAX = 80;
 
 // A canonical origin is an https URL with no user info, path, query or
 // fragment. Returns the origin string, or null for anything else.
@@ -31,6 +35,13 @@ function serviceAuthEndpointOnOrigin(value, origin) {
         const url = new URL(value);
         return url.protocol === 'https:' && url.origin === origin && !url.username && !url.password && !url.hash;
     } catch { return false; }
+}
+
+// A host's name is untrusted display text: control characters removed, length capped,
+// and the host's own address used when it gives none.
+function serviceAuthDisplayName(value, fallback) {
+    const text = typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim() : '';
+    return (text || fallback).slice(0, HOST_NAME_MAX);
 }
 
 function serviceAuthError(message, code) {
@@ -248,7 +259,70 @@ function createServiceTokens(deps) {
         }
     }
 
-    return { tokenFor, fetchWithServiceToken, discardServiceTokens, revokeSessionToken, fetchPublicJson };
+    // "Services you can use with this account" (host-agreements draft §5.3.5), read from the
+    // user's own issuer's document only. The listed origins are suggestions: nothing here
+    // fetches, contacts or authenticates to them, and the hosts' documents are not read.
+    // Resolves to [{origin, type, hostName, own}]; an issuer without the document gives [].
+    async function hostSuggestions() {
+        const session = currentSession();
+        const doc = await cachedDocument(`${session.issuer}/.well-known/clist-service.json`, { allowMissing: true });
+        if (!sameSession(session, deps.session())) throw serviceAuthError('The account session changed. The request was stopped.', 'session_changed');
+        if (!doc) return [];
+        let docOrigin = null;
+        try { docOrigin = new URL(doc.url).origin; } catch { /* reported below */ }
+        if (docOrigin !== session.issuer) throw serviceAuthError("The account server's host document names a different address.", 'issuer_mismatch');
+        const entries = doc.specs?.[HOST_AGREEMENTS_SPEC];
+        const entry = Array.isArray(entries) && entries.find(e => typeof e?.version === 'string' && /^1(\.|$)/.test(e.version));
+        if (!entry) return [];
+        // The issuer's own services first, then each host that accepts its users.
+        const groups = [{ name: entry.name, fallback: new URL(session.issuer).host, services: entry.services, own: true }];
+        if (Array.isArray(entry.acceptedBy)) for (const host of entry.acceptedBy) {
+            const hostIssuer = serviceAuthCanonicalOrigin(host?.issuer);
+            if (hostIssuer && hostIssuer !== session.issuer)
+                groups.push({ name: host.name, fallback: new URL(hostIssuer).host, services: host.services, own: false });
+        }
+        const seen = new Set(), suggestions = [];
+        for (const group of groups) {
+            if (!Array.isArray(group.services)) continue;
+            const hostName = serviceAuthDisplayName(group.name, group.fallback);
+            for (const service of group.services) {
+                const origin = serviceAuthCanonicalOrigin(service?.origin);
+                const type = typeof service?.type === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(service.type) ? service.type : null;
+                const key = origin && type ? JSON.stringify([origin, type]) : null;
+                if (!key || seen.has(key)) continue;
+                seen.add(key);
+                suggestions.push({ origin, type, hostName, own: group.own });
+                if (suggestions.length >= HOST_SUGGESTIONS_MAX) return suggestions;
+            }
+        }
+        return suggestions;
+    }
+
+    // After the user adds a service (§5.3.5): does its description refuse this account server?
+    // {accepted: false, issuer} only for an allowlist that leaves the issuer out; {accepted: true}
+    // for open or listed; {accepted: null} for anything else, which surfaces on first use instead.
+    // Never throws, so it cannot turn a saved account into a failed save.
+    async function checkIssuerAccepted(serviceOrigin) {
+        const origin = serviceAuthCanonicalOrigin(serviceOrigin);
+        if (!origin) return { accepted: null };
+        try {
+            const session = currentSession();
+            const doc = await cachedDocument(`${origin}/.well-known/clist-service.json`, { allowMissing: true });
+            let docOrigin = null;
+            try { docOrigin = new URL(doc?.url).origin; } catch { /* no usable description */ }
+            if (!doc || docOrigin !== origin) return { accepted: null };
+            const entries = doc.specs?.[SERVICE_AUTH_SPEC];
+            const entry = Array.isArray(entries) && entries.find(e => typeof e?.version === 'string' && /^1(\.|$)/.test(e.version)
+                && Array.isArray(e.credentials) && e.credentials.includes('service-token'));
+            if (!entry) return { accepted: null };
+            if (entry.issuerTrust === 'open') return { accepted: true };
+            if (entry.issuerTrust !== 'allowlist') return { accepted: null };
+            return Array.isArray(entry.issuers) && entry.issuers.includes(session.issuer)
+                ? { accepted: true } : { accepted: false, issuer: session.issuer };
+        } catch { return { accepted: null }; }
+    }
+
+    return { tokenFor, fetchWithServiceToken, discardServiceTokens, revokeSessionToken, fetchPublicJson, hostSuggestions, checkIssuerAccepted };
 }
 
 // The page-wide instance, reading the current tab's session each time.

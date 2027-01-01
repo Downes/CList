@@ -53,6 +53,7 @@ window.CList.schemas['Survey'] = {
     },
     type: 'Survey',
     instanceFromKey: true,
+    keyIsOrigin: true, // the key is the service's plain https origin, so a suggested service can fill it
     kvKey: { label: 'Instance URL', placeholder: 'https://survey.example.org' },
     fields: [
         { key: 'title',       label: 'Label',       editable: true, inputType: 'text', placeholder: 'My Survey', default: '' },

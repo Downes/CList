@@ -49,6 +49,7 @@ window.CList.schemas['CListBin'] = {
     },
     type: 'CListBin',
     instanceFromKey: true,
+    keyIsOrigin: true, // the key is the service's plain https origin, so a suggested service can fill it
     kvKey: { label: 'Instance URL', placeholder: 'https://pastebin.example.org' },
     fields: [
         { key: 'title',       label: 'Label',       editable: true, inputType: 'text', placeholder: 'My CListBin', default: '' },

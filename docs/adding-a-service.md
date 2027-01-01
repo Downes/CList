@@ -111,6 +111,16 @@ window.CList.schemas['MyService'] = {
 ### `kvKey`
 The key stored in kvstore identifies the account and becomes `accountData.instance` when `instanceFromKey: true`. Use `user@instance.example` for federated services (parseable by `extractBaseUrl`), or a bare ID like a blog ID for non-federated services.
 
+### `keyIsOrigin`
+Set `keyIsOrigin: true` only when the key *is* the service's plain https origin, such as
+`https://pastebin.example.org`: no path, user name or `wss://` scheme (currently CListBin, Survey
+and Discussions). The New Account picker lists "Services you can use with this account" from the
+user's own account server (draft `docs/host-agreements.md` §5.3.5). When the user clicks **Add**
+on one, this flag lets CList fill the key with that origin. Without it, Add opens the type's
+normal New Account form empty, and the origin stays visible in the list for the user to copy.
+The flag only fills the form. It grants nothing and contacts nothing, so don't use it as a
+capability check elsewhere.
+
 ### `fields`
 Each field is stored inside the encrypted kvstore value alongside `type`. Common fields:
 

@@ -382,3 +382,69 @@ test('Manage Accounts no longer exposes a separate PWS document library',async()
     assert.equal(root.querySelectorAll('button').some(b=>b.textContent==='PWS documents'),false);
     assert.equal(calls.some(ids=>ids.includes('pws-document-library')),false);
 });
+
+// Host agreements draft §5.3.5: "Services you can use with this account" in New Account.
+function suggestionFixture(suggestions, { check } = {}) {
+    const f = fixture({ panel: true }); f.cList.defaults = { DISCUSSIONS: 'https://directory.invalid' }; f.load('discussions-account.js');
+    const calls = { suggestions: 0, checks: [] };
+    f.cList.serviceTokens = {
+        hostSuggestions: async () => { calls.suggestions++; return typeof suggestions === 'function' ? suggestions() : suggestions; },
+        checkIssuerAccepted: async origin => { calls.checks.push(origin); return check ? check(origin) : { accepted: true }; },
+    };
+    return { f, calls };
+}
+const suggestionRows = root => root.querySelectorAll('.host-suggestions').flatMap(section => section.querySelectorAll('.account-list-item'));
+
+test('New Account lists suggested services with full origin and host name; Add fills the address without contacting it', async () => {
+    const { f, calls } = suggestionFixture([
+        { origin: 'https://rooms.example', type: 'Discussions', hostName: '<img src=x>', own: false },
+        { origin: 'https://unknown.example', type: 'NotOffered', hostName: 'Kv', own: true }]);
+    const root = f.ctx.kvstoreAccountsPanel(); await f.flush(); await root.querySelector('#add-account-btn').click(); await f.flush();
+    const rows = suggestionRows(root);
+    assert.equal(calls.suggestions, 1); assert.equal(rows.length, 1);
+    assert.ok(rows[0].textContent.includes('https://rooms.example')); assert.ok(rows[0].textContent.includes('<img src=x>'));
+    assert.equal(rows[0].querySelectorAll('img').length, 0);
+    await rows[0].querySelectorAll('button').find(button => button.textContent === 'Add').click();
+    assert.equal(root.querySelector('#sharedForm').style.display, 'block');
+    assert.equal(root.querySelector('#_keyInput').value, 'https://rooms.example');
+    assert.equal(f.writes.length, 0); assert.deepEqual(calls.checks, []); assert.deepEqual(f.errors, []);
+});
+
+test('suggestions are not requested in local mode and are not rendered into a picker that was left', async () => {
+    const local = suggestionFixture([]); local.f.cList.isLocalMode = () => true;
+    const localRoot = local.f.ctx.kvstoreAccountsPanel(); await local.f.flush(); await localRoot.querySelector('#add-account-btn').click(); await local.f.flush();
+    assert.equal(local.calls.suggestions, 0);
+    let release;
+    const late = suggestionFixture(() => new Promise(resolve => { release = resolve; }));
+    const root = late.f.ctx.kvstoreAccountsPanel(); await late.f.flush(); await root.querySelector('#add-account-btn').click();
+    await root.querySelectorAll('button').find(button => button.textContent.endsWith('Room directory')).click();
+    release([{ origin: 'https://rooms.example', type: 'Discussions', hostName: 'Kv', own: true }]); await late.f.flush();
+    assert.equal(suggestionRows(root).length, 0); assert.deepEqual(late.f.errors, []);
+});
+
+test('adding a service that refuses this account server saves nothing and keeps the form open', async () => {
+    const add = async initial => {
+        let check = initial;
+        const { f, calls } = suggestionFixture([], { check: origin => check(origin) });
+        const root = f.ctx.kvstoreAccountsPanel(); await f.flush(); await root.querySelector('#add-account-btn').click();
+        await root.querySelectorAll('button').find(button => button.textContent.endsWith('Room directory')).click();
+        root.querySelector('#_keyInput').value = 'https://rooms.example'; root.querySelector('#titleInput').value = 'Rooms';
+        await root.querySelector('#submitBtn').click(); await f.flush();
+        return { f, calls, root, setCheck: next => { check = next; } };
+    };
+    const refused = await add(() => ({ accepted: false, issuer: 'https://kv.test' }));
+    assert.equal(refused.f.writes.length, 0); assert.deepEqual(refused.calls.checks, ['https://rooms.example']);
+    assert.equal(refused.f.errors.length, 1); assert.ok(refused.f.errors[0].message.includes("doesn't accept accounts from https://kv.test, so the account was not added"));
+    assert.ok(!refused.f.messages.includes('Account saved.'));
+    assert.equal(refused.root.querySelector('#_keyInput').value, 'https://rooms.example');
+    for (const result of [{ accepted: true }, { accepted: null }]) {
+        const ok = await add(() => result); assert.equal(ok.f.writes.length, 1); assert.deepEqual(ok.f.errors, []);
+    }
+    // Editing an existing account does not re-check it.
+    const edit = await add(() => ({ accepted: true }));
+    edit.setCheck(() => ({ accepted: false, issuer: 'https://kv.test' }));
+    edit.calls.checks.length = 0; edit.f.errors.length = 0;
+    await edit.root.querySelectorAll('button').find(button => button.textContent.includes('Rooms')).click(); await edit.f.flush();
+    await edit.root.querySelector('#submitBtn').click(); await edit.f.flush();
+    assert.equal(edit.f.writes.length, 2); assert.deepEqual(edit.calls.checks, []);
+});

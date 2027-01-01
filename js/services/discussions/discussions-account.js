@@ -49,6 +49,7 @@ window.CList.schemas['Discussions'] = {
     },
     type: 'Discussions',
     instanceFromKey: true,
+    keyIsOrigin: true, // the key is the service's plain https origin, so a suggested service can fill it
     kvKey: { label: 'Room directory URL', placeholder: 'https://discussions.example.org' },
     fields: [
         { key: 'title',       label: 'Server name', editable: true, inputType: 'text', placeholder: 'My room directory', default: '' },

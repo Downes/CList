@@ -177,3 +177,68 @@ test('revocation discards cached service tokens', async () => {
     await w.tokens.revokeSessionToken({ serverUrl: ISSUER, token: 'session-secret', local: false });
     assert.equal(await w.tokens.tokenFor(SERVICE), 'svc-2');
 });
+
+// Host agreements draft §5.3.5: suggestions come from the user's own issuer's document only.
+const hostDoc = (entry = {}, url = ISSUER + '/.well-known/clist-service.json') => ({ url, specs: { 'https://w3id.org/clist/host-agreements': [{
+    version: '1.0', name: 'Kv Example', requestEndpoint: ISSUER + '/hosts/requests', accepts: [],
+    services: [{ origin: SERVICE, type: 'CListBin' }, { origin: 'https://survey.example', type: 'Survey' }], ...entry }] } });
+
+test('host suggestions list the issuer\'s own services and acceptedBy hosts without contacting them', async () => {
+    const w = world({ routes: { [ISSUER + '/.well-known/clist-service.json']: () => json(hostDoc({
+        acceptedBy: [{ issuer: 'https://other.example', name: 'Other <b>host</b>', services: [{ origin: 'https://bin.other.example', type: 'CListBin' }] }] })) } });
+    const list = await w.tokens.hostSuggestions();
+    assert.deepEqual(JSON.parse(JSON.stringify(list)), [
+        { origin: SERVICE, type: 'CListBin', hostName: 'Kv Example', own: true },
+        { origin: 'https://survey.example', type: 'Survey', hostName: 'Kv Example', own: true },
+        { origin: 'https://bin.other.example', type: 'CListBin', hostName: 'Other <b>host</b>', own: false }]);
+    assert.deepEqual(w.calls.map(c => c.url), [ISSUER + '/.well-known/clist-service.json']);
+    assert.equal(w.calls[0].auth, null); assert.equal(w.calls[0].init.credentials, 'omit');
+});
+
+test('host suggestions drop malformed entries, cap names, and default a missing name to the host', async () => {
+    const w = world({ routes: { [ISSUER + '/.well-known/clist-service.json']: () => json(hostDoc({ name: '', services: [
+        { origin: 'http://plain.example', type: 'CListBin' }, { origin: 'https://x.example/path', type: 'CListBin' },
+        { origin: 'https://ok.example', type: 'bad type!' }, { origin: 'https://ok.example', type: 'Survey' },
+        { origin: 'https://ok.example/', type: 'Survey' }, null],
+        acceptedBy: [{ issuer: 'not-an-origin', name: 'x', services: [{ origin: 'https://y.example', type: 'Survey' }] },
+            { issuer: ISSUER, name: 'self', services: [{ origin: 'https://z.example', type: 'Survey' }] },
+            { issuer: 'https://long.example', name: 'n'.repeat(200) + '\u0007', services: [{ origin: 'https://l.example', type: 'Survey' }] }] })) } });
+    const list = await w.tokens.hostSuggestions();
+    assert.deepEqual(JSON.parse(JSON.stringify(list.map(s => [s.origin, s.type]))), [['https://ok.example', 'Survey'], ['https://l.example', 'Survey']]);
+    assert.equal(list[0].hostName, 'kv.example'); assert.equal(list[1].hostName, 'n'.repeat(80));
+});
+
+test('host suggestions: no document or no host entry gives none; a mismatched url is refused', async () => {
+    assert.deepEqual(Array.from(await world().tokens.hostSuggestions()), []);
+    const none = world({ routes: { [ISSUER + '/.well-known/clist-service.json']: () => json({ url: ISSUER + '/.well-known/clist-service.json', specs: {} }) } });
+    assert.deepEqual(Array.from(await none.tokens.hostSuggestions()), []);
+    const wrong = world({ routes: { [ISSUER + '/.well-known/clist-service.json']: () => json(hostDoc({}, 'https://evil.example/.well-known/clist-service.json')) } });
+    assert.equal(await code(wrong.tokens.hostSuggestions()), 'issuer_mismatch');
+});
+
+test('host suggestions are refused logged out, in local mode and as a file, with no request', async () => {
+    for (const session of [{ token: null }, { local: true }, { fileProtocol: true }]) {
+        const w = world({ session });
+        assert.notEqual(await code(w.tokens.hostSuggestions()), 'no error');
+        assert.equal(w.calls.length, 0);
+    }
+});
+
+test('issuer acceptance check: allowlist without the issuer is refused; open, listed or unknown are not', async () => {
+    const check = async (route, session) => {
+        const w = world({ routes: route ? { [SERVICE + '/.well-known/clist-service.json']: route } : {}, session });
+        const result = await w.tokens.checkIssuerAccepted(SERVICE);
+        assertSessionTokenOnlyAtIssuer(w.calls);
+        assert.equal(w.exchanges().length, 0);
+        return JSON.parse(JSON.stringify(result));
+    };
+    assert.deepEqual(await check(() => json(serviceDoc({ issuers: ['https://other.example'] }))), { accepted: false, issuer: ISSUER });
+    assert.deepEqual(await check(), { accepted: true });
+    assert.deepEqual(await check(() => json(serviceDoc({ issuerTrust: 'open', issuers: [] }))), { accepted: true });
+    assert.deepEqual(await check(() => json(serviceDoc({ issuerTrust: 'none' }))), { accepted: null });
+    assert.deepEqual(await check(() => new Response('missing', { status: 404 })), { accepted: null });
+    assert.deepEqual(await check(() => json(serviceDoc({}, 'https://evil.example/.well-known/clist-service.json'))), { accepted: null });
+    assert.deepEqual(await check(() => { throw new Error('offline'); }), { accepted: null });
+    assert.deepEqual(await check(undefined, { local: true }), { accepted: null });
+    assert.deepEqual(JSON.parse(JSON.stringify(await world().tokens.checkIssuerAccepted('https://bin.example/path'))), { accepted: null });
+});
