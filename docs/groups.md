@@ -70,7 +70,7 @@ corollaries:
   `did:key` MUST NOT be used as a `memberDid` for a multi-service group,
   because other services cannot observe that key. A `memberDid` may also be
   presented to hosts as group-membership evidence (`individual-access.md`
-  §5.4.7); any host that accepts it can correlate the user's activity under
+  §10.2); any host that accepts it can correlate the user's activity under
   that group identity.
 - **Group account record (`type: 'Group'`)**: a registered CList account entry
   in the user's encrypted KVStore (`accounts-structure.md`, recognized via
@@ -381,7 +381,7 @@ The user's client then:
      account edits (`accounts-structure.md`).
    - `hostMemberships` (optional, also `inputType: 'hidden'`) lists the hosts
      where this `memberDid` was used to request host membership
-     (`individual-access.md` §5.4.7), with the time each began, so leaving the
+     (`individual-access.md` §10.2), with the time each began, so leaving the
      group (section 5.4) can offer to withdraw from them first.
 
 > **Design note on W3C Verifiable Credentials.** Conceptually, the
@@ -430,7 +430,7 @@ in any other format.
      key bindings).
      Deleting `group:<groupDid>` (and with it `memberPrivateKey`) orphans any
      host membership bound to that `memberDid`
-     ([individual-access.md](individual-access.md) §5.4.7) unless CList first
+     ([individual-access.md](individual-access.md) §10.2) unless CList first
      offers to withdraw from those hosts.
 - **Steward revocation:** A steward with `group/govern` or `group/moderate`
   removes a member by adding the member's `acceptanceCid` or `inviteCid` to
@@ -472,7 +472,7 @@ Given `(groupDid, authenticatedMemberDid, proofBundle?)`:
    For an ordinary service route, that is the service's local `allowlist`
    (including any active host agreements; `host-agreements.md` section 5.3.4).
    For an individual access request, it is that route's own rule, which
-   accepts any issuer (`individual-access.md` §5.4.2 and §5.4.7).
+   accepts any issuer (`individual-access.md` §5 and §10.2).
 3. **Mode check:**
    - If the service already holds a verified, cached `roster.json` for
      `groupDid` (in `public` or `service-readable` mode), check that
@@ -522,7 +522,7 @@ layers, and presenting `MembershipProofBundle` solely as an authorization
 artifact when needed.
 
 - **Separate identities, separate scopes:** Host membership
-  (`did:web:<host>:users:<id>`, `individual-access.md` §5.4) governs general
+  (`did:web:<host>:users:<id>`, `individual-access.md` §7) governs general
   account access on a host, whereas group resource authorization (this
   section) applies strictly to requests authenticated as the group's
   `memberDid` (`did:key` or `did:web`). A service token issued to a host
@@ -641,5 +641,5 @@ symmetric **Group Content Key (`GCK`)** (`AES-256-GCM`) wrapped per member:
   can confirm to its own services (without publishing the link) that a
   `did:key` `memberDid` belongs to one of its member accounts, letting
   services that reject key users still honour group ACLs for those members
-  (`individual-access.md` §5.4.7). Deferred: it needs a new kvstore route,
+  (`individual-access.md` §11). Deferred: it needs a new kvstore route,
   service changes, and discloses the link to the host's services.
