@@ -134,7 +134,9 @@ The host states its policy in its host document entry (host agreements
     "messageMaxLength": 500,
     "requestExpiryDays": 30,
     "memberInactivityDays": null,
-    "maxPendingRequests": 100
+    "maxPendingRequests": 100,
+    "manifestGraceDays": 7,
+    "manifestEndDays": 30
   },
   "evidence": [
     {
@@ -154,10 +156,13 @@ The host states its policy in its host document entry (host agreements
 - `limits`: the administrator's current settings, published so CList can
   show the user what to expect. All are optional; the defaults are a
   500-character message, requests that expire after 30 days, no
-  inactivity expiry (`null`), and at most 100 pending requests in total
-  (`maxPendingRequests`). A host that applies other limits (section 6.1)
-  SHOULD make them known to requesters, for example on its own web pages,
-  so that no limit is hidden.
+  inactivity expiry (`null`), at most 100 pending requests in total
+  (`maxPendingRequests`), and, for memberships approved automatically
+  through a group, suspension after 7 days and ending after 30 days without
+  a successful check of the group's manifest (`manifestGraceDays`,
+  `manifestEndDays`, section 10.2). A host that applies other limits
+  (section 6.1) SHOULD make them known to requesters, for example on its own
+  web pages, so that no limit is hidden.
 - `evidence`: the kinds of supporting information the host accepts with a
   request (section 10). Each entry is an object with a `type`; other members
   depend on the type. An empty or missing list means the host accepts no
@@ -209,8 +214,9 @@ section 5.2):
 
 - `error` is REQUIRED and is one of the codes this section names
   (`invalid_request`, `invalid_evidence`, `invalid_credential`,
-  `not_accepting`, `not_member`, `rate_limited`). A host MUST NOT invent other
-  codes for these routes; CList treats an unknown code as `invalid_request`.
+  `not_accepting`, `not_member`, `suspended`, `rate_limited`). A host MUST
+  NOT invent other codes for these routes; CList treats an unknown code as
+  `invalid_request`.
 - `error_description` is OPTIONAL human-readable text. CList treats it as
   untrusted text and MAY show it, but bases its behaviour on `error` alone.
 
@@ -265,8 +271,11 @@ Content-Type: application/json
 ### 6.2 Checking
 
 `GET /access/requests` returns `{"status": "pending", "expires":
-"<timestamp>"}`, `{"status": "approved"}` or `{"status": "none"}`. A declined
-request reads as pending, with its original expiry, until it expires.
+"<timestamp>"}`, `{"status": "approved"}`, `{"status": "suspended"}` or
+`{"status": "none"}`. A declined request reads as pending, with its original
+expiry, until it expires. `suspended` means a membership approved
+automatically through a group is paused because the host cannot currently
+check the group's manifest (section 10.2).
 
 CList checks only when the user opens the account or asks, and never more
 often than a `Retry-After` the host gave on the last `202` or `429`
@@ -276,7 +285,8 @@ response. It does not poll in the background.
 
 `POST /access/session` returns a session token for the requester's member
 account in the issuer's login response format, with `Cache-Control:
-no-store`, or `403` with the error body `{"error": "not_member"}`. From
+no-store`; or `403` with the error body `{"error": "not_member"}`, or
+`{"error": "suspended"}` while the membership is suspended. From
 there, everything is ordinary: CList exchanges the session token for service
 tokens (service-auth section 6.1), and the host's services accept them
 because they trust their home issuer (host agreements §5.3.4).
@@ -305,9 +315,10 @@ identity.
   anything (IA2).
 - Membership does not expire while it is used. If `memberInactivityDays` is
   set, the host MAY end a membership whose `sessionEndpoint` has not been used
-  for that many days. Because a member account has no password or recovery
-  address, this clears accounts whose keys were lost with a device. A
-  returning requester simply asks again.
+  for that many days; days spent suspended (section 10.2) do not count.
+  Because a member account has no password or recovery address, this clears
+  accounts whose keys were lost with a device. A returning requester simply
+  asks again.
 - This is access to a host's services, not a CList identity. The requester's
   identity stays their own (service-auth principle 9), and leaving a host
   costs them only that host's access.
@@ -356,6 +367,22 @@ there, CList:
 If the host accepts group-membership evidence for a group the user belongs
 to, CList may offer to include the membership proof (section 10.2).
 
+**Checking evidence before sending.** The host's response does not say what
+it made of the evidence (section 6.1), so CList checks it first and tells the
+user before they confirm:
+
+- an item whose `type` the host's `evidence` policy does not list will be
+  ignored, and CList says so and offers to leave it out;
+- for group membership, CList verifies its own proof bundle as the host would
+  (groups.md §6.2), including fetching the group's manifest for revocations.
+  If the proof fails, or the manifest cannot be fetched, CList says so; the
+  user may still send the request, which the administrator can then decide
+  by hand.
+
+The host's responses stay silent about evidence on purpose: listing results
+would let a requester tell a declined request, which the host ignores, from a
+pending one.
+
 **Identity linkability warning.** When the user applies with a `Group`
 account's `memberDid` (`did:key` or `did:web`) rather than a key for that host
 alone, the confirmation MUST say explicitly that any host accepting that
@@ -397,6 +424,9 @@ key: `memberPrivateKey` from the `Group` account record for a shared
   send their account identity.
 - Once approved, CList uses `sessionEndpoint` to obtain the member account's
   session, and service tokens from it, for that host's services.
+- CList shows a suspended membership as paused because the host cannot
+  currently confirm the user's group membership, not as removal or an error.
+  It checks again only as section 6.2 allows.
 - CList keeps the member account's session token, and the service tokens
   made from it, as it keeps any other session and service token: per tab,
   never shared between tabs, and renewed as service-auth section 10.3
@@ -508,9 +538,20 @@ group it has auto-approved members through, and ends any such membership
 whose `acceptanceCid`, or a token in its recorded proof chain, appears in the
 manifest's `revocations`. Ending it works as removal does (section 8).
 Memberships an administrator approved by hand are not re-checked: the
-administrator's decision stands until they remove the member. If the manifest
-cannot be fetched, the host keeps the membership and tries again; it MAY end
-it after the manifest has been unreachable for a period it chooses.
+administrator's decision stands until they remove the member.
+
+**When the manifest cannot be checked.** The host keeps trying at least daily.
+If the manifest has not been fetched and verified for `manifestGraceDays`
+(7 by default), the host **suspends** each membership approved automatically
+through that group: `POST /access/session` returns `403` (`suspended`) and
+`GET /access/requests` returns `{"status": "suspended"}`, but the membership
+is kept. Service tokens already issued expire within 10 minutes. When the
+manifest next fetches and verifies, the host restores every suspended
+membership not found in its `revocations`, and ends those that are. If
+`manifestEndDays` (30 by default) pass without a successful check, the host
+ends the suspended memberships as removal does (section 8). Suspension stops
+access when the host cannot be sure (failing closed), while an outage alone
+does not cost members their membership.
 
 **Leaving the group.** Under groups.md §5.4, leaving a group deletes its
 `Group` account record, and with a shared `did:key` that deletes the key. A
@@ -565,28 +606,23 @@ accounts remain until the administrator removes them or inactivity expiry
 
 ## 13. Open questions
 
-- How often a host re-checks group manifests (section 10.2 says at least
-  daily), and how long a manifest may be unreachable before automatic
-  memberships end. Keeping memberships while the manifest cannot be
-  checked fails open, which sits uneasily with the local-consent rule's
-  "fail closed on uncertainty"; ending them at once would let an outage
-  remove members (IA11).
-- Whether the `202` and `200` responses (section 6.1) should list the
-  evidence items the host ignored or could not verify, so CList can tell
-  the user. First principles prefer that a receiver reject unsupported
-  input with an error; the silent form is simpler and discloses less about
-  the host's policy.
-- Whether a membership can follow the requester when they migrate to a new
-  identity (service-auth section 7.4). As written, a requester who migrates
-  must ask again with the new identity, which costs them their access
-  (first principles, Portability). If a later version adds this, it should
-  reuse the migration record of service-auth section 7.4, which both
-  identities authorize: the old identity's signature shows it authorizes the
-  transfer, and the new identity's signature (or service token) shows it
-  consents to receive it. The host would move only memberships the
-  administrator approved by hand, or automatic memberships whose evidence
-  still names and verifies for the new identity (section 10.2); anything
-  else needs a new request.
+- Not in this version: whether a membership can follow the requester when
+  they migrate to a new identity (service-auth section 7.4). As written, a
+  requester who migrates must ask again with the new identity, which costs
+  them their access (first principles, Portability). If a later version adds
+  this, it should reuse the migration record of service-auth section 7.4,
+  which both identities authorize: the old identity's signature shows it
+  authorizes the transfer, and the new identity's signature (or service
+  token) shows it consents to receive it. The host would move only
+  memberships the administrator approved by hand, or automatic memberships
+  whose evidence still names and verifies for the new identity
+  (section 10.2); anything else needs a new request. A migration record
+  tells the host that the two identities belong to the same person, so CList
+  would say so before the user confirms (IA5). Until then the cost is small:
+  an automatic member asks again and is approved at once, and a member
+  approved by hand can ask again with a message naming the old identity.
+  Revisit when KVStore implements service-auth section 7.4 migration, since
+  the same code would serve both.
 - Later, not in this version: invitations, which should reuse the
   `group/join` capability tokens of groups.md §5.1 and §5.2 rather than a new
   format; and automatic decisions on other grounds, for example geography,
@@ -649,3 +685,14 @@ Decisions taken by the user on 2027-01-01, in the order made.
   scopes; services that reject key users cannot serve group resources to
   `did:key` members (key binding deferred, `groups.md` §8). Invitations will
   reuse `groups.md` capability tokens.
+
+**After the principles review.**
+- An unreachable group manifest suspends automatic memberships after a grace
+  period and ends them after a longer one; both periods are published in
+  `limits`.
+- The host's responses stay silent about evidence, so a declined request
+  stays indistinguishable from a pending one. CList checks evidence before
+  sending and tells the user instead.
+- Moving a membership to a new identity is left out of this version, to be
+  revisited with service-auth section 7.4 migration; invitations and
+  per-service access remain later work.
