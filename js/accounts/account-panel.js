@@ -34,7 +34,7 @@ function kvstoreAccountsPanel(options = {}) {
         && sourceUser === window.CList.state.username && sourceEpoch === (window.CList.state.authEpoch || 0)
         && sourceLocal === !!window.CList.isLocalMode?.() && (!options.isCurrent || options.isCurrent());
     let accounts = [];
-    let busy = false, actionGeneration = 0, pickerShown = 0;
+    let busy = false, actionGeneration = 0;
     const accountFlows = Object.create(null);
     const formElement = div.querySelector('#sharedForm');
     modalView = createAccountModalView(div, async () => { if (await tryCloseForm() && options.onCancel) await options.onCancel(); });
@@ -344,42 +344,22 @@ function kvstoreAccountsPanel(options = {}) {
         const cancel = document.createElement('button'); cancel.className = 'btn-small kv-action-btn kv-cancel-btn';
         cancel.textContent = 'Cancel'; cancel.onclick = cancelAdd; actions.appendChild(cancel); flow.appendChild(actions);
         flow.style.display = 'block';
-        showHostSuggestions(flow, actions, offeredTypes);
     }
 
     // "Services you can use with this account" (host-agreements draft §5.3.5), from the user's
-    // own account server only. Host names are untrusted text and each row shows the full origin.
-    // Nothing here contacts a listed origin: Add only opens New Account for the user to save.
-    function showHostSuggestions(flow, before, offeredTypes) {
+    // own account server only, offered in the new account's address list. Host names are
+    // untrusted text and each entry shows the full origin. Nothing here contacts a listed
+    // origin: choosing one only fills the form for the user to save.
+    function offerHostSuggestions(type, built) {
         const tokens = window.CList.serviceTokens;
         if (typeof tokens?.hostSuggestions !== 'function' || window.CList.isLocalMode?.()) return;
-        const shown = ++pickerShown, current = () => shown === pickerShown && panelCurrent();
-        const section = document.createElement('div'); section.className = 'host-suggestions'; section.hidden = true;
-        flow.insertBefore(section, before);
         tokens.hostSuggestions().then(suggestions => {
-            if (!current()) return;
-            const usable = suggestions.filter(entry => offeredTypes.includes(entry.type));
-            if (!usable.length) return;
-            const heading = document.createElement('div'); heading.className = 'list-tip';
-            heading.textContent = 'Services you can use with this account'; section.appendChild(heading);
-            const list = document.createElement('div'); list.className = 'account-list';
-            for (const entry of usable) {
-                const row = document.createElement('div'); row.className = 'account-list-item';
-                const text = document.createElement('span');
-                const label = window.CList.serviceCatalog?.getAccountType(entry.type)?.label || entry.type;
-                text.textContent = `${label}: ${entry.origin} (listed by ${entry.hostName})`;
-                const add = document.createElement('button'); add.type = 'button'; add.className = 'btn-small';
-                add.textContent = 'Add'; add.title = 'Add ' + entry.origin + ' as a ' + label + ' account';
-                add.onclick = () => selectAccountType(entry.type, { suggestedOrigin: entry.origin });
-                row.append(typePickerIcon(entry.type), text, add); list.appendChild(row);
-            }
-            section.appendChild(list); section.hidden = false;
-        }).catch(error => { if (current()) console.error('[Account suggestions]', error); });
+            if (panelCurrent()) built?.offerOrigins(suggestions.filter(entry => entry.type === type));
+        }).catch(error => { if (panelCurrent()) console.error('[Account suggestions]', error); });
     }
 
-    async function selectAccountType(type, { suggestedOrigin } = {}) {
+    async function selectAccountType(type) {
         if (busy || !panelCurrent()) return;
-        pickerShown++;
         const serviceUse = window.CList.serviceAccess?.capture(type);
         if (serviceUse && !serviceUse.current()) return;
         const actionCurrent = captureAction();
@@ -391,9 +371,10 @@ function kvstoreAccountsPanel(options = {}) {
         if (flow) { flow.open(); modalView.open(div.querySelector('#add-flow'), 'New ' + (window.CList.serviceCatalog?.getAccountType(type)?.label || type) + ' Account', {type,newAccount:true,force:!!options.separateModal}); return; }
         const schema = window.CList.schemas[type];
         if (!schema) { showErrorModal('No schema for account type: ' + type, { title: 'Unknown account type' }); return; }
-        // A suggested service fills the address only where the account key is that address.
         div.querySelector('#add-flow').style.display = 'none';
-        form.build(schema, 'create', suggestedOrigin && schema.keyIsOrigin ? { _key: suggestedOrigin } : {});
+        const built = form.build(schema, 'create', {});
+        // Suggested services fill the address only where the account key is that address.
+        if (schema.keyIsOrigin) offerHostSuggestions(type, built);
         const header = div.querySelector('#add-account-header');
         header.parentNode.insertBefore(formElement, header.nextSibling);
         formElement.dataset.openFor = '__add__'; formElement.style.display = 'block';
@@ -410,7 +391,7 @@ function kvstoreAccountsPanel(options = {}) {
     function cancelAdd() {
         if (!panelCurrent()) return;
         modalView.restore();
-        actionGeneration++; pickerShown++;
+        actionGeneration++;
         div.querySelector('#add-flow').style.display = 'none';
         div.querySelector('#kvList').style.display = 'block';
         div.querySelector('#add-account-header').style.display = '';

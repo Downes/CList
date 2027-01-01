@@ -1024,7 +1024,8 @@ window.showStatusMessage = window.CList.ui.showStatusMessage;
 // (localrss.js) — all three built this same box/heading/.error-modal-actions
 // structure by hand before calling showModal(). `buttons` is an array of
 // {label, secondary, onClick(close)}; appended in the order given.
-window.CList.ui.buildDialogModal = function(title, bodyNode, buttons) {
+// opts.stacked opens the dialog above an already-open modal without replacing it.
+window.CList.ui.buildDialogModal = function(title, bodyNode, buttons, opts = {}) {
     const box = document.createElement('div');
 
     const heading = document.createElement('h2');
@@ -1036,7 +1037,7 @@ window.CList.ui.buildDialogModal = function(title, bodyNode, buttons) {
 
     const row = document.createElement('div');
     row.className = 'error-modal-actions';
-    const close = () => document.getElementById('generic-modal')?.remove();
+    const close = () => document.getElementById(opts.stacked ? 'generic-modal-stacked' : 'generic-modal')?.remove();
 
     const buttonEls = buttons.map(spec => {
         const btn = document.createElement('button');
@@ -1048,7 +1049,7 @@ window.CList.ui.buildDialogModal = function(title, bodyNode, buttons) {
     });
     box.appendChild(row);
 
-    showModal(box, { hideDefaultClose: true });
+    (opts.stacked ? showStackedModal : showModal)(box, { hideDefaultClose: true });
     return { close, buttons: buttonEls };
 };
 window.buildDialogModal = window.CList.ui.buildDialogModal;

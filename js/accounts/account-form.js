@@ -2,6 +2,17 @@
 // Schema-based account form view. Persistence belongs to account-state.js.
 // Copyright Stephen Downes 2026. CC BY 4.0; provided AS IS, without warranty.
 
+// A service address typed by the user, reduced to its origin (spec §4.1): https, or http only
+// for a service on this machine. Returns null for anything with a path, query or user info.
+function serviceOriginFromInput(value) {
+    let url;
+    try { url = new URL(String(value || '').trim()); } catch { return null; }
+    const local = url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost');
+    if ((url.protocol !== 'https:' && !local) || url.username || url.password || url.search || url.hash) return null;
+    if (url.pathname !== '/' && url.pathname !== '') return null;
+    return url.origin;
+}
+
 /**
  * @param {HTMLElement} root
  * @param {CListAccountFormCallbacks} callbacks
@@ -126,7 +137,8 @@ function createAccountForm(root, callbacks) {
         baseData = structuredClone(data);
         delete baseData._key;
         fields.innerHTML = '';
-        fields.appendChild(makeFieldRow({ ...schema.kvKey, key: '_key', inputType: 'text', editable: false }, mode, data._key || ''));
+        const originRow = mode === 'create' && schema.keyIsOrigin ? makeOriginRow(data._key || '') : null;
+        fields.appendChild(originRow ? originRow.row : makeFieldRow({ ...schema.kvKey, key: '_key', inputType: 'text', editable: false }, mode, data._key || ''));
         for (const field of schema.fields) {
             fields.appendChild(makeFieldRow(field, mode, data[field.key] ?? field.default ?? ''));
         }
@@ -153,6 +165,56 @@ function createAccountForm(root, callbacks) {
             },
         });
         dirty = false;
+        // Suggestions arrive after the form is built; a later build discards them.
+        const built = generation;
+        return { offerOrigins: entries => { if (originRow && generation === built) originRow.offer(entries); } };
+    }
+
+    // The account key is the service's own origin (schema.keyIsOrigin), so offer the services
+    // the user's account server suggests as a list. "Other…" keeps any service reachable: the
+    // list is a convenience, never a limit on which service the user may choose.
+    function makeOriginRow(value) {
+        const row = document.createElement('div');
+        const label = document.createElement('label');
+        const select = document.createElement('select');
+        select.id = '_keyInput'; label.htmlFor = select.id; label.textContent = schema.kvKey.label;
+        const addOption = (origin, text) => {
+            let option = Array.from(select.querySelectorAll('option')).find(entry => entry.value === origin);
+            if (!option) { option = document.createElement('option'); option.value = origin; select.appendChild(option); }
+            option.textContent = text; return option;
+        };
+        addOption('', 'Choose a service, or use Other…');
+        if (value) addOption(value, value);
+        select.value = value;
+        const other = document.createElement('button');
+        other.type = 'button'; other.className = 'btn-small btn-interior';
+        other.textContent = 'Other…'; other.title = 'Use a service that is not in the list';
+        const mounted = generation;
+        other.onclick = () => {
+            const field = document.createElement('div');
+            const fieldLabel = document.createElement('label'), input = document.createElement('input');
+            input.type = 'url'; input.id = '_keyOtherInput'; input.placeholder = schema.kvKey.placeholder || 'https://';
+            fieldLabel.htmlFor = input.id; fieldLabel.textContent = 'Service address';
+            const feedback = document.createElement('p'); feedback.className = 'error-message'; feedback.hidden = true;
+            field.append(fieldLabel, input, feedback);
+            const use = close => {
+                if (generation !== mounted) { close(); return; }
+                const origin = serviceOriginFromInput(input.value);
+                if (!origin) { feedback.textContent = "Enter the service's address only, for example " + (schema.kvKey.placeholder || 'https://service.example.org') + '.'; feedback.hidden = false; return; }
+                addOption(origin, origin); select.value = origin; markDirty(); close();
+            };
+            const dialog = window.CList.ui.buildDialogModal('Use another service', field, [
+                { label: 'Cancel', secondary: true, onClick: close => close() },
+                { label: 'Use this service', onClick: use },
+            ], { stacked: true });
+            input.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); use(dialog.close); } };
+            input.focus();
+        };
+        row.append(label, select, other);
+        const offer = entries => {
+            for (const entry of entries) addOption(entry.origin, `${entry.origin} (listed by ${entry.hostName})`);
+        };
+        return { row, offer };
     }
 
     const markDirty = () => { dirty = true; revision++; authorization.changed(); };

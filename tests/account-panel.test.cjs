@@ -393,33 +393,70 @@ function suggestionFixture(suggestions, { check } = {}) {
     };
     return { f, calls };
 }
-const suggestionRows = root => root.querySelectorAll('.host-suggestions').flatMap(section => section.querySelectorAll('.account-list-item'));
+const originOptions = root => root.querySelector('#_keyInput').querySelectorAll('option').map(option => option.value);
+async function openRoomForm(f) {
+    const root = f.ctx.kvstoreAccountsPanel(); await f.flush(); await root.querySelector('#add-account-btn').click(); await f.flush();
+    await root.querySelectorAll('button').find(button => button.textContent.endsWith('Room directory')).click();
+    return root;
+}
 
-test('New Account lists suggested services with full origin and host name; Add fills the address without contacting it', async () => {
+test('the Instance field lists suggested services of the chosen type only, without contacting them', async () => {
     const { f, calls } = suggestionFixture([
         { origin: 'https://rooms.example', type: 'Discussions', hostName: '<img src=x>', own: false },
         { origin: 'https://unknown.example', type: 'NotOffered', hostName: 'Kv', own: true }]);
-    const root = f.ctx.kvstoreAccountsPanel(); await f.flush(); await root.querySelector('#add-account-btn').click(); await f.flush();
-    const rows = suggestionRows(root);
-    assert.equal(calls.suggestions, 1); assert.equal(rows.length, 1);
-    assert.ok(rows[0].textContent.includes('https://rooms.example')); assert.ok(rows[0].textContent.includes('<img src=x>'));
-    assert.equal(rows[0].querySelectorAll('img').length, 0);
-    await rows[0].querySelectorAll('button').find(button => button.textContent === 'Add').click();
-    assert.equal(root.querySelector('#sharedForm').style.display, 'block');
-    assert.equal(root.querySelector('#_keyInput').value, 'https://rooms.example');
+    const root = await openRoomForm(f); await f.flush();
+    assert.equal(calls.suggestions, 1);
+    assert.equal(root.querySelector('#_keyInput').tagName, 'select');
+    assert.deepEqual(originOptions(root), ['', 'https://rooms.example']);
+    const option = root.querySelector('#_keyInput').querySelectorAll('option')[1];
+    assert.equal(option.textContent, 'https://rooms.example (listed by <img src=x>)');
+    assert.equal(option.querySelectorAll('img').length, 0);
+    assert.equal(root.querySelector('#_keyInput').value, '');
     assert.equal(f.writes.length, 0); assert.deepEqual(calls.checks, []); assert.deepEqual(f.errors, []);
 });
 
-test('suggestions are not requested in local mode and are not rendered into a picker that was left', async () => {
+test('suggestions are not requested in local mode and are not added to a form that was rebuilt', async () => {
     const local = suggestionFixture([]); local.f.cList.isLocalMode = () => true;
-    const localRoot = local.f.ctx.kvstoreAccountsPanel(); await local.f.flush(); await localRoot.querySelector('#add-account-btn').click(); await local.f.flush();
+    await openRoomForm(local.f); await local.f.flush();
     assert.equal(local.calls.suggestions, 0);
-    let release;
-    const late = suggestionFixture(() => new Promise(resolve => { release = resolve; }));
-    const root = late.f.ctx.kvstoreAccountsPanel(); await late.f.flush(); await root.querySelector('#add-account-btn').click();
+    const releases = [];
+    const late = suggestionFixture(() => new Promise(resolve => { releases.push(resolve); }));
+    const root = await openRoomForm(late.f);
+    // Open the form again, so the first build is stale when its suggestions arrive.
+    await root.querySelector('#add-account-btn').click(); await late.f.flush();
     await root.querySelectorAll('button').find(button => button.textContent.endsWith('Room directory')).click();
-    release([{ origin: 'https://rooms.example', type: 'Discussions', hostName: 'Kv', own: true }]); await late.f.flush();
-    assert.equal(suggestionRows(root).length, 0); assert.deepEqual(late.f.errors, []);
+    assert.equal(releases.length, 2);
+    releases[0]([{ origin: 'https://stale.example', type: 'Discussions', hostName: 'Kv', own: true }]); await late.f.flush();
+    assert.deepEqual(originOptions(root), ['']);
+    releases[1]([{ origin: 'https://fresh.example', type: 'Discussions', hostName: 'Kv', own: true }]); await late.f.flush();
+    assert.deepEqual(originOptions(root), ['', 'https://fresh.example']);
+    assert.deepEqual(late.f.errors, []);
+});
+
+test('Other… adds a valid service address to the list and rejects anything else', async () => {
+    const { f, calls } = suggestionFixture([]);
+    const dialogs = [];
+    f.cList.ui = { buildDialogModal: (title, body, buttons, opts) => {
+        const dialog = { title, body, buttons, opts, closed: false, close: () => { dialog.closed = true; } };
+        dialogs.push(dialog); return dialog;
+    } };
+    const root = await openRoomForm(f); await f.flush();
+    const press = label => dialogs.at(-1).buttons.find(button => button.label === label).onClick(dialogs.at(-1).close);
+    const otherButton = root.querySelectorAll('button').find(button => button.textContent === 'Other…');
+    assert.ok(otherButton.className.includes('btn-interior'));
+    otherButton.click();
+    assert.equal(dialogs.length, 1); assert.equal(dialogs[0].opts.stacked, true);
+    const input = dialogs[0].body.querySelector('#_keyOtherInput');
+    for (const bad of ['http://rooms.example', 'https://rooms.example/path', 'https://u:p@rooms.example', 'not a url']) {
+        input.value = bad; press('Use this service');
+        assert.equal(dialogs[0].closed, false, bad);
+        assert.equal(dialogs[0].body.querySelector('.error-message').hidden, false);
+    }
+    input.value = ' https://other.example/ '; press('Use this service');
+    assert.equal(dialogs[0].closed, true);
+    assert.deepEqual(originOptions(root), ['', 'https://other.example']);
+    assert.equal(root.querySelector('#_keyInput').value, 'https://other.example');
+    assert.equal(f.writes.length, 0); assert.deepEqual(calls.checks, []);
 });
 
 test('adding a service that refuses this account server saves nothing and keeps the form open', async () => {
