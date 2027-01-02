@@ -95,8 +95,9 @@ groups principles (groups.md §2).
 | IA8 | Same footing | A member account is an ordinary account of the host. Being admitted by individual approval, rather than by registration or a host agreement, is not in itself a reason for a service to treat it differently. | FP Independent services; S2; S5 |
 | IA9 | The user asks | Asking a host for access is the user's own act. The user decides whom to ask, and a request is sent only when they choose to ask, never automatically on their behalf. | Local-consent rule; FP Responsiveness; FP Memory; S7 |
 | IA10 | Free to leave | A requester may withdraw a request or end a membership at any time, without the host's approval. Leaving costs them only that host's access. | FP Portability; S9; G2 |
-| IA11 | Approval lasts only as long as its grounds | An administrator may end a membership at any time. A membership approved on the strength of evidence ends when that evidence is revoked. | FP Governance by consent; local-consent rule (revocable authorization) |
+| IA11 | Evidence is sufficient, not necessary | Evidence may be a sufficient ground for approving a request automatically; it is never a necessary condition for keeping access. A membership approved automatically stands as one approved by hand would, unless the host chooses to end it when the evidence lapses. An administrator may end a membership at any time. | FP Governance by consent; FP Independent services; local-consent rule (revocable authorization) |
 | IA12 | Open-ended evidence | Each host decides which kinds of evidence it accepts. New kinds may be defined by this specification or by hosts themselves, without central approval, and kinds a party does not know are ignored. | FP Diversity/expressivity; FP Permissionless participation; FP Independent services; S5 |
+| IA13 | Independent authority | The party that issues evidence decides what it attests: a group decides who its members are. The host decides who may use its services. Neither can require anything of the other: evidence cannot oblige a host to admit or remove anyone, and a host's decisions do not change what the evidence says. | FP Independent services; FP Governance by consent; G8 |
 
 ## 3. Terms
 
@@ -135,15 +136,17 @@ The host states its policy in its host document entry (host agreements
     "requestExpiryDays": 30,
     "memberInactivityDays": null,
     "maxPendingRequests": 100,
-    "manifestGraceDays": 7,
-    "manifestEndDays": 30
+    "rosterGraceDays": 7,
+    "rosterEndDays": 30
   },
   "evidence": [
     {
       "type": "group-membership",
-      "group": "did:key:z6MkGroup...",
+      "group": "sha256:Qm5hZ3VvZnRoZWdyb3VwZm91bmRpbmdlbnRyeQ...",
+      "at": "https://pws.example.org/groups/tuesday",
       "name": "Tuesday workshop",
-      "autoAccept": true
+      "autoAccept": true,
+      "endsWithMembership": false
     }
   ]
 }
@@ -157,12 +160,12 @@ The host states its policy in its host document entry (host agreements
   show the user what to expect. All are optional; the defaults are a
   500-character message, requests that expire after 30 days, no
   inactivity expiry (`null`), at most 100 pending requests in total
-  (`maxPendingRequests`), and, for memberships approved automatically
-  through a group, suspension after 7 days and ending after 30 days without
-  a successful check of the group's manifest (`manifestGraceDays`,
-  `manifestEndDays`, section 10.2). A host that applies other limits
-  (section 6.1) SHOULD make them known to requesters, for example on its own
-  web pages, so that no limit is hidden.
+  (`maxPendingRequests`), and, where the host ties memberships approved
+  through a group to continued membership in it, suspension after 7 days
+  and ending after 30 days without a successful check of the group's roster
+  (`rosterGraceDays`, `rosterEndDays`, section 10.2). A host that applies
+  other limits (section 6.1) SHOULD make them known to requesters, for
+  example on its own web pages, so that no limit is hidden.
 - `evidence`: the kinds of supporting information the host accepts with a
   request (section 10). Each entry is an object with a `type`; other members
   depend on the type. An empty or missing list means the host accepts no
@@ -230,8 +233,8 @@ POST /access/requests
 Content-Type: application/json
 
 {"message": "I teach at Example College and would like to use Collab.",
- "evidence": [{"type": "group-membership", "group": "did:key:z6MkGroup...",
-               "proofBundle": {"...": "..."}}]}
+ "evidence": [{"type": "group-membership",
+               "group": "sha256:Qm5hZ3VvZnRoZWdyb3VwZm91bmRpbmdlbnRyeQ..."}]}
 ```
 
 - `message` is optional plain text, at most `messageMaxLength` characters
@@ -241,8 +244,9 @@ Content-Type: application/json
   whose `type` it does not accept. It rejects the request with `400`
   (`invalid_evidence`) if the array or an item is malformed: not an object,
   no string `type`, over the limits, or missing a member its type requires.
-  Evidence that is well formed but does not verify (a bad signature, a
-  revoked or mismatched proof) does not fail the request: the host treats the
+  Evidence that is well formed but does not verify (a bad signature, or a
+  requester who is not a current member of the group named) does not fail
+  the request: the host treats the
   item as absent and MAY show the administrator that it failed.
 - The host MAY apply limits (IA7), such as: at most one pending request per
   requester identity; a cap on pending requests in total
@@ -273,9 +277,9 @@ Content-Type: application/json
 `GET /access/requests` returns `{"status": "pending", "expires":
 "<timestamp>"}`, `{"status": "approved"}`, `{"status": "suspended"}` or
 `{"status": "none"}`. A declined request reads as pending, with its original
-expiry, until it expires. `suspended` means a membership approved
-automatically through a group is paused because the host cannot currently
-check the group's manifest (section 10.2).
+expiry, until it expires. `suspended` means a membership the host ties to
+continued membership in a group is paused because the host cannot
+currently check the group's roster (section 10.2).
 
 CList checks only when the user opens the account or asks, and never more
 often than a `Retry-After` the host gave on the last `202` or `429`
@@ -336,7 +340,18 @@ identity.
   period it chooses.
 - The administrator MAY remove a member at any time. The issuer then refuses
   `sessionEndpoint` for that identity and invalidates the member's session
-  tokens. Service tokens already issued expire within 10 minutes.
+  tokens. Service tokens already issued expire within 10 minutes, and open
+  connections close when their token is not renewed (service-auth section
+  11.2, step 4), so within 10 minutes as well.
+- The host records each removal: the identity and, for a membership approved
+  through a group, the `groupId` and the `cid` of the member's acceptance in
+  the group's roster. Automatic approval (section 10.2)
+  never readmits a removed identity; only an administrator, by hand, can
+  approve it again.
+- Leaving or removal ends access, not content. What happens to content the
+  member created is each service's decision, but a service MUST NOT delete it
+  silently: it says, where the member and others can see it, what it keeps
+  and what it removes.
 
 ## 9. CList obligations
 
@@ -365,7 +380,7 @@ there, CList:
    local action that brings the host into configuration.
 
 If the host accepts group-membership evidence for a group the user belongs
-to, CList may offer to include the membership proof (section 10.2).
+to, CList may offer to name that group in the request (section 10.2).
 
 **Checking evidence before sending.** The host's response does not say what
 it made of the evidence (section 6.1), so CList checks it first and tells the
@@ -373,27 +388,35 @@ user before they confirm:
 
 - an item whose `type` the host's `evidence` policy does not list will be
   ignored, and CList says so and offers to leave it out;
-- for group membership, CList verifies its own proof bundle as the host would
-  (groups.md §6.2), including fetching the group's manifest for revocations.
-  If the proof fails, or the manifest cannot be fetched, CList says so; the
-  user may still send the request, which the administrator can then decide
-  by hand.
+- for group membership, CList checks its own membership as the host would
+  (groups.md §6.2), fetching the group's roster from the location in the
+  host's evidence entry. If the user is not a current member there, or the
+  roster cannot be fetched, CList says so; the user may still send the
+  request, which the administrator can then decide by hand;
+- where the host's evidence entry gives `endsWithMembership`, CList tells
+  the user whether access through the group would end if they left the
+  group or were expelled from it. Where it is absent, CList says the host
+  has not said.
 
 The host's responses stay silent about evidence on purpose: listing results
 would let a requester tell a declined request, which the host ignores, from a
 pending one.
 
-**Identity linkability warning.** When the user applies with a `Group`
+**Disclosure and linkability warning.** When the user applies with a `Group`
 account's `memberDid` (`did:key` or `did:web`) rather than a key for that host
-alone, the confirmation MUST say explicitly that any host accepting that
-identity can correlate their activity under that group identity, and name the
-group.
+alone, the confirmation MUST say explicitly, naming the group:
+
+- that they are telling the host they are a member of this specific group.
+  This holds for a private group too: the host reads the roster and sees the
+  user's key in it (groups.md G5);
+- that any host accepting that identity can correlate their activity under
+  that group identity.
 
 ### 9.3 Signing as the group identity
 
 A request carrying group evidence is signed with the member identity's private
-key: `memberPrivateKey` from the `Group` account record for a shared
-`did:key`, or `_did_identity_key` for a `did:web` (groups.md §5.3). CList:
+key: `memberPrivateKey` from the `Group` account record for a dedicated
+`did:key`, or `_did_identity_key` for a `did:web` (groups.md §5.4). CList:
 
 - uses that key only inside the local client, through the same signer it uses
   for the group itself. The key is never sent anywhere, never shown in a form,
@@ -402,12 +425,12 @@ key: `memberPrivateKey` from the `Group` account record for a shared
   routes of section 6 (asking, checking, using, leaving);
 - signs only RFC 9421 requests (service-auth section 7) with it, whose
   signature base (`tag="clist-v1"`, covered components) cannot be mistaken
-  for the RFC 8785 acceptance or manifest signatures groups.md defines
-  (groups.md §5.3, "Signature formats for `memberDid`"). A host can therefore
+  for the RFC 8785 roster-entry signatures groups.md defines
+  (groups.md §4.3, "Signature formats for `memberDid`"). A host can therefore
   never turn an access-request signature into a group acceptance, or the
   reverse;
 - records, with the pending request or membership, which `Group` record's key
-  it used (in that record's `hostMemberships`, groups.md §5.3), so later
+  it used (in that record's `hostMemberships`, groups.md §5.4), so later
   session requests use the same key and leaving the group can find these
   memberships (section 10.2).
 
@@ -425,7 +448,7 @@ key: `memberPrivateKey` from the `Group` account record for a shared
 - Once approved, CList uses `sessionEndpoint` to obtain the member account's
   session, and service tokens from it, for that host's services.
 - CList shows a suspended membership as paused because the host cannot
-  currently confirm the user's group membership, not as removal or an error.
+  currently read the group's roster, not as removal or an error.
   It checks again only as section 6.2 allows.
 - CList keeps the member account's session token, and the service tokens
   made from it, as it keeps any other session and service token: per tab,
@@ -475,92 +498,147 @@ items here are plain JSON, signed with the formats CList already uses.
 Group membership ([Groups specification](groups.md)) is the first evidence
 type, and the pattern for later ones:
 
-1. **The attestor** is the group: its Group DID and the signed group manifest
-   (groups.md §4). No attestor server is involved.
-2. **The evidence** is the member's **membership proof bundle** (groups.md
-   §5.3): the delegation chain from the Group DID to the member, and the
-   member's signed acceptance. The requester already holds it in their
-   `Group` account record.
+1. **The attestor** is the group itself: its roster, the append-only
+   document of signed entries that records who accepted membership, who
+   confirmed them and who left (groups.md §4). No attestor server is
+   involved, and the host where the roster is kept has no authority over it
+   (groups.md G7).
+2. **The evidence** is the requester's current membership as the roster
+   shows it. The requester sends nothing but the group's `groupId`: the host
+   reads the roster itself, from the location it already knows.
 3. **The requester's signed identity:** the request is signed as the group
    member identity (`memberDid`), so the host knows the same person is asking
-   each time. The bundle counts only if it names that identity.
+   each time. The evidence counts only if that identity is a current member.
 
 **The host's policy.** Each `group-membership` entry in `evidence` (section 4)
-names one group the host recognises:
+names one group the host recognises, as a group reference (groups.md §4.9):
 
-- `group`: the Group DID. REQUIRED.
+- `group`: the `groupId`, the `cid` of the group's founding entry (or of its
+  fork entry, for a fork; groups.md §4.8). REQUIRED.
+- `at`: where the host reads the group's roster. REQUIRED. The administrator
+  sets it; it never comes from a request (groups.md §4.9). A host that
+  follows a fork of the group lists the fork's `groupId` and location
+  instead.
 - `name`: a display name, shown to users as untrusted text. Optional.
-- `autoAccept`: if `true`, a request with a valid proof for this group is
-  approved at once, without the administrator. If `false` or missing, the
-  proof is shown to the administrator as support for the request.
+- `autoAccept`: if `true`, a request whose requester is a current member of
+  this group is approved at once, without the administrator, unless the
+  identity was removed before (section 8). If `false` or missing, the
+  membership is shown to the administrator as support for the request.
+- `endsWithMembership`: optional; whether the host ties memberships
+  approved through this group to continued membership in it ("Continued
+  validity", below). `true`: it does. `false`: it does not. Absent: the host
+  does not say. A host need not answer.
 
-The host's list is its whole trust in groups: a host accepts proofs only for
-the groups it lists. Listing one is the administrator's decision, like an
+The host's list is its whole trust in groups: a host accepts membership only
+in the groups it lists. Listing one is the administrator's decision, like an
 agreement, and is the "approve in advance" of section 8.
 
 **In a request** the item is:
 
 ```json
 {"type": "group-membership",
- "group": "did:key:z6MkGroup...",
- "proofBundle": {"...": "..."}}
+ "group": "sha256:Qm5hZ3VvZnRoZWdyb3VwZm91bmRpbmdlbnRyeQ..."}
 ```
 
 **The requester identity** for a request carrying group evidence MUST be the
-member identity the bundle names: the group's shared `did:key`, or the
-requester's `did:web` if they joined the group with it (groups.md §5.3). A key
+identity that signed the requester's acceptance in the roster: their
+dedicated `did:key` for the group, or their `did:web` if they joined with it
+(groups.md §4.6; a private group admits only a dedicated `did:key`). A key
 made for one service (service-auth section 4.3) cannot be used, because
 groups.md does not allow it as a member identity. The request is
 authenticated as section 5 describes, with that identity, and signed as
 section 9.3 describes. The resulting member account (section 7) is bound to
 that identity.
 
-This means the host learns the person's group identity, and can recognise
-them at any other host where they use it. Showing membership requires this.
-CList says so before sending (section 9.2).
+This means the host learns that this identity is a member of this specific
+group, and can recognise the person at any other host where they use it.
+Showing membership requires this, for a private group as for a public one
+(groups.md G5). CList says so before sending (section 9.2).
 
-**Checking the proof.** The host runs groups.md §6.2 with
-`authenticatedMemberDid` set to the identity that authenticated this request,
-after confirming that the item's `group` is in its own list. It fetches the
-group manifest under groups.md §6.1. For issuer trust (groups.md §6.2 step 2)
-the host applies the rules of these routes (section 5), not a service's
-allowlist.
+**Checking membership.** The host confirms that the item's `group` is in its
+own list, then runs groups.md §6.2 with that `groupId`, the `at` of its own
+evidence entry, and `authenticatedMemberDid` set to the identity that
+authenticated this request. It fetches the roster under groups.md §6.1,
+never from a location the request gives. For issuer trust (groups.md §6.2
+step 2) the host applies the rules of these routes (section 5), not a
+service's allowlist.
 
-A proof that fails any step is treated as absent (section 6.1). If one passes
-and its entry has `autoAccept` true, the host approves the request at once
-(responding `200`, `{"status": "approved"}`) and records the Group DID and the
-acceptance's `acceptanceCid` with the membership.
+An item for which any step fails is treated as absent (section 6.1). If the
+requester is a current member and the entry has `autoAccept` true, the host
+approves the request at once (responding `200`, `{"status": "approved"}`)
+and records with the membership the `groupId` and the `cid` of the
+requester's acceptance.
 
-**Re-checking automatic approvals.** A membership approved automatically
-through a group lasts only as long as the group membership behind it. The
-host re-fetches the group manifest (groups.md §6.1) at least daily for each
-group it has auto-approved members through, and ends any such membership
-whose `acceptanceCid`, or a token in its recorded proof chain, appears in the
-manifest's `revocations`. Ending it works as removal does (section 8).
-Memberships an administrator approved by hand are not re-checked: the
-administrator's decision stands until they remove the member.
+**Continued validity.** The group decides who its members are; the host
+decides who may use its services (IA13, groups.md G8). Membership in the
+group is a sufficient ground for approving a request automatically, not a
+necessary condition for keeping access (IA11). So a membership approved
+automatically stands as one approved by hand does: leaving the group, or
+being expelled from it, does not of itself end it. The conditions apply to
+the automatic approval, not to the access it granted.
 
-**When the manifest cannot be checked.** The host keeps trying at least daily.
-If the manifest has not been fetched and verified for `manifestGraceDays`
-(7 by default), the host **suspends** each membership approved automatically
-through that group: `POST /access/session` returns `403` (`suspended`) and
-`GET /access/requests` returns `{"status": "suspended"}`, but the membership
-is kept. Service tokens already issued expire within 10 minutes. When the
-manifest next fetches and verifies, the host restores every suspended
-membership not found in its `revocations`, and ends those that are. If
-`manifestEndDays` (30 by default) pass without a successful check, the host
-ends the suspended memberships as removal does (section 8). Suspension stops
-access when the host cannot be sure (failing closed), while an outage alone
-does not cost members their membership.
+A host MAY instead choose to tie memberships approved through a group to
+continued membership in it, for each evidence entry it publishes. It MAY
+say whether it does, in the entry's `endsWithMembership` or on its own web
+pages, but need not. Such a host, at least daily,
+reads the part of the roster added since its last check (groups.md §6.2,
+steps 3 to 6), and ends the host membership, as removal does (section 8),
+when the recorded acceptance is ended: by a steward's expulsion in the
+roster, or by the member's own revocation, whether found in the roster or
+sent by the member (groups.md §5.5).
 
-**Leaving the group.** Under groups.md §5.4, leaving a group deletes its
-`Group` account record, and with a shared `did:key` that deletes the key. A
-host membership bound to that key then can no longer be used. Before deleting
-a `Group` record, CList lists the host memberships bound to its identity (the
-record's `hostMemberships` field, groups.md §5.3) and offers to leave them
-(section 6.4). If the user goes ahead without doing so, the orphaned member
-accounts remain until the administrator removes them or inactivity expiry
-(section 7) ends them.
+Whether or not it ties them:
+
+- An administrator may end any membership at any time (IA11), including
+  when the member leaves or is expelled from the group.
+- When the administrator removes a group's evidence entry, the host may end
+  the memberships approved through it, or keep them. Kept memberships count
+  as approved by hand.
+- Setting `autoAccept` to `false` stops new automatic approvals only; it
+  does not end existing ones.
+- Memberships an administrator approved by hand are not re-checked: the
+  administrator's decision stands until they remove the member.
+
+Because joining and leaving are entries in one ordered roster, nothing about
+a membership expires on its own. An invitation that is later revoked, or
+whose issuer later leaves, does not affect members already admitted with it
+(groups.md §5.1), so it does not affect host memberships either.
+
+**When the roster cannot be checked.** This applies only to a host that
+ties memberships to the group; a host that does not has no need to read
+the roster after approval. The host keeps trying at least daily, from `at`
+and from the mirrors the roster names (groups.md §4.7). If no copy has been
+fetched and checked for `rosterGraceDays` (7 by default), the host
+**suspends** each membership it ties to that group:
+`POST /access/session` returns `403` (`suspended`) and `GET
+/access/requests` returns `{"status": "suspended"}`, but the membership is
+kept. Service tokens already issued expire within 10 minutes. When the
+roster is next read, the host restores every suspended membership whose
+member is still current, and applies the rules above to the rest. If
+`rosterEndDays` (30 by default) pass without a successful check, the host
+ends the suspended memberships as removal does (section 8). A copy that is
+not a continuation of the one the host last read (groups.md §4.7, the prefix
+and no-rollback rules) counts as not checked. If the group's source has gone
+and members have forked the group (groups.md §4.8), the administrator
+decides whether to list the fork; the host does not follow one on its own.
+
+For such a host this is a trade-off, stated plainly: for up to
+`rosterGraceDays`, access continues although an expulsion appended in that
+time would go unseen.
+It is accepted so that a brief outage of the roster's source does not lock
+members out, and the period is published in `limits` so that everyone can
+see how long it is.
+
+**Leaving the group.** Under groups.md §5.5, leaving a group signs a
+revocation of the member's own acceptance, then deletes the `Group` account
+record; with a dedicated `did:key` that deletes this client's copy of the
+key. A host membership bound to that key then can no longer be used from
+this client. Before deleting a `Group` record, CList lists the host
+memberships bound to its identity (the record's `hostMemberships` field,
+groups.md §5.4), offers to leave them (section 6.4), and offers to send the
+revocation to these hosts too. If the user goes ahead without leaving them,
+the orphaned member accounts remain until the administrator removes them or
+inactivity expiry (section 7) ends them.
 
 ## 11. Host membership and group authorization
 
@@ -575,7 +653,8 @@ accounts remain until the administrator removes them or inactivity expiry
   service, so a service configured to reject key users cannot grant group ACL
   access to members who joined with a dedicated `did:key`, whether or not
   they are host members. A private key-binding extension that would close
-  this gap is recorded in groups.md §8 and is not part of this specification.
+  this gap is recorded in groups.md §10 and is not part of this
+  specification.
 
 ## 12. Changes to other documents
 
@@ -603,6 +682,23 @@ accounts remain until the administrator removes them or inactivity expiry
   `hostMemberships` field, the `memberDid` signature formats, the separate
   identities and key-user policy (section 11), and the deferred key-binding
   extension. *Made 2027-01-01.*
+- **groups.md lifecycle revision:** invitations and membership tokens are
+  separate, and a steward confirms each acceptance; manifests gain `type`,
+  `revision`, `previous`, `expires` and `historyUrl`, and are located by the
+  checker, never from a bundle (§4.4); signed objects carry a `type`; proof
+  bundles name no other member; an optional departure declaration is sent
+  by the member directly; proofs go only to destinations the user
+  authorizes; group encryption is deferred. *Made 2027-01-01; superseded by
+  the 2.0 draft below.*
+- **groups.md 2.0 draft:** the group is its roster, an append-only document
+  of signed entries, with no Group DID, manifest, membership token or proof
+  bundle. This specification follows: evidence entries name a group
+  reference (`group`, `at`), requests name only the `groupId`, the host
+  reads the roster itself, and `manifestGraceDays`/`manifestEndDays` become
+  `rosterGraceDays`/`rosterEndDays` (sections 4, 6.1, 9.2, 9.3 and 10.2).
+  The sections cited above moved in the redraft: the signature formats are
+  now groups.md §4.3, the `Group` account record (with `hostMemberships`)
+  §5.4, leaving §5.5, and the key-binding extension §10. *Made 2027-01-01.*
 
 ## 13. Open questions
 
@@ -623,9 +719,9 @@ accounts remain until the administrator removes them or inactivity expiry
   approved by hand can ask again with a message naming the old identity.
   Revisit when KVStore implements service-auth section 7.4 migration, since
   the same code would serve both.
-- Later, not in this version: invitations, which should reuse the
-  `group/join` capability tokens of groups.md §5.1 and §5.2 rather than a new
-  format; and automatic decisions on other grounds, for example geography,
+- Later, not in this version: invitations, which should reuse the signed
+  invitations of groups.md §5.1 rather than a new format; and automatic
+  decisions on other grounds, for example geography,
   as further evidence types (section 10.1).
 - Later, not in this version: per-service access, where an approval (or a
   host's policy) covers only some of a host's services rather than all of
@@ -635,64 +731,78 @@ accounts remain until the administrator removes them or inactivity expiry
 
 ## Appendix A. Decision record
 
-Decisions taken by the user on 2027-01-01, in the order made.
+The decisions this draft rests on, as they now stand.
 
-**Scope.**
+**Scope**
 - A host agreement is an enablement: it lets another host's users in
   automatically. It is never a limit on who may ask.
-- Any individual may ask any host for access, and any host's administrator may
-  approve any individual. Approving an individual does not create a host
+- Any individual may ask any host for access, and any host's administrator
+  may approve any individual. Approving an individual does not create a host
   agreement.
-- The request goes to the host's KVStore as an API route, not to a person. Its
-  administrator is whoever has admin access to that KVStore.
+- The request goes to the host's KVStore as an API route, not to a person.
+  Its administrator is whoever has admin access to that KVStore.
 - The host need not know who the person is. It needs a credential that shows
   it is talking to the same requester each time. If approved, it gives that
   requester a credential of its own, as OAuth does.
 - An approval covers all of the host's services, as an agreement does.
-- Requests are limited.
-- Later, not in this version: invitations, and automatic decisions on other
-  grounds, for example geography.
+- Requests are limited. The numbers (500 characters, 30 days, 100 pending)
+  are defaults the administrator can change, not protocol constants.
 
-**Open questions, answered.**
+**Requests and membership**
 - Declines are silent: a declined request looks pending until it expires.
-  CList must make clear that the request is waiting for the host, and let the
+  CList makes clear that the request is waiting for the host, and lets the
   user withdraw it and ask again with a different identity.
+- The host's responses say nothing about evidence. CList checks evidence
+  before sending and tells the user instead.
 - Membership does not expire while it is used. The administrator can always
   remove a member. A host MAY also end memberships that go unused for a
-  period it chooses (for example a year).
-- The numbers (500 characters, 30 days, 100 pending) are defaults that the
-  administrator can change, not protocol constants.
-- Group membership is the first kind of evidence, and can be used to accept
-  requests automatically. It is the test case for other grounds. It has three
-  parts: the attestor (for example a group) that confirms the requester is a
-  member; the evidence the requester provides; and the requester's own signed
-  identity.
+  period it chooses.
+- Removal is recorded, and automatic approval never readmits a removed
+  identity (section 8).
+- Open connections close within 10 minutes of removal, through token renewal
+  (section 8).
+- Leaving or removal ends access, not content; content is never deleted
+  silently (section 8).
+
+**Evidence**
 - Evidence items are objects with a `type`, so later types can be added
   without breaking parsers. Unknown types are ignored; malformed items are
   rejected.
+- Group membership is the first kind of evidence, and the test case for
+  other grounds. Evidence is the requester's current membership in the
+  group's roster (groups.md). The request names only the `groupId`; the host
+  reads the roster from the location in its own evidence entry, never from
+  the request (section 10.2).
+- To show membership, the requester signs the request with their group
+  identity, so the host knows it is the same person each time. Presenting it
+  tells the host the requester is a member of this specific group, private
+  groups included; CList says so before sending (section 9.2).
 
-**Groups (after reading `groups.md`).**
-- Group evidence is the member's proof bundle from `groups.md`; there is no
-  attestor server.
-- To show membership, the requester presents their group identity and signs
-  the request with it, so the host knows it is the same person each time.
-  CList warns that this identity can be correlated across hosts.
-- Leaving a group must not silently strand host memberships; `groups.md`
-  §5.4 cross-references this.
-- Automatic approvals are re-checked against the group's revocations;
-  approvals made by hand are not.
+**Independent authority**
+- The group decides membership; the host decides access; neither can oblige
+  the other (IA13, groups.md G8).
+- Evidence is a sufficient ground for automatic approval, never a necessary
+  condition for keeping access (IA11). By default a membership approved
+  through a group stands as one approved by hand would.
+- A host MAY tie memberships approved through a group to continued
+  membership. It may say whether it does in `endsWithMembership` (true,
+  false, or absent for not saying), or on its own pages, but need not.
+- At a host that ties them, the member's expulsion or own revocation ends
+  the host membership, and an unreachable roster suspends it after
+  `rosterGraceDays` and ends it after `rosterEndDays`. Keeping access during
+  an outage is a trade-off, not failing closed. Invitations ending never
+  affects a membership.
+- A member's departure is sent by the member directly; a steward may report
+  it but need not. A host that receives one may end the host membership but
+  need not.
+- Leaving a group must not silently strand host memberships; CList offers
+  withdrawal first (groups.md §5.5).
 - Host membership and group authorization use separate identities and
-  scopes; services that reject key users cannot serve group resources to
-  `did:key` members (key binding deferred, `groups.md` §8). Invitations will
-  reuse `groups.md` capability tokens.
+  scopes (section 11).
 
-**After the principles review.**
-- An unreachable group manifest suspends automatic memberships after a grace
-  period and ends them after a longer one; both periods are published in
-  `limits`.
-- The host's responses stay silent about evidence, so a declined request
-  stays indistinguishable from a pending one. CList checks evidence before
-  sending and tells the user instead.
-- Moving a membership to a new identity is left out of this version, to be
-  revisited with service-auth section 7.4 migration; invitations and
-  per-service access remain later work.
+**Later, not in this version**
+- Moving a membership to a new identity, with service-auth section 7.4
+  migration (section 13).
+- Invitations, reusing groups.md §5.1 signed invitations, and automatic
+  decisions on other grounds, for example geography.
+- Per-service access (section 13).
